@@ -1,0 +1,1380 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EgressMap — Visió de Producte, Prototip Interactiu i Roadmap (Aleix &amp; Bru)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #F7F6F3;
+      --surface: #FFFFFF;
+      --subtle: #FBFBFA;
+      --ink: #111111;
+      --body: #2F3437;
+      --muted: #787774;
+      --border: #EAEAEA;
+      --border-strong: #DCDAD5;
+
+      --eu-bg: #EDF3EC;
+      --eu-ink: #346538;
+      --amber-bg: #FBF3DB;
+      --amber-ink: #956400;
+      --red-bg: #FDEBEC;
+      --red-ink: #9F2F2D;
+      --blue-bg: #E1F3FE;
+      --blue-ink: #1F6C9F;
+
+      --serif: 'Instrument Serif', Georgia, serif;
+      --sans: 'Plus Jakarta Sans', 'SF Pro Display', 'Helvetica Neue', sans-serif;
+      --mono: 'JetBrains Mono', 'SF Mono', monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      background: var(--bg);
+      color: var(--body);
+      font-family: var(--sans);
+      font-size: 14.5px;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Top Nav */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(247, 246, 243, 0.92);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border-strong);
+      padding: 14px 24px;
+    }
+    .topbar-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--ink);
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+    .brand-mark {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      background: var(--ink);
+      color: #FFF;
+      font-family: var(--mono);
+      font-size: 12px;
+      display: grid;
+      place-items: center;
+    }
+    .brand-sub {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 400;
+    }
+    .nav-tabs {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .tab-btn {
+      font-family: var(--sans);
+      font-size: 13px;
+      font-weight: 500;
+      padding: 7px 14px;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      transition: all 160ms ease;
+    }
+    .tab-btn:hover { color: var(--ink); background: var(--surface); border-color: var(--border); }
+    .tab-btn.active { background: var(--ink); color: #FFF; border-color: var(--ink); }
+
+    /* Container */
+    .wrap {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 40px 24px 96px;
+    }
+
+    /* Hero Strip */
+    .hero {
+      margin-bottom: 36px;
+      padding-bottom: 28px;
+      border-bottom: 1px solid var(--border-strong);
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 24px;
+      flex-wrap: wrap;
+    }
+    .eyebrow {
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+    h1 {
+      font-family: var(--serif);
+      font-weight: 400;
+      font-size: clamp(2.1rem, 4vw, 3.1rem);
+      line-height: 1.08;
+      letter-spacing: -0.025em;
+      color: var(--ink);
+      max-width: 680px;
+    }
+    .hero-meta {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .pill {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 4px 10px;
+      border-radius: 9999px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .pill-eu { background: var(--eu-bg); color: var(--eu-ink); }
+    .pill-amber { background: var(--amber-bg); color: var(--amber-ink); }
+    .pill-red { background: var(--red-bg); color: var(--red-ink); }
+    .pill-blue { background: var(--blue-bg); color: var(--blue-ink); }
+    .pill-neutral { background: var(--surface); color: var(--body); border: 1px solid var(--border); }
+
+    /* Panels */
+    .view-panel { display: none; }
+    .view-panel.active { display: block; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 24px;
+    }
+    .card + .card { margin-top: 20px; }
+
+    .section-h {
+      font-family: var(--serif);
+      font-weight: 400;
+      font-size: 1.65rem;
+      color: var(--ink);
+      letter-spacing: -0.02em;
+      margin-bottom: 4px;
+    }
+    .section-desc {
+      font-size: 13.5px;
+      color: var(--muted);
+      margin-bottom: 18px;
+    }
+
+    /* Controls bar */
+    .controls-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin-bottom: 20px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+    }
+    .domain-picker {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .btn {
+      font-family: var(--sans);
+      font-size: 13px;
+      font-weight: 500;
+      padding: 8px 14px;
+      border-radius: 6px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink);
+      cursor: pointer;
+      transition: all 150ms ease;
+    }
+    .btn:hover { border-color: var(--ink); }
+    .btn:active { transform: scale(0.98); }
+    .btn-dark { background: var(--ink); color: #FFF; border-color: var(--ink); }
+    .btn-dark:hover { background: #2A2A2A; }
+    .btn-danger { background: var(--red-bg); color: var(--red-ink); border-color: #F4C7C9; }
+    .btn.selected { background: var(--ink); color: #FFF; border-color: var(--ink); }
+
+    .phase-toggle {
+      display: inline-flex;
+      background: var(--bg);
+      border: 1px solid var(--border-strong);
+      border-radius: 7px;
+      padding: 3px;
+      gap: 3px;
+    }
+    .phase-btn {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      padding: 6px 12px;
+      border: none;
+      border-radius: 5px;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .phase-btn.active {
+      background: var(--surface);
+      color: var(--ink);
+      font-weight: 600;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+    }
+
+    /* KPI Bento */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .kpi {
+      background: var(--subtle);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px 16px;
+    }
+    .kpi-label {
+      font-family: var(--mono);
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .kpi-val {
+      font-family: var(--mono);
+      font-size: 1.55rem;
+      font-weight: 600;
+      color: var(--ink);
+      line-height: 1.1;
+    }
+    .kpi-sub {
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    /* Main Map + Inspector Grid */
+    .split-grid {
+      display: grid;
+      grid-template-columns: 1.4fr 0.95fr;
+      gap: 20px;
+      align-items: stretch;
+    }
+    .map-chrome {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      background: var(--subtle);
+      display: flex;
+      flex-direction: column;
+    }
+    .chrome-bar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 9px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .dots { display: flex; gap: 5px; }
+    .dots i { width: 7px; height: 7px; border-radius: 50%; background: #DDDAD4; display: block; }
+    .chrome-label { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+    .map-canvas {
+      padding: 14px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .map-canvas svg { width: 100%; height: auto; display: block; }
+    .legend {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .legend-item { display: flex; align-items: center; gap: 6px; }
+    .swatch { width: 10px; height: 3px; border-radius: 2px; display: inline-block; }
+
+    /* Endpoint Inspector List */
+    .endpoint-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-height: 410px;
+      overflow-y: auto;
+    }
+    .ep-card {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      background: var(--subtle);
+      cursor: pointer;
+      transition: border-color 150ms ease;
+    }
+    .ep-card:hover, .ep-card.selected { border-color: var(--ink); background: var(--surface); }
+    .ep-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .ep-domain {
+      font-family: var(--mono);
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+    .ep-meta {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .ep-fix {
+      font-size: 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 7px 9px;
+      color: var(--body);
+    }
+    .ep-fix code {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--ink);
+    }
+
+    /* Overlay Charts */
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      margin-top: 20px;
+    }
+    .bar-row {
+      margin-bottom: 14px;
+    }
+    .bar-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12.5px;
+      margin-bottom: 5px;
+    }
+    .bar-track {
+      height: 10px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      overflow: hidden;
+      position: relative;
+    }
+    .bar-phys {
+      height: 100%;
+      background: var(--blue-ink);
+      opacity: 0.25;
+      position: absolute;
+      left: 0;
+      top: 0;
+    }
+    .bar-legal {
+      height: 100%;
+      background: var(--eu-ink);
+      position: absolute;
+      left: 0;
+      top: 0;
+    }
+
+    /* Admin Grid */
+    .health-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .health-tile {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+      background: var(--subtle);
+    }
+    .health-title {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .health-status {
+      font-family: var(--mono);
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--eu-ink);
+    }
+    .health-status.down { color: var(--red-ink); }
+
+    .stream-box {
+      font-family: var(--mono);
+      font-size: 12px;
+      background: #141516;
+      color: #E6E4DF;
+      border-radius: 8px;
+      padding: 16px;
+      min-height: 165px;
+      max-height: 220px;
+      overflow-y: auto;
+      line-height: 1.65;
+    }
+    .stream-line.ok { color: #8BD49C; }
+    .stream-line.warn { color: #F2C97D; }
+    .stream-line.err { color: #F08C8C; }
+
+    .stale-banner {
+      display: none;
+      margin-bottom: 18px;
+      padding: 12px 16px;
+      border-radius: 8px;
+      background: var(--amber-bg);
+      border: 1px solid #EBD59C;
+      color: var(--amber-ink);
+      font-size: 13px;
+    }
+    .stale-banner.show { display: block; }
+
+    /* Tables */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      background: var(--subtle);
+    }
+    td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    tr:last-child td { border-bottom: none; }
+    .mono { font-family: var(--mono); font-size: 12px; }
+
+    /* Roadmap */
+    .milestone-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 16px;
+      margin-top: 18px;
+    }
+    .ms-card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px;
+      background: var(--surface);
+    }
+    .ms-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+    .ms-date {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+    .ms-title {
+      font-family: var(--serif);
+      font-size: 1.4rem;
+      color: var(--ink);
+      margin-bottom: 12px;
+      line-height: 1.15;
+    }
+    .task-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .task-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      font-size: 13px;
+      padding: 8px 10px;
+      border-radius: 6px;
+      background: var(--subtle);
+      border: 1px solid var(--border);
+    }
+    .task-item.hidden { display: none; }
+    .owner-tag {
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      padding: 2px 7px;
+      border-radius: 4px;
+      white-space: nowrap;
+      margin-top: 2px;
+    }
+    .owner-aleix { background: var(--blue-bg); color: var(--blue-ink); }
+    .owner-bru { background: var(--eu-bg); color: var(--eu-ink); }
+    .owner-both { background: var(--amber-bg); color: var(--amber-ink); }
+
+    /* Arch Diagram Boxes */
+    .arch-wrap {
+      background: var(--subtle);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 20px;
+      overflow-x: auto;
+    }
+    .arch-wrap svg { width: 100%; min-width: 720px; height: auto; display: block; }
+
+    footer {
+      margin-top: 48px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border-strong);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    @media (max-width: 900px) {
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+      .split-grid, .two-col, .milestone-grid, .health-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark">EM</div>
+        <div>
+          <div>EgressMap</div>
+          <div class="brand-sub">UdL Distributed Computing &middot; Project 2 (26/27) &middot; Aleix &amp; Bru</div>
+        </div>
+      </div>
+      <nav class="nav-tabs" role="tablist">
+        <button class="tab-btn active" data-tab="user">1. Vista Usuari (C1)</button>
+        <button class="tab-btn" data-tab="admin">2. Admin &amp; gRPC (C2 + E)</button>
+        <button class="tab-btn" data-tab="quantum">3. Quantum QAOA (F)</button>
+        <button class="tab-btn" data-tab="roadmap">4. Arquitectura i Roadmap</button>
+      </nav>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <section class="hero">
+      <div>
+        <div class="eyebrow">Prototip de Visió i Full de Ruta &middot; 3 &ndash; 23 Desembre 2026</div>
+        <h1>Sobirania digital web en temps real: servidor físic vs. jurisdicció legal.</h1>
+      </div>
+      <div class="hero-meta">
+        <span class="pill pill-blue">FastAPI + gRPC</span>
+        <span class="pill pill-eu">CockroachDB 3-Node</span>
+        <span class="pill pill-amber">RIPEstat &times; GLEIF LEI</span>
+        <span class="pill pill-neutral">Qiskit QAOA</span>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         TAB 1: USER ANALYTICS DASHBOARD (MODULE C1)
+    ========================================================== -->
+    <section id="tab-user" class="view-panel active">
+      <div class="card">
+        <div class="controls-row">
+          <div class="domain-picker">
+            <span class="mono" style="color:var(--muted); margin-right:4px;">Web monitorada:</span>
+            <button class="btn selected" data-domain="banc">banc-exemple.es</button>
+            <button class="btn" data-domain="botiga">botiga-eu.cat</button>
+            <button class="btn" data-domain="sobira">saas-sobira.eu</button>
+          </div>
+          <div class="phase-toggle" role="group" aria-label="Fase de consentiment">
+            <button class="phase-btn active" data-phase="pre">Pre-Consentiment (0 clics)</button>
+            <button class="phase-btn" data-phase="post">Post &laquo;Rebutjar tot&raquo;</button>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi">
+            <div class="kpi-label">Sovereignty Score</div>
+            <div class="kpi-val" id="kpi-score">38 / D</div>
+            <div class="kpi-sub" id="kpi-cmp">CMP: OneTrust</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Dominis tercers actius</div>
+            <div class="kpi-val" id="kpi-third">6</div>
+            <div class="kpi-sub" id="kpi-phase-sub">en fase pre-consentiment</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Exposats US CLOUD Act</div>
+            <div class="kpi-val" id="kpi-cloudact" style="color:var(--amber-ink);">4</div>
+            <div class="kpi-sub">via matriu GLEIF (US)</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Transferència directa No-UE</div>
+            <div class="kpi-val" id="kpi-noneu" style="color:var(--red-ink);">2</div>
+            <div class="kpi-sub">IP física fora EEE</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Cookies pre-consentiment</div>
+            <div class="kpi-val" id="kpi-cookies">5</div>
+            <div class="kpi-sub" id="kpi-reject-note">Rebutjar tot: incomplet</div>
+          </div>
+        </div>
+
+        <div class="split-grid">
+          <!-- Interactive Arc Map Preview -->
+          <div class="map-chrome">
+            <div class="chrome-bar">
+              <div class="dots"><i></i><i></i><i></i></div>
+              <span class="chrome-label" id="map-header">MapLibre + Deck.gl ArcLayer &middot; banc-exemple.es (pre_consent)</span>
+            </div>
+            <div class="map-canvas">
+              <svg id="world-map" viewBox="0 0 640 330" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Mapa d'arcs de transferència de dades">
+                <!-- Minimalist stylized world grid & landmasses -->
+                <rect width="640" height="330" fill="#FBFBFA" />
+                <g stroke="#EFECE6" stroke-width="1">
+                  <line x1="0" y1="82" x2="640" y2="82" />
+                  <line x1="0" y1="165" x2="640" y2="165" />
+                  <line x1="0" y1="248" x2="640" y2="248" />
+                  <line x1="160" y1="0" x2="160" y2="330" />
+                  <line x1="320" y1="0" x2="320" y2="330" />
+                  <line x1="480" y1="0" x2="480" y2="330" />
+                </g>
+                <!-- Simplified Continents -->
+                <g fill="#EAE8E2" stroke="#DCDAD5" stroke-width="1">
+                  <!-- North America -->
+                  <path d="M52,68 L138,54 L182,82 L175,132 L134,154 L106,162 L88,136 L60,118 Z" />
+                  <!-- South America -->
+                  <path d="M158,184 L204,196 L220,236 L192,298 L168,286 L152,228 Z" />
+                  <!-- Europe -->
+                  <path d="M292,66 L362,56 L390,82 L374,116 L332,126 L296,118 L286,94 Z" />
+                  <!-- Africa -->
+                  <path d="M294,136 L366,138 L398,186 L372,268 L334,274 L306,204 L286,168 Z" />
+                  <!-- Asia -->
+                  <path d="M388,58 L544,64 L574,118 L536,168 L468,176 L418,144 L388,116 Z" />
+                  <!-- Oceania -->
+                  <path d="M518,224 L584,228 L592,272 L532,276 Z" />
+                </g>
+
+                <!-- Dynamic Arcs Group -->
+                <g id="map-arcs"></g>
+
+                <!-- Probe Origin (Barcelona / EU) -->
+                <circle cx="310" cy="108" r="6" fill="#111111" />
+                <circle cx="310" cy="108" r="11" stroke="#111111" stroke-opacity="0.25" stroke-width="1.5" />
+                <text x="310" y="131" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" font-weight="600" fill="#111111">ORIGEN UE (ES)</text>
+              </svg>
+
+              <div class="legend">
+                <div class="legend-item"><span class="swatch" style="background:var(--eu-ink);"></span>UE Sobirà (RIPEstat UE + GLEIF UE)</div>
+                <div class="legend-item"><span class="swatch" style="background:var(--amber-ink);"></span>Il·lusió Anycast (IP UE + Matriu US CLOUD Act)</div>
+                <div class="legend-item"><span class="swatch" style="background:var(--red-ink);"></span>Directe No-UE (IP física fora EEE)</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Endpoint & JS Initiator Inspector -->
+          <div style="display:flex; flex-direction:column;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+              <span class="mono" style="font-weight:600; color:var(--ink);">Inspector de connexions i Quick Fixes</span>
+              <span class="mono" style="font-size:11px; color:var(--muted);" id="ep-count-label">6 endpoints</span>
+            </div>
+            <div class="endpoint-list" id="endpoint-list"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Overlay Charts required by Module C1 & B2 -->
+      <div class="two-col">
+        <div class="card">
+          <h3 class="section-h">Correlació «Il·lusió Anycast» (B2.4)</h3>
+          <p class="section-desc">Gràfic superposat comparant % de peticions que semblen quedar a la UE per IP física (<strong>RIPEstat</strong>) vs. % realment sota jurisdicció UE (<strong>GLEIF</strong>).</p>
+          <div class="bar-row">
+            <div class="bar-top"><span><strong>Banca i Finances ES</strong></span><span class="mono">Físic UE 84% &rarr; Legal UE 26%</span></div>
+            <div class="bar-track"><div class="bar-phys" style="width:84%"></div><div class="bar-legal" style="width:26%"></div></div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-top"><span><strong>E-commerce i Retail</strong></span><span class="mono">Físic UE 76% &rarr; Legal UE 18%</span></div>
+            <div class="bar-track"><div class="bar-phys" style="width:76%"></div><div class="bar-legal" style="width:18%"></div></div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-top"><span><strong>Mitjans de Comunicació</strong></span><span class="mono">Físic UE 68% &rarr; Legal UE 11%</span></div>
+            <div class="bar-track"><div class="bar-phys" style="width:68%"></div><div class="bar-legal" style="width:11%"></div></div>
+          </div>
+          <div class="bar-row" style="margin-bottom:0;">
+            <div class="bar-top"><span><strong>SaaS Europeu (Open-Source)</strong></span><span class="mono">Físic UE 95% &rarr; Legal UE 82%</span></div>
+            <div class="bar-track"><div class="bar-phys" style="width:95%"></div><div class="bar-legal" style="width:82%"></div></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 class="section-h">Evolució històrica d'ETLs (B2.5)</h3>
+          <p class="section-desc">Tendència de puntuació mitjana i fugues pre-consentiment detectades en els darrers 6 escanejos programats.</p>
+          <svg viewBox="0 0 420 155" fill="none" xmlns="http://www.w3.org/2000/svg" style="width:100%; height:auto;">
+            <line x1="30" y1="125" x2="400" y2="125" stroke="#DCDAD5" />
+            <line x1="30" y1="20" x2="30" y2="125" stroke="#DCDAD5" />
+            <line x1="30" y1="72" x2="400" y2="72" stroke="#EAEAEA" stroke-dasharray="3 3" />
+            <!-- Score trend line (green) -->
+            <polyline points="45,88 115,82 185,76 255,90 325,68 390,62" stroke="#346538" stroke-width="2.2" fill="none" />
+            <!-- Pre-consent leaks overlay (red) -->
+            <polyline points="45,46 115,52 185,58 255,34 325,66 390,74" stroke="#9F2F2D" stroke-width="2" stroke-dasharray="4 3" fill="none" />
+            <!-- Dots -->
+            <g fill="#346538">
+              <circle cx="45" cy="88" r="3.5" /><circle cx="115" cy="82" r="3.5" /><circle cx="185" cy="76" r="3.5" />
+              <circle cx="255" cy="90" r="3.5" /><circle cx="325" cy="68" r="3.5" /><circle cx="390" cy="62" r="3.5" />
+            </g>
+            <g fill="#9F2F2D">
+              <circle cx="255" cy="34" r="4" />
+            </g>
+            <rect x="210" y="10" width="108" height="20" rx="4" fill="#FDEBEC" stroke="#9F2F2D" stroke-width="0.8" />
+            <text x="264" y="23" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#9F2F2D">PIC GTM (+4 US LEAKS)</text>
+            <text x="45" y="142" font-family="JetBrains Mono, monospace" font-size="9" fill="#787774">06/12</text>
+            <text x="185" y="142" font-family="JetBrains Mono, monospace" font-size="9" fill="#787774">10/12</text>
+            <text x="325" y="142" font-family="JetBrains Mono, monospace" font-size="9" fill="#787774">14/12</text>
+            <text x="375" y="142" font-family="JetBrains Mono, monospace" font-size="9" fill="#787774">16/12</text>
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         TAB 2: ADMIN DASHBOARD + gRPC WATCHRUN + N1 RESILIENCE
+    ========================================================== -->
+    <section id="tab-admin" class="view-panel">
+      <div class="stale-banner" id="stale-banner">
+        <strong>Degradació elegant activa (Requisit N1):</strong> El contenidor intern gRPC (<code>services/ingestion</code>) no respon (<code>UNAVAILABLE &rarr; HTTP 503</code>). L'API pública FastAPI segueix servint les dades emmagatzemades a CockroachDB amb <code>"stale": true, "data_age_seconds": 4120</code>.
+      </div>
+
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:18px;">
+          <div>
+            <h2 class="section-h">Salut del sistema (<code>GET /health</code>) i Prova de Fallada N1</h2>
+            <p class="section-desc" style="margin-bottom:0;">Estat en viu del clúster distribuït, servei intern gRPC i fonts externes.</p>
+          </div>
+          <button class="btn btn-danger" id="btn-failover">Simular caiguda del contenidor gRPC (Demo N1)</button>
+        </div>
+
+        <div class="health-grid">
+          <div class="health-tile">
+            <div class="health-title">CockroachDB (3-Node Raft)</div>
+            <div class="health-status">HEALTHY &middot; 3/3 nodes</div>
+            <div class="kpi-sub mono">latency: 4.2 ms</div>
+          </div>
+          <div class="health-tile">
+            <div class="health-title">Servei Intern gRPC (Mòdul E)</div>
+            <div class="health-status" id="health-grpc">CONNECTED &middot; :50051</div>
+            <div class="kpi-sub mono" id="health-grpc-sub">auth: x-internal-secret</div>
+          </div>
+          <div class="health-tile">
+            <div class="health-title">API 1: RIPEstat (RIPE NCC)</div>
+            <div class="health-status">OK &middot; Circuit CLOSED</div>
+            <div class="kpi-sub mono">last_run: fa 14 min</div>
+          </div>
+          <div class="health-tile">
+            <div class="health-title">API 2: GLEIF Global LEI</div>
+            <div class="health-status">OK &middot; Circuit CLOSED</div>
+            <div class="kpi-sub mono">last_run: fa 12 min</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <div class="card">
+          <h3 class="section-h">Control d'ETLs + gRPC <code>WatchRun</code> (A3 + E2)</h3>
+          <p class="section-desc">Dispara un ETL idempotent (<code>POST /etl/{source}/run &rarr; 202</code>) i rep el progrés en temps real via SSE connectat al streaming de gRPC.</p>
+          <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px;">
+            <button class="btn btn-dark" id="btn-run-ripe">Executar ETL: ripestat</button>
+            <button class="btn" id="btn-run-gleif">Executar ETL: gleif</button>
+          </div>
+          <div class="stream-box" id="grpc-stream">
+            <div class="stream-line">[ready] Connectat a FastAPI SSE &harr; Ingestion gRPC (proto/ingestion.proto v1)</div>
+            <div class="stream-line">[hint] Prem un botó per simular StartRun(request_key) + WatchRun(stream RunEvent)</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 class="section-h">Telemetria d'ús i RBAC (C2 + B1)</h3>
+          <p class="section-desc">Estadístiques capturades pel middleware de logs estructurats JSON (<code>request_id</code> a cada línia, zero passwords/tokens).</p>
+          <table>
+            <thead>
+              <tr><th>Endpoint</th><th>Req / 24h</th><th>p95</th><th>Errors</th></tr>
+            </thead>
+            <tbody>
+              <tr><td class="mono">GET /analytics/summary</td><td class="mono">1.420</td><td class="mono">18 ms</td><td class="mono">0.0%</td></tr>
+              <tr><td class="mono">GET /analytics/correlation/anycast-gap</td><td class="mono">985</td><td class="mono">24 ms</td><td class="mono">0.1%</td></tr>
+              <tr><td class="mono">POST /etl/ripestat/run</td><td class="mono">12</td><td class="mono">41 ms</td><td class="mono">0.0%</td></tr>
+              <tr><td class="mono">POST /auth/login</td><td class="mono">310</td><td class="mono">68 ms</td><td class="mono">4.2% (401)</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         TAB 3: QUANTUM JOB SERVICE (MODULE F - QAOA MAX-CUT)
+    ========================================================== -->
+    <section id="tab-quantum" class="view-panel">
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
+          <div>
+            <h2 class="section-h">Mòdul F — Optimització Quàntica QAOA (Max-Cut)</h2>
+            <p class="section-desc" style="margin-bottom:0;">Formulació pròpia sobre dades d'EgressMap: particionar 6 proveïdors/webs en 2 grups màximament independents en ASNs i matrius legals per eliminar punts únics de fallada compartits.</p>
+          </div>
+          <button class="btn btn-dark" id="btn-run-quantum">Enviar Job Asíncron (<code>POST /quantum/jobs &rarr; 202</code>)</button>
+        </div>
+
+        <div class="kpi-grid" style="grid-template-columns: repeat(4, 1fr);">
+          <div class="kpi">
+            <div class="kpi-label">Estat del Job</div>
+            <div class="kpi-val" id="q-status" style="font-size:1.2rem;">DONE</div>
+            <div class="kpi-sub mono" id="q-job-id">job_id: qj_8841a</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Valor de tall (QAOA p=2)</div>
+            <div class="kpi-val" id="q-cut">4.72</div>
+            <div class="kpi-sub mono">Exacte (força bruta): 4.85</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Approximation Ratio</div>
+            <div class="kpi-val" id="q-ratio" style="color:var(--eu-ink);">0.973</div>
+            <div class="kpi-sub mono">6 qubits &middot; 64 talls possibles</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Backend / Degradació</div>
+            <div class="kpi-val" id="q-backend" style="font-size:1.1rem;">local_simulator</div>
+            <div class="kpi-sub mono">fallback automàtic actiu</div>
+          </div>
+        </div>
+
+        <div class="two-col" style="margin-top:0;">
+          <div class="card" style="background:var(--subtle); margin-top:0;">
+            <div class="kpi-label" style="margin-bottom:10px;">Partició Max-Cut resultant (2 cistelles independents)</div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+              <div style="background:#FFF; border:1px solid var(--border); border-radius:6px; padding:12px;">
+                <span class="pill pill-eu" style="margin-bottom:8px;">Grup A (Resiliència 1)</span>
+                <div class="mono" style="line-height:1.8;">&bull; hetzner-eu-stack<br>&bull; cloudflare-edge<br>&bull; ovh-paris-app</div>
+              </div>
+              <div style="background:#FFF; border:1px solid var(--border); border-radius:6px; padding:12px;">
+                <span class="pill pill-blue" style="margin-bottom:8px;">Grup B (Resiliència 2)</span>
+                <div class="mono" style="line-height:1.8;">&bull; aws-eu-central<br>&bull; google-analytics-hub<br>&bull; scaleway-fr-node</div>
+              </div>
+            </div>
+            <p style="font-size:12.5px; color:var(--muted); margin-top:12px;">
+              <strong>Pes de les arestes:</strong> <code>w(i,j) = 1 - Jaccard(ASNs_i &cup; Parents_i, ASNs_j &cup; Parents_j)</code>. Separar nodes amb alta dissimilitud maximitza el pes del tall. Optimització dels paràmetres QAOA en simulador local i mostreig final (&le;4.000 <em>shots</em>) en hardware IBM només amb <code>ENABLE_IBM_QUANTUM=true</code>.
+            </p>
+          </div>
+
+          <div class="card" style="background:var(--subtle); margin-top:0;">
+            <div class="kpi-label" style="margin-bottom:10px;">Taula comparativa per a l'informe (Secció F3)</div>
+            <table>
+              <thead>
+                <tr><th>Execució</th><th>Tall</th><th>Ratio</th><th>Cua / Temps</th><th>Shots</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><strong>Exacte (Brute-force)</strong></td><td class="mono">4.85</td><td class="mono">1.000</td><td class="mono">0.4 ms</td><td class="mono">-</td></tr>
+                <tr><td><strong>QAOA Simulador (p=2)</strong></td><td class="mono">4.72</td><td class="mono">0.973</td><td class="mono">1.2 s</td><td class="mono">2.048</td></tr>
+                <tr><td><strong>IBM Quantum Hardware</strong></td><td class="mono">4.41</td><td class="mono">0.909</td><td class="mono">48s / 3.8s</td><td class="mono">2.048</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         TAB 4: ARCHITECTURE & ROADMAP (ALEIX & BRU)
+    ========================================================== -->
+    <section id="tab-roadmap" class="view-panel">
+      <!-- Architecture Diagram for Thu 10 Dec -->
+      <div class="card">
+        <h2 class="section-h">Arquitectura del Sistema (Esborrany per a l'entrega del 10 de desembre)</h2>
+        <p class="section-desc">Tot el sistema arrenca des d'un clon net amb una sola comanda: <code>docker compose up --build</code>.</p>
+        <div class="arch-wrap">
+          <svg viewBox="0 0 920 270" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Diagrama d'arquitectura distribuïda d'EgressMap">
+            <!-- External zone -->
+            <rect x="12" y="16" width="166" height="238" rx="8" fill="#FFFFFF" stroke="#DCDAD5" />
+            <text x="95" y="38" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#787774">CLIENT / BROWSER</text>
+            <rect x="26" y="58" width="138" height="72" rx="6" fill="#F7F6F3" stroke="#EAEAEA" />
+            <text x="95" y="84" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="600" fill="#111">Next.js UI (C1/C2)</text>
+            <text x="95" y="102" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#787774">MapLibre + Deck.gl</text>
+            <text x="95" y="116" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#787774">Recharts + SSE</text>
+
+            <rect x="26" y="150" width="138" height="48" rx="6" fill="#FBF3DB" stroke="#956400" stroke-width="0.8" />
+            <text x="95" y="172" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="600" fill="#956400">k6 Load Tests</text>
+            <text x="95" y="186" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#956400">10 &amp; 50 VUs (N2)</text>
+
+            <!-- Internal Docker Compose Network -->
+            <rect x="206" y="16" width="510" height="238" rx="8" fill="#FFFFFF" stroke="#111111" stroke-dasharray="5 3" />
+            <text x="461" y="36" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="600" fill="#111">XARXA DOCKER COMPOSE (1 COMANDA)</text>
+
+            <!-- FastAPI -->
+            <rect x="224" y="54" width="150" height="92" rx="6" fill="#111111" />
+            <text x="299" y="79" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="12.5" font-weight="600" fill="#FFF">FastAPI REST</text>
+            <text x="299" y="96" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#CFCFCF">B1 Auth JWT + RBAC</text>
+            <text x="299" y="110" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#CFCFCF">B2 5+ Analítiques</text>
+            <text x="299" y="124" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#CFCFCF">N3 JSON Logs + /health</text>
+
+            <!-- gRPC Ingestion -->
+            <rect x="406" y="54" width="154" height="92" rx="6" fill="#E1F3FE" stroke="#1F6C9F" />
+            <text x="483" y="78" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="600" fill="#1F6C9F">Ingestion gRPC (E)</text>
+            <text x="483" y="95" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#111">StartRun / WatchRun</text>
+            <text x="483" y="109" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#111">Playwright + Autoconsent</text>
+            <text x="483" y="123" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#111">Backoff + Circuit Breaker</text>
+
+            <!-- Quantum Worker -->
+            <rect x="578" y="54" width="122" height="92" rx="6" fill="#F7F6F3" stroke="#DCDAD5" />
+            <text x="639" y="80" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="600" fill="#111">Quantum (F)</text>
+            <text x="639" y="98" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#787774">Qiskit 2.x QAOA</text>
+            <text x="639" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#787774">Max-Cut Async</text>
+            <text x="639" y="126" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#787774">Sim / IBM Cloud</text>
+
+            <!-- CockroachDB -->
+            <rect x="224" y="176" width="290" height="60" rx="6" fill="#EDF3EC" stroke="#346538" />
+            <text x="369" y="201" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="600" fill="#346538">CockroachDB Distributed Cluster (Raft)</text>
+            <text x="369" y="218" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#111">crdb-1 &harr; crdb-2 &harr; crdb-3 (PostgreSQL SQL)</text>
+
+            <!-- Redis -->
+            <rect x="536" y="176" width="164" height="60" rx="6" fill="#FDEBEC" stroke="#9F2F2D" />
+            <text x="618" y="201" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="600" fill="#9F2F2D">Redis Cache</text>
+            <text x="618" y="218" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#111">TTL IP/ASN + Analytics N2</text>
+
+            <!-- External Public APIs -->
+            <rect x="744" y="16" width="164" height="238" rx="8" fill="#FFFFFF" stroke="#DCDAD5" />
+            <text x="826" y="38" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#787774">APIS EXTERNES</text>
+
+            <rect x="758" y="56" width="136" height="54" rx="6" fill="#F7F6F3" stroke="#EAEAEA" />
+            <text x="826" y="79" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="600" fill="#111">1. RIPEstat API</text>
+            <text x="826" y="95" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#787774">ASN + Geo + Holder</text>
+
+            <rect x="758" y="124" width="136" height="54" rx="6" fill="#F7F6F3" stroke="#EAEAEA" />
+            <text x="826" y="147" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="600" fill="#111">2. GLEIF LEI API</text>
+            <text x="826" y="163" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#787774">Ultimate Parent (CC0)</text>
+
+            <rect x="758" y="192" width="136" height="44" rx="6" fill="#F7F6F3" stroke="#EAEAEA" />
+            <text x="826" y="212" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="600" fill="#111">IBM Quantum</text>
+            <text x="826" y="226" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#787774">Opcional (&le;5 jobs)</text>
+
+            <!-- Connectors -->
+            <line x1="164" y1="94" x2="224" y2="94" stroke="#111" stroke-width="1.5" />
+            <line x1="374" y1="100" x2="406" y2="100" stroke="#1F6C9F" stroke-width="2" />
+            <line x1="299" y1="146" x2="299" y2="176" stroke="#346538" stroke-width="1.5" />
+            <line x1="460" y1="146" x2="460" y2="176" stroke="#346538" stroke-width="1.5" />
+            <line x1="560" y1="84" x2="758" y2="84" stroke="#787774" stroke-width="1.4" stroke-dasharray="3 3" />
+            <line x1="560" y1="120" x2="758" y2="148" stroke="#787774" stroke-width="1.4" stroke-dasharray="3 3" />
+          </svg>
+        </div>
+      </div>
+
+      <!-- Interactive Roadmap Filterable by Member -->
+      <div class="card">
+        <div class="controls-row" style="margin-bottom:6px;">
+          <div>
+            <h2 class="section-h">Roadmap per a l'Aleix i en Bru (18 dies &rarr; 30/30 pts)</h2>
+            <p class="section-desc" style="margin-bottom:0;">Filtra per membre per veure què ha de fer cadascú en cada fita del calendari UdL.</p>
+          </div>
+          <div class="domain-picker">
+            <button class="btn selected" data-owner="all">Totes les tasques</button>
+            <button class="btn" data-owner="aleix">Només Aleix</button>
+            <button class="btn" data-owner="bru">Només Bru</button>
+            <button class="btn" data-owner="both">Compartides</button>
+          </div>
+        </div>
+
+        <div class="milestone-grid">
+          <!-- Milestone 1 -->
+          <div class="ms-card">
+            <div class="ms-header">
+              <span class="ms-date">FITA 1 &middot; 3 &ndash; 10 DESEMBRE</span>
+              <span class="pill pill-red">Seguiment: fins a -3 pts</span>
+            </div>
+            <div class="ms-title">Arquitectura, Base Docker i Contractes</div>
+            <ul class="task-list">
+              <li class="task-item" data-owner="both"><span class="owner-tag owner-both">Ambdós</span><span><strong>Avui (3 des.):</strong> Emplenar taula de Grups &amp; APIs amb <code>RIPEstat</code> + <code>GLEIF LEI</code> i congelar <code>proto/ingestion.proto</code>.</span></li>
+              <li class="task-item" data-owner="aleix"><span class="owner-tag owner-aleix">Aleix</span><span>Muntar <code>docker-compose.yml</code> (CockroachDB 3 nodes + Redis + FastAPI) i esquema SQL inicial (usuaris, runs, endpoints, orgs).</span></li>
+              <li class="task-item" data-owner="aleix"><span class="owner-tag owner-aleix">Aleix</span><span>Implementar <strong>Mòdul B1</strong> complet: JWT access/refresh, RBAC, soft delete i login <code>401</code> indistingible + logs JSON amb <code>request_id</code>.</span></li>
+              <li class="task-item" data-owner="bru"><span class="owner-tag owner-bru">Bru</span><span>Implementar servidor gRPC <strong>Mòdul E</strong> (<code>StartRun</code> idempotent, <code>GetRun</code>, <code>WatchRun</code>) + primer ETL funcional de <code>ripestat</code> i <code>gleif</code> amb backoff.</span></li>
+              <li class="task-item" data-owner="bru"><span class="owner-tag owner-bru">Bru</span><span>Arrancar Next.js + <strong>Mapa MapLibre/Deck.gl</strong> connectat a un mock de <code>ScanResult</code> + preparar el diagrama del <strong>10 des.</strong> declarant Mòduls E i F.</span></li>
+            </ul>
+          </div>
+
+          <!-- Milestone 2 -->
+          <div class="ms-card">
+            <div class="ms-header">
+              <span class="ms-date">FITA 2 &middot; 11 &ndash; 16 DESEMBRE</span>
+              <span class="pill pill-red">Revisió classe 16-17 des. (-4 pts)</span>
+            </div>
+            <div class="ms-title">Sistema Corrent End-to-End (A + B + C + E + N1)</div>
+            <ul class="task-list">
+              <li class="task-item" data-owner="aleix"><span class="owner-tag owner-aleix">Aleix</span><span>Implementar els <strong>5+ endpoints analítics B2</strong> (summary, domains, map, anycast-gap, trends) + OpenAPI amb exemples + client gRPC + SSE.</span></li>
+              <li class="task-item" data-owner="aleix"><span class="owner-tag owner-aleix">Aleix</span><span>Implementar middleware de mètriques d'ús (<code>/admin/usage</code>), <code>GET /health</code> i 5 tests <code>pytest</code> (auth + analítiques).</span></li>
+              <li class="task-item" data-owner="bru"><span class="owner-tag owner-bru">Bru</span><span>Integrar Playwright + <code>@duckduckgo/autoconsent</code> + guardrails SSRF i <em>circuit breaker</em> sobre una watchlist de 20&ndash;30 webs europees + 5 tests <code>pytest</code> (ETL mocked).</span></li>
+              <li class="task-item" data-owner="bru"><span class="owner-tag owner-bru">Bru</span><span>Connectar <strong>Dashboard C1</strong> (Mapa + Gràfics superposats) i <strong>Admin C2</strong> (CRUD usuaris, disparador ETL amb progrés <code>WatchRun</code>, salut i dades crues).</span></li>
+              <li class="task-item" data-owner="both"><span class="owner-tag owner-both">Ambdós</span><span><strong>15 des.:</strong> Assaig complet de clon net amb <code>docker compose up --build</code> + prova de fallada N1 (parar contenidor gRPC) per passar 100% la revisió del 16&ndash;17.</span></li>
+            </ul>
+          </div>
+
+          <!-- Milestone 3 -->
+          <div class="ms-card">
+            <div class="ms-header">
+              <span class="ms-date">FITA 3 &middot; 17 &ndash; 19 DESEMBRE</span>
+              <span class="pill pill-amber">N2 Load Test + Mòdul F + Cloud</span>
+            </div>
+            <div class="ms-title">Rendiment, Quantum QAOA i Desplegament Núvol</div>
+            <ul class="task-list">
+              <li class="task-item" data-owner="aleix"><span class="owner-tag owner-aleix">Aleix</span><span>Executar <strong>k6</strong> (10 i 50 VUs &times; 60s) sobre 2 endpoints abans i després d'afegir índex compost + caché Redis (N2), i mesurar latència del salt gRPC (E3).</span></li>
+              <li class="task-item" data-owner="aleix"><span class="owner-tag owner-aleix">Aleix</span><span>Implementar <strong>Mòdul F</strong> aïllat (<code>POST /quantum/jobs</code> + Qiskit 2.x QAOA Max-Cut + força bruta + 1&ndash;2 execucions reals a IBM Quantum amb fallback simulador).</span></li>
+              <li class="task-item" data-owner="bru"><span class="owner-tag owner-bru">Bru</span><span>Afegir pestanya Quantum al Panell Admin + polir UI/captures de pantalla + documentar totes les eines i prompts d'IA usats a la UI (requisit obligatori de C).</span></li>
+              <li class="task-item" data-owner="both"><span class="owner-tag owner-both">Ambdós</span><span>Desplegar al núvol (ex. Next.js a Vercel + Docker stack en VPS/Railway) per pujar nota al Mòdul D.</span></li>
+            </ul>
+          </div>
+
+          <!-- Milestone 4 -->
+          <div class="ms-card">
+            <div class="ms-header">
+              <span class="ms-date">FITA 4 &middot; 20 &ndash; 23 DESEMBRE</span>
+              <span class="pill pill-eu">Entrega 21 des. 23:59 &middot; Demo 22-23</span>
+            </div>
+            <div class="ms-title">Informe PDF (10 pts), Repo (8 pts) i Demo (12 pts)</div>
+            <ul class="task-list">
+              <li class="task-item" data-owner="both"><span class="owner-tag owner-both">Ambdós</span><span>Redactar <strong>Informe PDF</strong>: arquitectura + alternatives descartades, límits RIPEstat/GLEIF, fórmules, N1, taules N2 abans/després, E3, F3, informe d'ús d'IA i taula d'hores per membre.</span></li>
+              <li class="task-item" data-owner="both"><span class="owner-tag owner-both">Ambdós</span><span>Auditar repositori GitHub: zero secrets, <code>.env.example</code>, OpenAPI exportat, >=10 tests en verd i historial de commits equilibrat entre Aleix i Bru.</span></li>
+              <li class="task-item" data-owner="both"><span class="owner-tag owner-both">Ambdós</span><span>Preparar <strong>Demo cronometrada de 10 minuts</strong> (tots dos parlen): ETL live vist via <code>WatchRun</code> &rarr; Mapa d'Arcs + Anycast Gap &rarr; Fallada N1 en viu &rarr; Job Quantum &rarr; Preguntes (3 min).</span></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <span>EgressMap &middot; Prototip inicial de referència &middot; Desembre 2026</span>
+      <span>APIs: RIPEstat (RIPE NCC) &amp; GLEIF Global LEI (CC0)</span>
+    </footer>
+  </div>
+
+  <script>
+    // --- Realistic Sample Datasets for Interactive User View ---
+    const DATASETS = {
+      banc: {
+        domain: "banc-exemple.es",
+        cmp: "OneTrust",
+        pre: {
+          score: "38 / D", third: 6, cloudAct: 4, nonEu: 2, cookies: 5,
+          rejectNote: "Sense clicar res",
+          endpoints: [
+            { domain: "analytics.google.com", ip: "142.250.185.78", asn: "AS15169", holder: "GOOGLE", phys: "DE (Frankfurt)", lat: 334, lon: 88, parent: "Alphabet Inc. (US)", cls: "amber", initiator: "gtm.js -> gtag/js", cookies: ["_ga", "_ga_X9K2"], fix: "Substituir per Plausible/Umami self-hosted a la UE o bloquejar fins a consentiment explícit." },
+            { domain: "connect.facebook.net", ip: "157.240.22.35", asn: "AS32934", holder: "FACEBOOK", phys: "US (Virginia)", lat: 148, lon: 112, parent: "Meta Platforms Inc. (US)", cls: "red", initiator: "gtm.js -> fbevents.js", cookies: ["_fbp"], fix: "Eliminar píxel Meta de la càrrega inicial; només carregar sota opt-in de màrqueting." },
+            { domain: "api.segment.io", ip: "54.192.88.14", asn: "AS16509", holder: "AMAZON-02", phys: "US (Oregon)", lat: 94, lon: 98, parent: "Twilio Inc. (US)", cls: "red", initiator: "app.bundle.js:1420", cookies: ["ajs_anonymous_id"], fix: "Canviar endpoint a regió UE o substituir per telemetria first-party pròpia." },
+            { domain: "fonts.googleapis.com", ip: "172.217.16.170", asn: "AS15169", holder: "GOOGLE", phys: "NL (Amsterdam)", lat: 320, lon: 82, parent: "Alphabet Inc. (US)", cls: "amber", initiator: "index.html:14", cookies: [], fix: "Fer self-hosting de tipografies amb next/font/google (0 peticions externes)." },
+            { domain: "cdn.cookielaw.org", ip: "104.18.22.91", asn: "AS13335", holder: "CLOUDFLARENET", phys: "ES (Madrid)", lat: 298, lon: 112, parent: "Cloudflare Inc. (US)", cls: "amber", initiator: "head.js:4", cookies: ["OptanonConsent"], fix: "Migrar CMP a solució europea sobirana (ex. Klaro self-hosted)." },
+            { domain: "static.banc-exemple.es", ip: "185.42.10.12", asn: "AS24940", holder: "HETZNER-AS", phys: "DE (Falkenstein)", lat: 342, lon: 86, parent: "Hetzner Online GmbH (DE)", cls: "eu", initiator: "document", cookies: [], fix: "Correcte: infraestructura física i jurídica 100% dins l'EEE." }
+          ]
+        },
+        post: {
+          score: "62 / C", third: 3, cloudAct: 2, nonEu: 1, cookies: 1,
+          rejectNote: "Rebutjar tot: 1 fuga persistent!",
+          endpoints: [
+            { domain: "api.segment.io", ip: "54.192.88.14", asn: "AS16509", holder: "AMAZON-02", phys: "US (Oregon)", lat: 94, lon: 98, parent: "Twilio Inc. (US)", cls: "red", initiator: "app.bundle.js:1420", cookies: ["ajs_anonymous_id"], fix: "INFRACCIÓ: segueix disparant després de 'Rebutjar tot'. Condicionar al callback del CMP." },
+            { domain: "fonts.googleapis.com", ip: "172.217.16.170", asn: "AS15169", holder: "GOOGLE", phys: "NL (Amsterdam)", lat: 320, lon: 82, parent: "Alphabet Inc. (US)", cls: "amber", initiator: "index.html:14", cookies: [], fix: "Fer self-hosting de tipografies amb next/font/google." },
+            { domain: "cdn.cookielaw.org", ip: "104.18.22.91", asn: "AS13335", holder: "CLOUDFLARENET", phys: "ES (Madrid)", lat: 298, lon: 112, parent: "Cloudflare Inc. (US)", cls: "amber", initiator: "head.js:4", cookies: [], fix: "Servei de CMP essencial, però servit sobre xarxa amb matriu EUA." },
+            { domain: "static.banc-exemple.es", ip: "185.42.10.12", asn: "AS24940", holder: "HETZNER-AS", phys: "DE (Falkenstein)", lat: 342, lon: 86, parent: "Hetzner Online GmbH (DE)", cls: "eu", initiator: "document", cookies: [], fix: "Correcte: 100% sobirà UE." }
+          ]
+        }
+      },
+      botiga: {
+        domain: "botiga-eu.cat",
+        cmp: "Cookiebot",
+        pre: {
+          score: "64 / C", third: 3, cloudAct: 2, nonEu: 1, cookies: 2,
+          rejectNote: "Sense clicar res",
+          endpoints: [
+            { domain: "us.i.posthog.com", ip: "34.120.55.10", asn: "AS15169", holder: "GOOGLE-CLOUD", phys: "US (Iowa)", lat: 118, lon: 102, parent: "PostHog Inc. (US)", cls: "red", initiator: "analytics.ts:22", cookies: ["ph_id"], fix: "Canviar api_host a https://eu.i.posthog.com i activar memory-only persistence pre-consent." },
+            { domain: "js.stripe.com", ip: "104.18.30.12", asn: "AS13335", holder: "CLOUDFLARENET", phys: "FR (Paris)", lat: 316, lon: 94, parent: "Stripe Inc. (US)", cls: "amber", initiator: "checkout.js:9", cookies: ["__stripe_mid"], fix: "Carregar js.stripe.com només a la ruta /checkout, no a tota la landing." },
+            { domain: "cdn.botiga-eu.cat", ip: "51.158.12.44", asn: "AS12876", holder: "SCALEWAY", phys: "FR (Paris)", lat: 318, lon: 96, parent: "Iliad SA (FR)", cls: "eu", initiator: "document", cookies: [], fix: "Correcte: 100% sobirà UE." }
+          ]
+        },
+        post: {
+          score: "88 / A", third: 1, cloudAct: 1, nonEu: 0, cookies: 0,
+          rejectNote: "Rebutjar tot respectat",
+          endpoints: [
+            { domain: "js.stripe.com", ip: "104.18.30.12", asn: "AS13335", holder: "CLOUDFLARENET", phys: "FR (Paris)", lat: 316, lon: 94, parent: "Stripe Inc. (US)", cls: "amber", initiator: "checkout.js:9", cookies: [], fix: "Restringir la càrrega del script exclusivament a la pàgina de pagament." },
+            { domain: "cdn.botiga-eu.cat", ip: "51.158.12.44", asn: "AS12876", holder: "SCALEWAY", phys: "FR (Paris)", lat: 318, lon: 96, parent: "Iliad SA (FR)", cls: "eu", initiator: "document", cookies: [], fix: "Correcte: 100% sobirà UE." }
+          ]
+        }
+      },
+      sobira: {
+        domain: "saas-sobira.eu",
+        cmp: "No requerit (0 cookies)",
+        pre: {
+          score: "96 / A+", third: 1, cloudAct: 0, nonEu: 0, cookies: 0,
+          rejectNote: "0 cookies pre-consent",
+          endpoints: [
+            { domain: "plausible.saas-sobira.eu", ip: "95.216.18.40", asn: "AS24940", holder: "HETZNER-AS", phys: "FI (Helsinki)", lat: 368, lon: 64, parent: "Hetzner Online GmbH (DE)", cls: "eu", initiator: "app.js:3", cookies: [], fix: "Exemplar: analítica sense cookies allotjada a Finlàndia sota matriu alemanya." },
+            { domain: "api.saas-sobira.eu", ip: "51.75.20.99", asn: "AS16276", holder: "OVH", phys: "FR (Gravelines)", lat: 314, lon: 88, parent: "OVH Groupe SAS (FR)", cls: "eu", initiator: "fetch", cookies: [], fix: "Exemplar: servidor físic i matriu legal 100% dins la UE." }
+          ]
+        },
+        post: {
+          score: "96 / A+", third: 1, cloudAct: 0, nonEu: 0, cookies: 0,
+          rejectNote: "0 cookies / 0 fugues",
+          endpoints: [
+            { domain: "plausible.saas-sobira.eu", ip: "95.216.18.40", asn: "AS24940", holder: "HETZNER-AS", phys: "FI (Helsinki)", lat: 368, lon: 64, parent: "Hetzner Online GmbH (DE)", cls: "eu", initiator: "app.js:3", cookies: [], fix: "Exemplar: 100% sobirà UE." },
+            { domain: "api.saas-sobira.eu", ip: "51.75.20.99", asn: "AS16276", holder: "OVH", phys: "FR (Gravelines)", lat: 314, lon: 88, parent: "OVH Groupe SAS (FR)", cls: "eu", initiator: "fetch", cookies: [], fix: "Exemplar: 100% sobirà UE." }
+          ]
+        }
+      }
+    };
+
+    let currentDomain = "banc";
+    let currentPhase = "pre";
+
+    function colorFor(cls) {
+      if (cls === "eu") return "#346538";
+      if (cls === "amber") return "#956400";
+      return "#9F2F2D";
+    }
+    function pillFor(cls) {
+      if (cls === "eu") return '<span class="pill pill-eu">UE SOBIRÀ</span>';
+      if (cls === "amber") return '<span class="pill pill-amber">ANYCAST / CLOUD ACT</span>';
+      return '<span class="pill pill-red">DIRECTE NO-UE</span>';
+    }
+
+    function renderUserView() {
+      const ds = DATASETS[currentDomain];
+      const d = ds[currentPhase];
+
+      document.getElementById("kpi-score").textContent = d.score;
+      document.getElementById("kpi-cmp").textContent = "CMP: " + ds.cmp;
+      document.getElementById("kpi-third").textContent = d.third;
+      document.getElementById("kpi-phase-sub").textContent = currentPhase === "pre" ? "en fase pre-consentiment" : "actius després de rebutjar";
+      document.getElementById("kpi-cloudact").textContent = d.cloudAct;
+      document.getElementById("kpi-noneu").textContent = d.nonEu;
+      document.getElementById("kpi-cookies").textContent = d.cookies;
+      document.getElementById("kpi-reject-note").textContent = d.rejectNote;
+      document.getElementById("map-header").textContent = `MapLibre + Deck.gl ArcLayer · ${ds.domain} (${currentPhase === "pre" ? "pre_consent" : "post_reject"})`;
+      document.getElementById("ep-count-label").textContent = `${d.endpoints.length} connexions`;
+
+      // Render SVG Arcs from EU origin (310, 108)
+      const arcsEl = document.getElementById("map-arcs");
+      arcsEl.innerHTML = "";
+      d.endpoints.forEach((ep) => {
+        const col = colorFor(ep.cls);
+        const mx = (310 + ep.lat) / 2;
+        const my = Math.min(108, ep.lon) - (Math.abs(310 - ep.lat) * 0.22 + 18);
+        const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        path.setAttribute("d", `M 310 108 Q ${mx} ${my} ${ep.lat} ${ep.lon}`);
+        path.setAttribute("stroke", col);
+        path.setAttribute("stroke-width", ep.cls === "red" ? "2.4" : "1.9");
+        path.setAttribute("fill", "none");
+        if (ep.cls === "amber") path.setAttribute("stroke-dasharray", "4 3");
+        arcsEl.appendChild(path);
+
+        const dot = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+        dot.setAttribute("cx", ep.lat);
+        dot.setAttribute("cy", ep.lon);
+        dot.setAttribute("r", "4.2");
+        dot.setAttribute("fill", col);
+        arcsEl.appendChild(dot);
+
+        const lbl = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        lbl.setAttribute("x", ep.lat);
+        lbl.setAttribute("y", ep.lon - 8);
+        lbl.setAttribute("text-anchor", "middle");
+        lbl.setAttribute("font-family", "JetBrains Mono, monospace");
+        lbl.setAttribute("font-size", "8.5");
+        lbl.setAttribute("fill", col);
+        lbl.textContent = ep.phys.split(" ")[0] + " · " + ep.holder;
+        arcsEl.appendChild(lbl);
+      });
+
+      // Render Endpoint Inspector Cards
+      const listEl = document.getElementById("endpoint-list");
+      listEl.innerHTML = d.endpoints.map((ep) => `
+        <div class="ep-card">
+          <div class="ep-head">
+            <span class="ep-domain">${ep.domain}</span>
+            ${pillFor(ep.cls)}
+          </div>
+          <div class="ep-meta">
+            <span>RIPEstat: ${ep.ip} (${ep.asn}) &middot; ${ep.phys}</span>
+            <span>GLEIF: ${ep.parent}</span>
+            <span>JS: ${ep.initiator}</span>
+            ${ep.cookies.length ? `<span style="color:var(--red-ink);">Cookies: ${ep.cookies.join(", ")}</span>` : ""}
+          </div>
+          <div class="ep-fix"><strong>Acció recomanada:</strong> ${ep.fix}</div>
+        </div>
+      `).join("");
+    }
+
+    // --- Tab Switching ---
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".view-panel").forEach((p) => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+      });
+    });
+
+    // --- Domain & Phase Toggles ---
+    document.querySelectorAll("[data-domain]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-domain]").forEach((b) => b.classList.remove("selected"));
+        btn.classList.add("selected");
+        currentDomain = btn.dataset.domain;
+        renderUserView();
+      });
+    });
+
+    document.querySelectorAll("[data-phase]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-phase]").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentPhase = btn.dataset.phase;
+        renderUserView();
+      });
+    });
+
+    // --- Admin gRPC WatchRun & N1 Failover Simulation ---
+    let grpcDown = false;
+    const streamEl = document.getElementById("grpc-stream");
+
+    function pushLog(text, cls = "") {
+      const div = document.createElement("div");
+      div.className = "stream-line " + cls;
+      div.textContent = text;
+      streamEl.appendChild(div);
+      streamEl.scrollTop = streamEl.scrollHeight;
+    }
+
+    document.getElementById("btn-failover").addEventListener("click", (e) => {
+      grpcDown = !grpcDown;
+      const healthEl = document.getElementById("health-grpc");
+      const subEl = document.getElementById("health-grpc-sub");
+      const banner = document.getElementById("stale-banner");
+      if (grpcDown) {
+        healthEl.textContent = "UNAVAILABLE (DOWN)";
+        healthEl.classList.add("down");
+        subEl.textContent = "HTTP 503 mapejat · fallback actiu";
+        banner.classList.add("show");
+        e.target.textContent = "Restaurar contenidor gRPC";
+        pushLog("[N1-FAILOVER] Contenidor services/ingestion aturat. GET /analytics/* continua servint dades amb stale=true.", "warn");
+      } else {
+        healthEl.textContent = "CONNECTED · :50051";
+        healthEl.classList.remove("down");
+        subEl.textContent = "auth: x-internal-secret";
+        banner.classList.remove("show");
+        e.target.textContent = "Simular caiguda del contenidor gRPC (Demo N1)";
+        pushLog("[N1-RECOVERY] Contenidor services/ingestion restaurat. GET /health -> 200 OK.", "ok");
+      }
+    });
+
+    function simulateEtl(source) {
+      if (grpcDown) {
+        pushLog(`[ERROR] POST /etl/${source}/run -> gRPC UNAVAILABLE -> HTTP 503 Service Unavailable (deadline 5s).`, "err");
+        return;
+      }
+      const runId = `run_${source}_${Math.floor(1000 + Math.random() * 9000)}`;
+      pushLog(`-> POST /etl/${source}/run (request_key=idem_${runId}) => 202 Accepted`, "ok");
+      const steps = [
+        `[WatchRun ${runId}] fetched=8 stored=8 errors=0 msg="Processant batch 1 (cache Redis hit 62%)"`,
+        `[WatchRun ${runId}] fetched=18 stored=18 errors=0 msg="Respectant rate-limit i upsert idempotent a CockroachDB"`,
+        `[WatchRun ${runId}] fetched=25 stored=25 errors=0 finished=true msg="ETL ${source} completat en 2.4s"`
+      ];
+      steps.forEach((line, idx) => {
+        setTimeout(() => pushLog(line, idx === 2 ? "ok" : ""), (idx + 1) * 650);
+      });
+    }
+
+    document.getElementById("btn-run-ripe").addEventListener("click", () => simulateEtl("ripestat"));
+    document.getElementById("btn-run-gleif").addEventListener("click", () => simulateEtl("gleif"));
+
+    // --- Quantum Job Simulation ---
+    document.getElementById("btn-run-quantum").addEventListener("click", () => {
+      const id = "qj_" + Math.floor(10000 + Math.random() * 89999);
+      document.getElementById("q-job-id").textContent = "job_id: " + id;
+      document.getElementById("q-status").textContent = "QUEUED (202)";
+      setTimeout(() => { document.getElementById("q-status").textContent = "RUNNING QAOA..."; }, 500);
+      setTimeout(() => {
+        document.getElementById("q-status").textContent = "DONE";
+        document.getElementById("q-cut").textContent = "4.78";
+        document.getElementById("q-ratio").textContent = "0.985";
+      }, 1400);
+    });
+
+    // --- Roadmap Owner Filter ---
+    document.querySelectorAll("[data-owner]").forEach((btn) => {
+      if (btn.tagName !== "BUTTON") return;
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("button[data-owner]").forEach((b) => b.classList.remove("selected"));
+        btn.classList.add("selected");
+        const owner = btn.dataset.owner;
+        document.querySelectorAll(".task-item").forEach((li) => {
+          const match = owner === "all" || li.dataset.owner === owner;
+          li.classList.toggle("hidden", !match);
+        });
+      });
+    });
+
+    // Initial render
+    renderUserView();
+  </script>
+</body>
+</html>

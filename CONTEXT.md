@@ -1,208 +1,194 @@
 # CONTEXT.md — EgressMap
 
-> Document mestre de context tècnic, de producte i d'arquitectura per al repositori **EgressMap** (equip: **Aleix** i **Bru**).  
-> Última actualització: **Desembre 2026**.
+> Document mestre de context tècnic, de producte i d'arquitectura per a **EgressMap** (equip: **Aleix** i **Bru**).  
+> Base acadèmica: **Distributed Computing – Project 2 (UdL, 26/27)** dissenyat des del Dia 1 per escalar posteriorment com a producte real.  
+> Última actualització: **3 de desembre de 2026**.
 
 ---
 
-## 1. Què estem construint i per què
+## 1. Visió del Producte
 
-**EgressMap** és una eina *developer-first* de **visibilitat de fluxos de dades web, sobirania digital europea i control CI/CD pre-consentiment**.
+**EgressMap** és una plataforma distribuïda d'anàlisi de **fluxos de dades web, sobirania digital europea i resiliència d'infraestructura**.
 
-Quan un usuari o un pipeline de CI passa una URL a EgressMap:
-1. Un worker **Playwright** aïllat obre la pàgina amb un perfil completament net (**Fase 1: `pre_consent`**, 0 clics).
-2. Intercepta totes les peticions HTTP/HTTPS, les IPs reals de destí, les cookies escrites i l'**iniciador JavaScript** (quin script ha disparat cada connexió).
-3. Utilitza **`@duckduckgo/autoconsent`** (Apache 2.0) per detectar el bàner de cookies, prémer **«Rebutjar tot»** i executar la **Fase 2: `post_reject`** per comprovar si el rebuig realment bloqueja els tercers.
-4. Creua cada connexió amb dues APIs públiques (**RIPEstat** + **GLEIF LEI**) per separar dues coses que els escàners normals confonen:
-   - **On aterra físicament el paquet (Anycast Edge IP)** — ex. Frankfurt (`DE`).
-   - **Quina jurisdicció legal controla la matriu corporativa última (*Ultimate Parent*)** — ex. Google LLC / Amazon Inc. (`US` → **US CLOUD Act**).
-5. Mostra un **Mapa Mundial interactiu d'arcs (MapLibre GL + Deck.gl)** + una puntuació de sobirania (`A+` a `F`) + l'arbre d'iniciadors JS + substituts europeus copiables.
-
-### Posicionament davant l'estat de l'art (Desembre 2026)
-- **Webbkoll / Blacklight:** Eines manuals d'un sol ús, sense mapa d'arcs, sense prova *Pre-Consent vs. Reject-All* i sense integració CI/CD.
-- **PageGuard (`pageguard-action`):** Anàlisi estàtica de codi font; és cega als scripts injectats dinàmicament via Google Tag Manager, CMS plugins o cadenes de scripts tercers.
-- **Bannerproof ($11–$49/mes) / CookieMetrix / ConsentChecks:** Auditen bàners de cookies, però no modelen la **sobirania jurídica (Anycast físic vs. Matriu CLOUD Act)** ni ofereixen una experiència visual geoespacial orientada a equips d'enginyeria.
-- **OneTrust / Trackingplan (699 €+/mes) / ObservePoint:** Plataformes enterprise pesades i cares.
-
-**La nostra proposta diferencial:**  
-`Escàner públic viral (0 fricció + mapa d'arcs Físic vs. Jurídic)` → `GitHub Action CI/CD (npx egressmap --fail-on-us-leak)` → `Plans self-serve per a equips dev i agències europees (19–99 €/mes)`.
+Quan s'escaneja una web (programadament via ETL o sota demanda):
+1. Un worker **Playwright** aïllat carrega la URL amb perfil net (**Fase 1: `pre_consent`**, 0 clics) i intercepta peticions de tercers, IPs reals, cookies i iniciadors JS.
+2. Executa **`@duckduckgo/autoconsent`** (Apache 2.0) per clicar **«Rebutjar tot»** (**Fase 2: `post_reject`**) i detectar fugues que persisteixen malgrat el rebuig.
+3. Creua cada connexió amb **2 APIs públiques oficials gratuïtes i comercials** (**RIPEstat** + **GLEIF LEI**) per separar:
+   - **Ubicació física del servidor (Anycast Edge IP)** — ex. Frankfurt (`DE`).
+   - **Jurisdicció legal real de la matriu última (*Ultimate Parent*)** — ex. EUA (`US` → **US CLOUD Act**).
+4. Exposa els resultats mitjançant una **API REST segura (FastAPI)**, un **Mapa Mundial interactiu (MapLibre GL + Deck.gl)** amb gràfics comparatius superposats, un **Panell d'Administració** amb telemetria en temps real via **gRPC streaming**, i un mòdul d'optimització quàntica **QAOA Max-Cut** per calcular grups d'infraestructura màximament independents.
 
 ---
 
-## 2. Les 2 APIs Públiques Core (Funció exacta al repositori)
+## 2. Calendari i Fites Crítiques (UdL — 3 al 23 de desembre de 2026)
 
-Per al disseny inicial i l'MVP, el sistema es basa estrictament en **dues APIs públiques gratuïtes, sense clau obligatòria, verificades en directe i aptes per a ús comercial**:
-
-### API 1 — RIPEstat Data API (RIPE NCC)
-- **URL principal:** `https://stat.ripe.net/data/network-info/data.json`
-- **Sub-endpoints del mateix servei `stat.ripe.net/data/*`:**
-  1. `GET /network-info/data.json?resource={IP}`  
-     → **Funció:** Donada una IP capturada per Playwright (ex. `142.250.185.78`), retorna el seu **ASN** (`asns: ["15169"]`) i el **prefix BGP** anunciat.
-  2. `GET /maxmind-geo-lite/data.json?resource={IP}`  
-     → **Funció:** Retorna el **país físic (`DE`, `NL`, `US`, `ES`...)**, la ciutat i les coordenades **`latitude` / `longitude`** necessàries per dibuixar el punt d'aterratge físic de l'arc al mapa mundial (`Deck.gl ArcLayer`).
-  3. `GET /as-overview/data.json?resource=AS{num}`  
-     → **Funció:** Retorna el nom oficial del titular de l'ASN (`holder`, ex. `GOOGLE`, `CLOUDFLARENET`, `AMAZON-02`, `HETZNER-AS`, `OVH`).
-- **Llicència i regles d'ús:** Gratuïta i apta per a ús comercial mostrant l'atribució a **RIPE NCC (RIPEstat)**. Concurrència màxima recomanada: **< 6 peticions simultànies** per IP. Si se superen regularment les 1.000 peticions/dia, registrar l'aplicació gratuïtament a RIPE.
-- **Estratègia de caché obligatòria:** Guardar `IP → {asn, prefix, geo}` a Redis/Postgres amb **TTL de 24 hores**, i `ASN → {holder}` amb **TTL de 7 dies**.
-
-### API 2 — GLEIF Global LEI API
-- **URL principal:** `https://api.gleif.org/api/v1/lei-records`
-- **Sub-endpoints del mateix servei `api.gleif.org/api/v1/*`:**
-  1. `GET /lei-records?filter[fulltext]={OrgName}&page[size]=5` *(capçalera `Accept: application/vnd.api+json`)*  
-     → **Funció:** A partir del titular de l'ASN (obtingut de RIPEstat) o del domini corporatiu, identifica l'entitat jurídica oficial (**codi LEI**) i el país de constitució de la filial (`entity.legalAddress.country`, ex. `IE` per Google Ireland Ltd.).
-  2. `GET /lei-records/{LEI}/ultimate-parent`  
-     → **Funció:** Puja per l'arbre societari fins a trobar la **matriu última (*Ultimate Parent*)** i la seva jurisdicció real (ex. `US` → Alphabet Inc. / Amazon.com Inc. / Meta Platforms Inc.). Aquesta és la peça clau que destapa l'**exposició a l'US CLOUD Act** encara que el servidor físic estigui a Europa.
-- **Llicència i regles d'ús:** **CC0 (Domini Públic)** — 100% lliure per a ús comercial sense restriccions. Límit orientatiu: **~60 peticions/minut**.
-- **Estratègia de caché i optimització obligatòria:**  
-  1. Mantenir un diccionari local pre-resolt (`packages/core/data/known-asns.json`) dels **50 ASNs més freqüents a internet** (Google, AWS, Cloudflare, Fastly, Meta, Microsoft, Akamai, Hetzner, OVH, Scaleway, Ionos, etc.) verificats contra GLEIF — això elimina ~85% de les consultes en viu i baixa la latència d'un escaneig a <3 segons.
-  2. Per a qualsevol ASN nou fora del diccionari, consultar GLEIF en viu i guardar el resultat a Postgres amb **TTL de 30 dies**.
-
-### Restriccions estrictes de llicència (QUÈ NO S'HA D'USAR MAI)
-- **PROHIBIT** importar datasets amb clàusula Non-Commercial (`-NC`): no usar el dataset JSON de *DuckDuckGo Tracker Radar* ni *Ghostery TrackerDB*.
-- **PERMESES** (100% comercials): Playwright (Apache 2.0), `@duckduckgo/autoconsent` (**codi** Apache 2.0), MapLibre GL (BSD-3), Deck.gl (MIT), RIPEstat (atribució RIPE NCC), GLEIF LEI (CC0).
+| Data | Fita obligatòria | Pes / Penalització |
+| :--- | :--- | :--- |
+| **Dj 3 des. 2026** | Taula de Grups & APIs emplenada (`RIPEstat` + `GLEIF LEI`) | Seguiment (fins a -3 pts) |
+| **Dj 10 des. 2026** | Esborrany de diagrama d'arquitectura, funcionalitats definides i **declaració dels mòduls opcionals E (gRPC) i F (Quantum)** | Seguiment (fins a -3 pts) |
+| **Dc 16 – Dj 17 des. 2026** | **Revisió a classe amb sistema corrent end-to-end** | Seguiment (fins a -4 pts) |
+| **Dl 21 des. 2026, 23:59** | Entrega d'informe PDF, enllaç a GitHub i slides PDF | 18 pts (10 informe + 8 repo) |
+| **Dt 22 – Dc 23 des. 2026** | Presentació oral + demo en directe (10 min + 3 min preguntes) | 12 pts |
+| **Bonus (Mòduls E + F)** | Servei intern gRPC (+1,5 pts) + Quantum QAOA (+1,5 pts) | Fins a +3 pts (tope 30 pts) |
 
 ---
 
-## 3. Lògica de Classificació i Puntuació (El Cor Tècnic)
+## 3. Les 2 APIs Públiques Core (Mòdul A1–A3)
 
-Cada domini/petició externa interceptada es classifica en una de **3 categories de sobirania**:
+Totes dues APIs són de dominis i estructures diferents, gratuïtes, sense clau obligatòria, verificades `200 OK` en directe i aptes per a emmagatzematge i ús comercial:
 
-| Categoria | Condició tècnica | Color al mapa | Impacte al Score |
+### Source 1 (`ripestat`) — RIPEstat Data API (RIPE NCC)
+- **URL registrada:** `https://stat.ripe.net/data/network-info/data.json`
+- **Sub-endpoints utilitzats (`stat.ripe.net/data/*`):**
+  1. `GET /network-info/data.json?resource={IP}` → mapeja IP a **ASN** i **prefix BGP**.
+  2. `GET /maxmind-geo-lite/data.json?resource={IP}` → retorna **país físic, ciutat i coordenades (`lat/lon`)**.
+  3. `GET /as-overview/data.json?resource=AS{num}` → retorna l'organització titular de la xarxa (`holder`).
+- **Com funciona l'ETL `ripestat` (`POST /etl/ripestat/run`):**
+  - Recorre la *watchlist* de ~20–30 webs europees emmagatzemades a CockroachDB, executa el probe Playwright (`pre_consent` vs. `post_reject`), extreu IPs/dominis/cookies/iniciadors i consulta RIPEstat respectant **<6 peticions concurrents** + caché Redis (TTL 24h IP, 7d ASN).
+  - **Idempotent:** `UPSERT` per `(domain, scan_bucket_date, phase, target_domain, ip)` i per `asn`.
+  - **Llicència:** Obert amb atribució obligatòria a RIPE NCC (registrar compte gratuït si >1.000 req/dia).
+
+### Source 2 (`gleif`) — GLEIF Global LEI API
+- **URL registrada:** `https://api.gleif.org/api/v1/lei-records`
+- **Sub-endpoints utilitzats (`api.gleif.org/api/v1/*`):**
+  1. `GET /lei-records?filter[fulltext]={OrgName}&page[size]=5` (`Accept: application/vnd.api+json`) → obté **LEI**, nom legal i país de la filial.
+  2. `GET /lei-records/{LEI}/ultimate-parent` → resol la **matriu última (*Ultimate Parent*)** i la seva jurisdicció real (`US` = exposició a l'**US CLOUD Act**).
+- **Com funciona l'ETL `gleif` (`POST /etl/gleif/run`):**
+  - Llegeix tots els `asn_holder` únics pendents/caducats a CockroachDB i enriqueix la seva jerarquia legal contra GLEIF respectant **≤60 req/min** + caché de 30 dies.
+  - **Idempotent:** `UPSERT` per `asn_holder_key` / `lei`.
+  - **Llicència:** **CC0 (Domini Públic)** — lliure per a emmagatzematge i explotació comercial.
+
+### Restriccions de llicència (PROHIBITS)
+- No usar datasets amb clàusula Non-Commercial (`-NC`) com DuckDuckGo Tracker Radar data o Ghostery TrackerDB.
+- Sí permesos: Playwright (Apache 2.0), `@duckduckgo/autoconsent` (codi Apache 2.0), MapLibre GL (BSD-3), Deck.gl (MIT), Qiskit 2.x (Apache 2.0).
+
+---
+
+## 4. Arquitectura Distribuïda Completa (1 comanda: `docker compose up --build`)
+
+```mermaid
+flowchart TB
+    UI["Frontend: Next.js + MapLibre/Deck.gl + Recharts (apps/web)"] -->|"HTTP + JSON + JWT + SSE"| API["Public REST API: FastAPI (services/api)"]
+    API -->|"gRPC + Protobuf + Shared Secret + Deadline (Internal Docker Net)"| ING["Internal Ingestion Service: Python gRPC + Playwright + APScheduler (services/ingestion)"]
+    ING -->|"httpx + timeout + backoff + circuit breaker"| RIPE["API 1: RIPEstat (RIPE NCC)"]
+    ING -->|"httpx + timeout + backoff + circuit breaker"| GLEIF["API 2: GLEIF Global LEI"]
+    API -->|"SQLAlchemy Async + asyncpg"| CRDB[("CockroachDB 3-Node Raft Cluster")]
+    ING -->|"SQLAlchemy Async + asyncpg"| CRDB
+    API -->|"Cache + Rate Limit + Refresh Denylist"| REDIS[("Redis")]
+    ING -->|"IP/ASN/LEI Cache"| REDIS
+    API -->|"Async Job Queue (Qiskit 2.x QAOA)"| Q["Module F: Quantum Worker (Simulator / IBM Quantum)"]
+    Q --> CRDB
+```
+
+### Serveis del `docker-compose.yml`
+1. **`crdb-1`, `crdb-2`, `crdb-3` + `crdb-init`:** Clúster distribuït SQL **CockroachDB** de 3 nodes (protocol Raft, compatible PostgreSQL).
+2. **`redis`:** Caché d'alta velocitat per a RIPEstat/GLEIF/analítiques (clau per a la millora abans/després del test de càrrega **N2**) i estat de tokens/rate-limit.
+3. **`ingestion` (Mòdul E — xarxa interna Docker, NO exposat a l'exterior):** Servidor **gRPC Python** (`proto/ingestion.proto`) amb `StartRun` (idempotent via `request_key`), `GetRun` i `WatchRun` (server-streaming), APScheduler per als ETLs programats, Playwright + `@duckduckgo/autoconsent`, *circuit breaker* i *exponential backoff*.
+4. **`api` (FastAPI Python 3.12):** Gateway REST públic amb JWT (`access` + `refresh`), RBAC (`admin`/`user`), 5+ endpoints analítics, streaming SSE connectat a gRPC `WatchRun`, middleware de logs JSON estructurats amb `request_id`, registre de mètriques d'ús, `GET /health` i worker asíncron del **Mòdul F (Quantum QAOA)**.
+5. **`web` (Next.js TypeScript):** Interfície d'usuari (**C1**: mapa d'arcs Deck.gl + gràfics superposats + escàner live) i panell d'administració (**C2**: CRUD d'usuaris, dades crues, disparador d'ETLs amb progrés en viu, estadístiques d'ús i salut de fonts).
+
+---
+
+## 5. Mapa Complet de Requisits del PDF (Checklist de 30/30)
+
+### Mòdul A — Data Integration Service Layer (DISL)
+- [ ] 2 APIs públiques de dominis diferents (`ripestat`, `gleif`) documentant límits, claus i termes d'emmagatzematge.
+- [ ] ETL asíncron programat + manual, idempotent, amb respecte de rate-limits i registre de cada execució (`start`, `end`, `fetched`, `stored`, `errors`).
+- [ ] Endpoints Admin ( recolzats pel servei intern gRPC):
+  - `POST /etl/{source}/run` → `202 Accepted` amb `run_id` (suporta `Idempotency-Key` / `request_key`).
+  - `GET /etl/{source}/results` → resultat de l'última execució.
+  - `GET /etl/{source}/history` → historial paginat d'execucions.
+  - `GET /etl/runs/{run_id}/stream` → SSE que retransmet el `WatchRun` de gRPC en directe al panell Admin.
+
+### Mòdul B — Core REST API
+- **B1 (Auth & RBAC):**
+  - JWT `access` + `refresh` tokens, contrasenyes amb *salted hash* (`argon2`/`bcrypt`), login indistingible (`401` tant si falla usuari com contrasenya).
+  - Endpoints: `POST /auth/register` (`201`, rol `user` per defecte), `POST /auth/login` (`200`), `POST /auth/refresh` (`200`), `POST /auth/logout` (`204`), `GET /users/{user_id}`, `PUT /users/{user_id}`, `DELETE /users/{user_id}` (soft delete `204`), `GET /users?page=1&limit=20&role=user` (Admin), `PUT /users/{user_id}/role` (Admin).
+- **B2 (5+ Endpoints Analítics, >=3 creuant RIPEstat × GLEIF + OpenAPI complet + format d'error únic + gestió explícita de dades incompletes):**
+  1. `GET /analytics/summary` *(Creuat)* — Resum global de sobirania (UE Sobirà vs. Edge UE/Matriu CLOUD Act vs. Directe No-UE), puntuació mitjana i avís explícit de frescor/dades incompletes per font.
+  2. `GET /analytics/domains` *(Creuat, paginat i filtrable)* — Rànquing de webs monitorades (`?sector=&min_score=&cloud_act_only=&from=&to=&page=&limit=`).
+  3. `GET /analytics/domains/{domain}/map` *(Creuat)* — Dossier geoespacial complet per al Mapa d'Arcs (fases `pre_consent` vs. `post_reject`, coordenades físiques RIPEstat, matriu legal GLEIF, cookies, iniciadors JS i *Quick Fixes*).
+  4. `GET /analytics/correlation/anycast-gap` *(Creuat)* — Correlació de la **"Il·lusió Anycast"**: compara % de peticions que aterren físicament a la UE (RIPEstat) vs. % realment controlades per jurisdicció UE (GLEIF) per sector o rang de dates (alimenta els gràfics superposats de C1).
+  5. `GET /analytics/trends` *(Sèrie temporal)* — Evolució històrica de puntuació, fugues pre-consentiment i concentració d'ASNs entre execucions d'ETL (`?from=&to=&domain=`).
+  6. `POST /analytics/scan` *(Extra valor de producte)* — Escaneig sota demanda d'una URL introduïda per l'usuari (amb guardrails anti-SSRF).
+
+### Mòdul C — Interfície d'Usuari (declarar eines/prompts d'IA a l'informe!)
+- **C1 (User Dashboard):** Registre/login, explorador del Mapa Mundial d'Arcs (toggle `Pre-Consent` ↔ `Post-Reject`), gràfics comparatius superposats (*Físic UE vs. Jurídic UE*, tendències temporals), inspector d'iniciadors JS i escàner live.
+- **C2 (Admin Dashboard):** Login, CRUD d'usuaris i rols, visor de dades crues (RIPEstat / GLEIF), disparador d'ETLs amb barra de progrés en viu (`WatchRun`), estadístiques d'ús (peticions/endpoint, per usuari, taxes d'error), salut de fonts externes i llançador de jobs Quantum.
+
+### Mòdul D — Desplegament
+- Arrencada des d'un clon net amb **1 sola comanda**: `docker compose up --build` (amb `.env.example` documentat).
+- Desplegament al núvol després de passar la revisió del 16–17 de desembre (ex. Vercel + Railway/VPS).
+
+### Requisits No Funcionals (N1, N2, N3 — Obligatoris)
+- **N1 Resiliència:** Timeouts explícits a cada crida externa; reintents amb *exponential backoff* només en timeouts/5xx/429 (mai en 4xx); *circuit breaker* per font externa; degradació elegant servint dades emmagatzemades amb `data_age_seconds` i `stale: true`; `GET /health` reportant BD, servei gRPC, RIPEstat i GLEIF; **escenari de fallada en directe a la demo** (parar el contenidor `ingestion` o simular caiguda de RIPEstat i mostrar com l'API i la UI segueixen funcionant).
+- **N2 Test de càrrega (`k6`):** Mínim 2 endpoints (1 analític pesat) a **2 nivells de càrrega** (ex. 10 i 50 usuaris concurrents) durant >=60s cadascun; reportar RPS, p50, p95 i taxa d'errors; aplicar >=1 millora (índex compost a CockroachDB + caché Redis) i documentar xifres **abans i després**. Mai llançar contra RIPEstat/GLEIF!
+- **N3 Seguretat, Observabilitat i Tests:** Zero secrets al repo (`.env.example`), validació estricta Pydantic, CORS restringit als orígens de la UI, logs **JSON estructurats** amb `request_id` a cada línia (sense logar mai contrasenyes ni tokens), i **>=10 tests automatitzats** (`pytest`: auth, 1 ETL amb API externa *mocked*, 2 endpoints analítics).
+
+### Mòduls Opcionals (Bonus)
+- **Mòdul E (Servei intern gRPC — +1,5 pts):**
+  - `proto/ingestion.proto` versionat i codi generat al build (mai editat a mà).
+  - 3 RPCs mínims: `StartRun` (idempotent per `request_key`), `GetRun`, `WatchRun` (server-streaming).
+  - Autenticació per metadata (`x-internal-secret`), deadlines explícits, mapeig centralitzat `gRPC → HTTP` documentat, i mesura de cost de latència (p50/p95 amb i sense salt gRPC per a la secció E3 de l'informe).
+- **Mòdul F (Servei de Jobs Quàntics — IBM Quantum QAOA — +1,5 pts):**
+  - **Formulació del problema en el nostre domini:** Triar entre 4 i 10 webs o proveïdors monitorats a la BD; construir un graf ponderat on el pes entre dos elements és la seva **dissimilitud d'infraestructura** (`1 - similitud de Jaccard` sobre el conjunt d'ASNs i matrius legals compartides). Resoldre **Max-Cut amb QAOA (depth 1 o 2, Qiskit 2.x)** per particionar-los en dos grups màximament independents/diversificats (sense punts únics de fallada compartits).
+  - **Endpoints:** `POST /quantum/jobs` (`202` + `job_id`, mai bloqueja) i `GET /quantum/jobs/{id}` (`queued/running/done/failed`, grups, valor de tall, òptim exacte per força bruta <=1.024 talls, *approximation ratio* i *backend* utilitzat).
+  - **Disseny híbrid i segur:** Optimització de paràmetres en simulador local; per defecte tot corre en simulador (`ENABLE_IBM_QUANTUM=false`); màxim 5 jobs reals a IBM (<=4.000 *shots*) amb degradació automàtica al simulador si falla la cua o quota.
+
+---
+
+## 6. Classificació de Sobirania i Fórmula de Puntuació
+
+| Categoria | Condició | Color UI | Penalització base |
 | :--- | :--- | :--- | :--- |
-| **`EU_SOVEREIGN`** | Servidor físic dins l'EEE/UE **i** Matriu Última (GLEIF) dins l'EEE/UE (ex. Hetzner `DE`, OVH `FR`, Scaleway `FR`). | Verd (`#346538`) | Neutre / Positiu |
-| **`EU_EDGE_US_PARENT`** | Servidor físic dins l'EEE/UE (Anycast) **però** Matriu Última subjecta a l'US CLOUD Act o fora de l'EEE (ex. Google Analytics a Frankfurt, Cloudflare Edge a Madrid). | Groc/Ambre (`#956400`) | Penalització mitjana (alta si dispara `pre_consent` o posa cookies) |
-| **`NON_EU_DIRECT`** | Servidor físic directament fora de l'EEE/UE (ex. EUA, Xina, Singapur). | Vermell (`#9F2F2D`) | Penalització alta (crítica si dispara `pre_consent` o sobreviu a `post_reject`) |
+| **`EU_SOVEREIGN`** | Servidor físic UE/EEE (RIPEstat) **i** Matriu Última UE/EEE (GLEIF) | Verd (`#346538`) | 0 |
+| **`EU_EDGE_US_PARENT`** | Servidor físic UE/EEE (Anycast) **però** Matriu Última EUA/No-EEE | Ambre (`#956400`) | -6 pts (tercers pre-consent) |
+| **`NON_EU_DIRECT`** | Servidor físic fora UE/EEE | Vermell (`#9F2F2D`) | -12 pts (pre-consent) |
+| **Infraccions de consentiment** | Cookie no essencial `pre_consent` (-8 pts); tercer que persisteix `post_reject` (-15 pts) | Vermell | Acumulable (mín. 0) |
 
-### Regles del `Sovereignty Score` (0 a 100 → Nota `A+` a `F`)
-- Base inicial: **100 punts**.
-- Cada domini `NON_EU_DIRECT` en fase `pre_consent`: **-12 punts**.
-- Cada domini `EU_EDGE_US_PARENT` de tercers (no CDN pròpia) en fase `pre_consent`: **-6 punts**.
-- Cada cookie no essencial escrita en fase `pre_consent`: **-8 punts**.
-- Si un domini de tercers **segueix disparant-se després de clicar «Rebutjar tot» (`post_reject`)**: **-15 punts addicionals** (infracció greu).
-- Escala final: `95–100: A+` | `85–94: A` | `70–84: B` | `55–69: C` | `35–54: D` | `0–34: F`.
+Escala final: `95–100: A+` | `85–94: A` | `70–84: B` | `55–69: C` | `35–54: D` | `0–34: F`.
 
 ---
 
-## 4. Contracte de Dades Compartit (`ScanResult` v0.1)
+## 7. Estructura del Monorepo
 
-Aquest és el contracte que **Aleix** (Backend) produeix i **Bru** (Frontend) consumeix. S'ha d'implementar amb **Zod** a `packages/core/src/schema.ts` el Dia 1:
-
-```typescript
-export type SovereigntyClass =
-  | "EU_SOVEREIGN"
-  | "EU_EDGE_US_PARENT"
-  | "NON_EU_DIRECT"
-  | "UNKNOWN";
-
-export type ScanPhase = "pre_consent" | "post_reject";
-
-export interface NetworkEndpoint {
-  domain: string;
-  ip: string;
-  isFirstParty: boolean;
-  phasesDetected: ScanPhase[];       // En quines fases ha disparat peticions
-  requestCount: number;
-  cookiesSet: string[];              // Noms de cookies escrites per aquest domini
-  initiators: string[];              // URLs/fitxers JS que han disparat la petició
-  network: {
-    asn: number | null;
-    asnHolder: string | null;        // De RIPEstat as-overview
-    physicalCountry: string | null;  // ISO-2 de RIPEstat maxmind-geo-lite
-    physicalCity: string | null;
-    lat: number | null;
-    lon: number | null;
-  };
-  legal: {
-    lei: string | null;              // De GLEIF lei-records
-    entityName: string | null;
-    parentName: string | null;       // De GLEIF ultimate-parent
-    parentCountry: string | null;    // ISO-2 real de la matriu
-    cloudActExposed: boolean;        // true si parentCountry === "US"
-  };
-  classification: SovereigntyClass;
-  suggestedFix?: {
-    title: string;                   // ex. "Migrar PostHog a regió UE"
-    snippet: string;                 // ex. "api_host: 'https://eu.i.posthog.com'"
-    euAlternative?: string;          // ex. "Plausible / Umami (self-hosted EU)"
-  };
-}
-
-export interface ScanResult {
-  id: string;
-  targetUrl: string;
-  scannedAt: string;                 // ISO-8601
-  probeOrigin: {
-    country: string;                 // ex. "DE" o "ES"
-    lat: number;
-    lon: number;
-  };
-  status: "completed" | "waf_blocked" | "timeout" | "error";
-  cmpDetected: string | null;        // ex. "OneTrust", "Cookiebot", null
-  rejectAllClicked: boolean;
-  summary: {
-    score: number;                   // 0..100
-    grade: "A+" | "A" | "B" | "C" | "D" | "F";
-    totalThirdPartyDomains: number;
-    preConsentLeaksCount: number;
-    postRejectLeaksCount: number;
-    cloudActExposedCount: number;
-    preConsentCookiesCount: number;
-  };
-  endpoints: NetworkEndpoint[];
-}
+```text
+egressmap/
+├── docker-compose.yml              # 1 comanda: CockroachDB (3 nodes) + Redis + Ingestion gRPC + FastAPI + Next.js
+├── .env.example                    # Plantilla de variables d'entorn (sense secrets)
+├── proto/
+│   └── ingestion.proto             # Contracte gRPC versionat (Mòdul E)
+├── services/
+│   ├── api/                        # FastAPI: Auth/RBAC (B1), 5+ Analítiques (B2), Client gRPC, Quantum (F), Health & Logs
+│   │   ├── app/
+│   │   ├── tests/                  # >=10 tests pytest (auth, mocked ETL, analítiques)
+│   │   └── Dockerfile
+│   └── ingestion/                  # Servei intern gRPC (Mòdul E): Playwright + autoconsent + RIPEstat + GLEIF + APScheduler
+│       ├── app/
+│       └── Dockerfile
+├── apps/
+│   └── web/                        # Next.js + MapLibre/Deck.gl + Recharts (User Dashboard C1 + Admin Dashboard C2)
+├── loadtests/
+│   └── k6_suite.js                 # Proves de càrrega N2 (10 & 50 VUs x 60s) + benchmark gRPC E3
+├── docs/
+│   └── architecture.md             # Diagrama d'arquitectura per a l'entrega del 10 des.
+├── CONTEXT.md
+└── README.md
 ```
 
 ---
 
-## 5. Seguretat i Guardrails Tècnics Obligatoris
+## 8. Repartiment d'Equip (Aleix & Bru) — 18 dies fins a l'entrega
 
-Executar un navegador *headless* contra URLs introduïdes per usuaris públics comporta riscos coneguts que s'han de mitigar des de l'MVP:
+*(Requisit del PDF: l'historial de commits ha de mostrar feina real d'ambdós membres, i tots dos han de saber explicar qualsevol part del sistema a la defensa oral.)*
 
-1. **Anti-SSRF (obligatori abans d'obrir res):**
-   - Només acceptar esquemes `http://` i `https://`.
-   - Resoldre DNS abans de navegar i **bloquejar estrictament** rangs privats/reservats: `127.0.0.0/8`, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `169.254.0.0/16` (metadata cloud), `::1`, `fc00::/7`.
-   - Aplicar també un hook d'intercepció de Playwright sobre redireccions HTTP 301/302 (prevenció de *DNS rebinding*).
-2. **Aïllament i límits de recursos:**
-   - Un context nou (`browser.newContext()`) per cada escaneig, tancat dins `finally`.
-   - Timeout dur de **15 segons** per fase (`pre_consent` i `post_reject`), màxim 150 peticions úniques enriquides per domini.
-   - Cua BullMQ amb concurrència controlada (ex. màx. 2–3 Chromium simultanis en un VPS d'Hetzner de 4 GB RAM, ~15 €/mes).
-3. **Gestió honesta de WAFs (Cloudflare / Akamai / DataDome):**
-   - Si la resposta inicial retorna `403`/`503` o detecta un repte anti-bot, **no intentar saltar-lo mai**; marcar `status: "waf_blocked"` i mostrar a la UI la recomanació d'executar `npx egressmap <url>` des del propi entorn local/CI del desenvolupador.
-
----
-
-## 6. Directrius de Disseny Visual (`apps/web`)
-
-- **Estètica:** Minimalisme editorial i tècnic (fons clar `#F7F6F3` o mode fosc sobri pel mapa), tipografia geomètrica + monoespaiada per a IPs/ASNs/LEIs, sense soroll visual ni targetes recarregades.
-- **Pantalla estrella (informe d'escaneig):**
-  - **Capçalera compacta:** URL escanejada, nota gran (`A+..F`), 4 xifres clau (*Fugues Pre-Consent*, *Exposats CLOUD Act*, *Cookies Pre-Consent*, *CMP Detectat*) i botó de copiar informe / insígnia SVG.
-  - **Mapa Mundial (MapLibre GL + Deck.gl `ArcLayer`):** Ocupa el protagonisme visual amb un selector directe **`Pre-Consentiment`** ↔ **`Post «Rebutjar tot»`** perquè es vegi a l'instant quins arcs desapareixen i quins persisteixen malgrat rebutjar.
-  - **Panell inferior / lateral en 2 pestanyes:** *(1) Arbre d'iniciadors JS i detall jurídic (IP/ASN RIPEstat + Matriu GLEIF)* i *(2) Guia de correcció ràpida (Quick Fixes copiables)*.
-
----
-
-## 7. Organització de l'equip (Aleix & Bru) i Flux de Treball Git
-
-### Divisió de responsabilitats
-- **Aleix — Backend, Worker Runtime, APIs i CLI (`apps/scanner`, `packages/core`, `packages/cli`):**
-  Playwright + `@duckduckgo/autoconsent`, clients RIPEstat + GLEIF + diccionari `known-asns.json`, caché Redis/Postgres, guardrails SSRF, motor de puntuació, API REST i paquet `npx egressmap` + GitHub Action.
-- **Bru — Frontend, Mapa 3D/2D d'Arcs i Producte (`apps/web`):**
-  Next.js, escàner en viu, mapa interactiu **MapLibre GL + Deck.gl**, *toggle* Pre-Consent vs. Reject-All, arbre d'iniciadors JS, targetes de *Quick Fix*, informes compartibles (`/r/:id`), insígnies SVG i aparador de 20–30 webs pre-escanejades.
-
-*(Nota: els rols són intercanviables si decidiu repartir-vos-ho al revés; el que és inviolable és respectar el contracte `packages/core`.)*
-
-### Convencions de Git
-- **Branca principal:** `main` (sempre estable i desplegable).
-- **Branques de treball:** `feat/scanner-playwright`, `feat/api-ripestat-gleif`, `feat/ui-deckgl-map`, `fix/ssrf-guard`.
-- **Commits convencionals:** `feat:`, `fix:`, `chore:`, `docs:`, `refactor:`.
-- **Integració setmanal:** Cada setmana es tanca una fita integrable (Setmana 1: contracte + mock + captura base; Setmana 2: RIPEstat + GLEIF reals connectats al mapa; Setmana 3: puntuació + iniciadors + SSRF; Setmana 4: desplegament producció; Setmanes 5–6: CLI/GitHub Action + llançament públic).
-
----
-
-## 8. Estat actual del repositori i següent pas immediat
-
-- **Fet:** Repositori inicialitzat (`main`), `README.md`, `.gitignore` i `CONTEXT.md`. Les dues APIs públiques (**RIPEstat** i **GLEIF LEI**) verificades en directe.
-- **Pròxim pas (Setmana 1, Dia 1):**
-  1. Inicialitzar el monorepo (`pnpm workspaces`) amb `packages/core`, `apps/scanner` i `apps/web`.
-  2. Crear `packages/core/src/schema.ts` + un fitxer `packages/core/mocks/sample-scan.json` realista perquè el Frontend pugui renderitzar el mapa Deck.gl immediatament.
-  3. Escriure el primer script funcional del worker Playwright + crides reals a RIPEstat i GLEIF sobre una URL de prova.
+- **Aleix — Nucli API REST, Base de Dades Distribuïda, Observabilitat, Load Tests i Quantum:**
+  - Infraestructura `docker-compose.yml` (CockroachDB 3 nodes + Redis + xarxa interna).
+  - FastAPI **Mòdul B1** (JWT access/refresh, RBAC, CRUD usuaris, seguretat `401` indistingible) + **N3** (logs JSON estructurats amb `request_id`, CORS, validació, telemetria d'ús).
+  - Endpoints analítics **Mòdul B2** (5+ endpoints + OpenAPI + gestió de dades incompletes) + client gRPC (mapeig errors, deadlines, SSE).
+  - **N2** (scripts `k6`, anàlisi abans/després amb índexs + caché Redis, benchmark gRPC E3) + **Mòdul F** (Qiskit QAOA Max-Cut).
+- **Bru — Servei Intern gRPC d'Ingesta, ETLs, Resiliència i Frontend Visual:**
+  - Contracte `proto/ingestion.proto` i servidor gRPC **Mòdul E** (`StartRun` idempotent, `GetRun`, `WatchRun` streaming) + APScheduler.
+  - ETL 1 (`ripestat` + Playwright + `@duckduckgo/autoconsent` + guardrails SSRF) i ETL 2 (`gleif` + diccionari top-50 ASNs) + **N1** (timeouts, *exponential backoff*, *circuit breaker*, `GET /health`).
+  - Frontend **Mòdul C1 + C2** (Next.js + **Mapa Mundial d'Arcs MapLibre/Deck.gl** + gràfics superposats + panell Admin amb `WatchRun` en viu) + registre de prompts d'IA utilitzats per a l'informe.
+- **Compartit (ambdós):** Tests automatitzats (`pytest`, mínim 5 per membre), escenari de fallada N1, desplegament al núvol (Mòdul D), informe PDF i preparació de la demo de 10 minuts.
