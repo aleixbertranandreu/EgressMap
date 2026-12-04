@@ -3,11 +3,11 @@
   "vcs": {
     "enabled": true,
     "clientKind": "git",
-    "useIgnoreFile": true
+    "useIgnoreFile": false
   },
   "files": {
     "ignoreUnknown": false,
-    "includes": ["**", "!src/lib/api/schema.d.ts", "!.next"]
+    "includes": ["**", "!node_modules", "!.next", "!src/lib/api/schema.d.ts"]
   },
   "assist": {
     "actions": {
@@ -25,9 +25,9 @@
   "linter": {
     "enabled": true,
     "rules": {
-      "recommended": true,
+      "preset": "recommended",
       "a11y": {
-        "recommended": true
+        "preset": "recommended"
       },
       "correctness": {
         "noUnusedImports": "error",
