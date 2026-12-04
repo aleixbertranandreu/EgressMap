@@ -2,7 +2,8 @@
 
 > Document mestre de context tècnic, de producte i d'arquitectura per a **EgressMap** (equip: **Aleix** i **Bru**).  
 > Base acadèmica: **Distributed Computing – Project 2 (UdL, 26/27)** dissenyat des del Dia 1 per escalar posteriorment com a producte real.  
-> Última actualització: **3 de desembre de 2026**.
+> Última actualització: **4 de desembre de 2026**.  
+> Governança IA & regles d'enginyeria: [`AGENTS.md`](./AGENTS.md) + skills a [`.agents/skills/`](./.agents/skills/) + guia MCP a [`docs/mcp-setup.md`](./docs/mcp-setup.md).
 
 ---
 
@@ -44,7 +45,7 @@ Totes dues APIs són de dominis i estructures diferents, gratuïtes, sense clau 
   2. `GET /maxmind-geo-lite/data.json?resource={IP}` → retorna **país físic, ciutat i coordenades (`lat/lon`)**.
   3. `GET /as-overview/data.json?resource=AS{num}` → retorna l'organització titular de la xarxa (`holder`).
 - **Com funciona l'ETL `ripestat` (`POST /etl/ripestat/run`):**
-  - Recorre la *watchlist* de ~20–30 webs europees emmagatzemades a CockroachDB, executa el probe Playwright (`pre_consent` vs. `post_reject`), extreu IPs/dominis/cookies/iniciadors i consulta RIPEstat respectant **<6 peticions concurrents** + caché Redis (TTL 24h IP, 7d ASN).
+  - Recorre la *watchlist* de ~20–30 webs europees emmagatzemades a CockroachDB, executa el probe Playwright (`pre_consent` vs. `post_reject`), extreu IPs/dominis/cookies/iniciadors i consulta RIPEstat respectant **<6 peticions concurrents** + caché Valkey (TTL 24h IP, 7d ASN).
   - **Idempotent:** `UPSERT` per `(domain, scan_bucket_date, phase, target_domain, ip)` i per `asn`.
   - **Llicència:** Obert amb atribució obligatòria a RIPE NCC (registrar compte gratuït si >1.000 req/dia).
 
@@ -68,24 +69,24 @@ Totes dues APIs són de dominis i estructures diferents, gratuïtes, sense clau 
 
 ```mermaid
 flowchart TB
-    UI["Frontend: Next.js + MapLibre/Deck.gl + Recharts (apps/web)"] -->|"HTTP + JSON + JWT + SSE"| API["Public REST API: FastAPI (services/api)"]
-    API -->|"gRPC + Protobuf + Shared Secret + Deadline (Internal Docker Net)"| ING["Internal Ingestion Service: Python gRPC + Playwright + APScheduler (services/ingestion)"]
+    UI["Frontend: Next.js 16.5 + MapLibre v6 Globe / Deck.gl v9 + Recharts v3 (apps/web)"] -->|"HTTP + JSON + JWT + SSE"| API["Public REST API: FastAPI 0.165 / Python 3.14 (services/api)"]
+    API -->|"gRPC + Protobuf v3 + Shared Secret + Deadline (Internal Docker Net)"| ING["Internal Ingestion Service: Python 3.14 gRPC + Playwright 1.65 + APScheduler (services/ingestion)"]
     ING -->|"httpx + timeout + backoff + circuit breaker"| RIPE["API 1: RIPEstat (RIPE NCC)"]
     ING -->|"httpx + timeout + backoff + circuit breaker"| GLEIF["API 2: GLEIF Global LEI"]
-    API -->|"SQLAlchemy Async + asyncpg"| CRDB[("CockroachDB 3-Node Raft Cluster")]
-    ING -->|"SQLAlchemy Async + asyncpg"| CRDB
-    API -->|"Cache + Rate Limit + Refresh Denylist"| REDIS[("Redis")]
-    ING -->|"IP/ASN/LEI Cache"| REDIS
-    API -->|"Async Job Queue (Qiskit 2.x QAOA)"| Q["Module F: Quantum Worker (Simulator / IBM Quantum)"]
+    API -->|"SQLAlchemy 2.1 Async + psycopg3"| CRDB[("CockroachDB v26.2 LTS 3-Node Raft")]
+    ING -->|"SQLAlchemy 2.1 Async + psycopg3"| CRDB
+    API -->|"Cache + Rate Limit + Refresh Denylist"| VALKEY[("Valkey 9.2 (Redis-compat)")]
+    ING -->|"IP/ASN/LEI Cache"| VALKEY
+    API -->|"Async Job Queue (Qiskit 2.6 QAOA)"| Q["Module F: Quantum Worker (Simulator / IBM Quantum)"]
     Q --> CRDB
 ```
 
 ### Serveis del `docker-compose.yml`
-1. **`crdb-1`, `crdb-2`, `crdb-3` + `crdb-init`:** Clúster distribuït SQL **CockroachDB** de 3 nodes (protocol Raft, compatible PostgreSQL).
-2. **`redis`:** Caché d'alta velocitat per a RIPEstat/GLEIF/analítiques (clau per a la millora abans/després del test de càrrega **N2**) i estat de tokens/rate-limit.
-3. **`ingestion` (Mòdul E — xarxa interna Docker, NO exposat a l'exterior):** Servidor **gRPC Python** (`proto/ingestion.proto`) amb `StartRun` (idempotent via `request_key`), `GetRun` i `WatchRun` (server-streaming), APScheduler per als ETLs programats, Playwright + `@duckduckgo/autoconsent`, *circuit breaker* i *exponential backoff*.
-4. **`api` (FastAPI Python 3.12):** Gateway REST públic amb JWT (`access` + `refresh`), RBAC (`admin`/`user`), 5+ endpoints analítics, streaming SSE connectat a gRPC `WatchRun`, middleware de logs JSON estructurats amb `request_id`, registre de mètriques d'ús, `GET /health` i worker asíncron del **Mòdul F (Quantum QAOA)**.
-5. **`web` (Next.js TypeScript):** Interfície d'usuari (**C1**: mapa d'arcs Deck.gl + gràfics superposats + escàner live) i panell d'administració (**C2**: CRUD d'usuaris, dades crues, disparador d'ETLs amb progrés en viu, estadístiques d'ús i salut de fonts).
+1. **`crdb-1`, `crdb-2`, `crdb-3` + `crdb-init`:** Clúster distribuït SQL **CockroachDB v26.2 LTS** de 3 nodes (protocol Raft, compatible PostgreSQL).
+2. **`valkey`:** **Valkey 9.2** (successor open-source Linux Foundation 100% compatible amb protocol Redis) per a caché d'alta velocitat de RIPEstat/GLEIF/analítiques (clau per a la millora abans/després del test de càrrega **N2**) i estat de tokens/rate-limit.
+3. **`ingestion` (Mòdul E — xarxa interna Docker, NO exposat a l'exterior):** Servidor **gRPC Python 3.14** (`proto/ingestion.proto`, `grpcio 1.86+` + **Buf**) amb `StartRun` (idempotent via `request_key`), `GetRun`, `WatchRun` (server-streaming), `ScanDomain` i `HealthCheck`, APScheduler per als ETLs programats, Playwright 1.65 + `@duckduckgo/autoconsent` 18+, *circuit breaker* i *exponential backoff*.
+4. **`api` (FastAPI 0.165+ / Python 3.14, gestionat amb `uv` + `Ruff` + `ty`):** Gateway REST públic amb JWT (`pyjwt` `access` + `refresh`), hashing Argon2id (`pwdlib`), RBAC (`admin`/`user`), 5+ endpoints analítics, streaming SSE connectat a gRPC `WatchRun`, middleware de logs JSON estructurats (`structlog`) amb `request_id`, registre de mètriques d'ús, `GET /health` i worker asíncron del **Mòdul F (Quantum QAOA amb Qiskit 2.6+)**.
+5. **`web` (Next.js 16.5 + React 19.3 + TypeScript 7 + Tailwind CSS v4.3 + Base UI shadcn/ui + Biome 2.6 + `openapi-fetch`):** Estètica **Editorial Intelligence Light-First** (`docs/vision_prototype.html`), interfície pública + d'usuari (**C1**: mapa 3D Globe d'arcs MapLibre GL JS v6 + Deck.gl v9.4 `interleaved: true` + gràfics Recharts v3 + escàner live) i panell d'administració (**C2**: CRUD d'usuaris, dades crues, disparador d'ETLs amb progrés en viu, estadístiques d'ús i salut de fonts).
 
 ---
 
@@ -122,7 +123,7 @@ flowchart TB
 
 ### Requisits No Funcionals (N1, N2, N3 — Obligatoris)
 - **N1 Resiliència:** Timeouts explícits a cada crida externa; reintents amb *exponential backoff* només en timeouts/5xx/429 (mai en 4xx); *circuit breaker* per font externa; degradació elegant servint dades emmagatzemades amb `data_age_seconds` i `stale: true`; `GET /health` reportant BD, servei gRPC, RIPEstat i GLEIF; **escenari de fallada en directe a la demo** (parar el contenidor `ingestion` o simular caiguda de RIPEstat i mostrar com l'API i la UI segueixen funcionant).
-- **N2 Test de càrrega (`k6`):** Mínim 2 endpoints (1 analític pesat) a **2 nivells de càrrega** (ex. 10 i 50 usuaris concurrents) durant >=60s cadascun; reportar RPS, p50, p95 i taxa d'errors; aplicar >=1 millora (índex compost a CockroachDB + caché Redis) i documentar xifres **abans i després**. Mai llançar contra RIPEstat/GLEIF!
+- **N2 Test de càrrega (`k6`):** Mínim 2 endpoints (1 analític pesat) a **2 nivells de càrrega** (ex. 10 i 50 usuaris concurrents) durant >=60s cadascun; reportar RPS, p50, p95 i taxa d'errors; aplicar >=1 millora (índex compost a CockroachDB + caché Valkey) i documentar xifres **abans i després**. Mai llançar contra RIPEstat/GLEIF!
 - **N3 Seguretat, Observabilitat i Tests:** Zero secrets al repo (`.env.example`), validació estricta Pydantic, CORS restringit als orígens de la UI, logs **JSON estructurats** amb `request_id` a cada línia (sense logar mai contrasenyes ni tokens), i **>=10 tests automatitzats** (`pytest`: auth, 1 ETL amb API externa *mocked*, 2 endpoints analítics).
 
 ### Mòduls Opcionals (Bonus)
@@ -154,24 +155,37 @@ Escala final: `95–100: A+` | `85–94: A` | `70–84: B` | `55–69: C` | `35�
 
 ```text
 egressmap/
-├── docker-compose.yml              # 1 comanda: CockroachDB (3 nodes) + Redis + Ingestion gRPC + FastAPI + Next.js
+├── AGENTS.md                       # Manual universal d'enginyeria IA (en anglès) + CLAUDE.md punter
+├── .agents/skills/                 # 4 skills oficials Vercel + 5 skills propis d'EgressMap
+├── .github/workflows/ci.yml        # CI: Buf lint + Ruff + ty + pytest + Biome + tsc
+├── docker-compose.yml              # 1 comanda: CockroachDB v26.2 (3 nodes) + Valkey 9.2 + Ingestion gRPC + FastAPI + Next.js
+├── Makefile                        # Dreceres: up, down, proto, lint, typecheck, test, gen-api, loadtest
 ├── .env.example                    # Plantilla de variables d'entorn (sense secrets)
 ├── proto/
-│   └── ingestion.proto             # Contracte gRPC versionat (Mòdul E)
+│   ├── ingestion.proto             # Contracte gRPC versionat (Mòdul E)
+│   └── buf.yaml                    # Lint i control de breaking changes de Protobuf
 ├── services/
-│   ├── api/                        # FastAPI: Auth/RBAC (B1), 5+ Analítiques (B2), Client gRPC, Quantum (F), Health & Logs
+│   ├── api/                        # FastAPI 0.165 (Python 3.14 + uv/Ruff/ty): Auth/RBAC (B1), Analítiques (B2), Client gRPC, Quantum (F)
+│   │   ├── AGENTS.md
 │   │   ├── app/
 │   │   ├── tests/                  # >=10 tests pytest (auth, mocked ETL, analítiques)
 │   │   └── Dockerfile
-│   └── ingestion/                  # Servei intern gRPC (Mòdul E): Playwright + autoconsent + RIPEstat + GLEIF + APScheduler
+│   └── ingestion/                  # Servei intern gRPC (Mòdul E): Playwright 1.65 + autoconsent + RIPEstat + GLEIF + APScheduler
+│       ├── AGENTS.md
 │       ├── app/
+│       ├── tests/
 │       └── Dockerfile
 ├── apps/
-│   └── web/                        # Next.js + MapLibre/Deck.gl + Recharts (User Dashboard C1 + Admin Dashboard C2)
+│   └── web/                        # Next.js 16.5 + React 19.3 + Tailwind v4.3 + Base UI + MapLibre v6 / Deck.gl v9 + Recharts v3
+│       ├── AGENTS.md
+│       └── src/
 ├── loadtests/
 │   └── k6_suite.js                 # Proves de càrrega N2 (10 & 50 VUs x 60s) + benchmark gRPC E3
 ├── docs/
-│   └── architecture.md             # Diagrama d'arquitectura per a l'entrega del 10 des.
+│   ├── architecture.md             # Diagrama d'arquitectura per a l'entrega del 10 des.
+│   ├── mcp-setup.md                # Guia d'MCPs obligatoris i opcionals per a l'equip
+│   ├── ai-usage-log.md             # Registre de declaració d'IA per a l'informe UdL
+│   └── vision_prototype.html       # Prototip visual Editorial Intelligence
 ├── CONTEXT.md
 └── README.md
 ```
@@ -183,10 +197,10 @@ egressmap/
 *(Requisit del PDF: l'historial de commits ha de mostrar feina real d'ambdós membres, i tots dos han de saber explicar qualsevol part del sistema a la defensa oral.)*
 
 - **Aleix — Nucli API REST, Base de Dades Distribuïda, Observabilitat, Load Tests i Quantum:**
-  - Infraestructura `docker-compose.yml` (CockroachDB 3 nodes + Redis + xarxa interna).
+  - Infraestructura `docker-compose.yml` (CockroachDB v26.2 3 nodes + Valkey 9.2 + xarxa interna).
   - FastAPI **Mòdul B1** (JWT access/refresh, RBAC, CRUD usuaris, seguretat `401` indistingible) + **N3** (logs JSON estructurats amb `request_id`, CORS, validació, telemetria d'ús).
   - Endpoints analítics **Mòdul B2** (5+ endpoints + OpenAPI + gestió de dades incompletes) + client gRPC (mapeig errors, deadlines, SSE).
-  - **N2** (scripts `k6`, anàlisi abans/després amb índexs + caché Redis, benchmark gRPC E3) + **Mòdul F** (Qiskit QAOA Max-Cut).
+  - **N2** (scripts `k6`, anàlisi abans/després amb índexs + caché Valkey, benchmark gRPC E3) + **Mòdul F** (Qiskit 2.6 QAOA Max-Cut).
 - **Bru — Servei Intern gRPC d'Ingesta, ETLs, Resiliència i Frontend Visual:**
   - Contracte `proto/ingestion.proto` i servidor gRPC **Mòdul E** (`StartRun` idempotent, `GetRun`, `WatchRun` streaming) + APScheduler.
   - ETL 1 (`ripestat` + Playwright + `@duckduckgo/autoconsent` + guardrails SSRF) i ETL 2 (`gleif` + diccionari top-50 ASNs) + **N1** (timeouts, *exponential backoff*, *circuit breaker*, `GET /health`).

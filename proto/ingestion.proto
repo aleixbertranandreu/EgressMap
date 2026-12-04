@@ -1,0 +1,91 @@
+syntax = "proto3";
+
+package egressmap.ingestion.v1;
+
+// Internal Data Ingestion Service Layer (Module E).
+// Reachable ONLY on the internal Docker network with `x-internal-secret` metadata.
+service Ingestion {
+  // Idempotently starts an ETL run for `source` ("ripestat" or "gleif") keyed by `request_key`.
+  rpc StartRun(StartRunRequest) returns (Run);
+
+  // Retrieves the latest persisted state for a given `run_id`.
+  rpc GetRun(GetRunRequest) returns (Run);
+
+  // Server-streaming progress feed forwarded as SSE to the Admin Dashboard.
+  rpc WatchRun(GetRunRequest) returns (stream RunEvent);
+
+  // Triggers an on-demand two-phase Playwright scan for a single validated URL.
+  rpc ScanDomain(ScanDomainRequest) returns (Run);
+
+  // Internal health & circuit-breaker status probe consumed by GET /health.
+  rpc HealthCheck(HealthCheckRequest) returns (HealthCheckResponse);
+}
+
+enum RunStatus {
+  RUN_STATUS_UNSPECIFIED = 0;
+  RUN_STATUS_QUEUED = 1;
+  RUN_STATUS_RUNNING = 2;
+  RUN_STATUS_COMPLETED = 3;
+  RUN_STATUS_PARTIAL = 4;
+  RUN_STATUS_FAILED = 5;
+}
+
+message StartRunRequest {
+  // Source identifier: "ripestat" or "gleif".
+  string source = 1;
+  // Client-generated idempotency key (UUIDv4 / ULID). Repeating returns the same Run.
+  string request_key = 2;
+  // Optional trigger metadata ("manual" | "scheduled").
+  string trigger = 3;
+}
+
+message ScanDomainRequest {
+  // Target HTTPS/HTTP URL (must pass anti-SSRF validation in ingestion service).
+  string url = 1;
+  // Client-generated idempotency key.
+  string request_key = 2;
+}
+
+message GetRunRequest {
+  string run_id = 1;
+}
+
+message Run {
+  string run_id = 1;
+  string request_key = 2;
+  string source = 3;
+  RunStatus status = 4;
+  int32 fetched = 5;
+  int32 stored = 6;
+  int32 errors = 7;
+  string error_summary = 8;
+  string started_at = 9;
+  string finished_at = 10;
+}
+
+message RunEvent {
+  string run_id = 1;
+  string source = 2;
+  RunStatus status = 3;
+  string stage = 4;
+  int32 fetched = 5;
+  int32 stored = 6;
+  int32 errors = 7;
+  string message = 8;
+  bool finished = 9;
+  string timestamp = 10;
+}
+
+message HealthCheckRequest {}
+
+message SourceHealth {
+  string source = 1;
+  string circuit_state = 2;
+  string last_success_at = 3;
+  string last_error = 4;
+}
+
+message HealthCheckResponse {
+  string status = 1;
+  repeated SourceHealth sources = 2;
+}

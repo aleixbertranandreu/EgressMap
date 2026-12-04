@@ -1,0 +1,62 @@
+@import "tailwindcss";
+
+/*
+ * EgressMap Editorial Intelligence Design Tokens (Light-First)
+ * Source of truth synced with docs/vision_prototype.html
+ */
+:root {
+  --bg: #f7f6f3;
+  --surface: #ffffff;
+  --subtle: #fbfbfa;
+  --ink: #111111;
+  --body: #2f3437;
+  --muted: #787774;
+  --border: #eaeaea;
+  --border-strong: #dcdad5;
+
+  /* Semantic Sovereignty & Telemetry Tokens */
+  --sovereign-eu-bg: #edf3ec;
+  --sovereign-eu-ink: #346538;
+  --anycast-gap-bg: #fbf3db;
+  --anycast-gap-ink: #956400;
+  --non-eu-bg: #fdebeb;
+  --non-eu-ink: #9f2f2d;
+  --quantum-info-bg: #e1f3fe;
+  --quantum-info-ink: #1f6c9f;
+}
+
+@theme inline {
+  --color-canvas: var(--bg);
+  --color-surface: var(--surface);
+  --color-subtle: var(--subtle);
+  --color-ink: var(--ink);
+  --color-body: var(--body);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+
+  --color-eu-bg: var(--sovereign-eu-bg);
+  --color-eu-ink: var(--sovereign-eu-ink);
+  --color-amber-bg: var(--anycast-gap-bg);
+  --color-amber-ink: var(--anycast-gap-ink);
+  --color-crimson-bg: var(--non-eu-bg);
+  --color-crimson-ink: var(--non-eu-ink);
+  --color-cobalt-bg: var(--quantum-info-bg);
+  --color-cobalt-ink: var(--quantum-info-ink);
+
+  --font-serif: var(--font-instrument-serif), Georgia, serif;
+  --font-sans: var(--font-plus-jakarta-sans), "Helvetica Neue", sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+}
+
+@layer base {
+  html {
+    background-color: var(--bg);
+    color: var(--body);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}

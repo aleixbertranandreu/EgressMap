@@ -1,6 +1,15 @@
 # Dependencies
 node_modules/
 .pnpm-store/
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# Generated Protobuf stubs (always produced at build time via `make proto` / Docker)
+services/api/app/grpc/generated/*_pb2*.py*
+services/ingestion/app/grpc/generated/*_pb2*.py*
 
 # Build outputs
 .next/
@@ -8,7 +17,7 @@ dist/
 build/
 out/
 
-# Environment variables
+# Environment variables & secrets (NEVER commit)
 .env
 .env.local
 .env.*.local

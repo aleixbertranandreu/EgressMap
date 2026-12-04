@@ -1,0 +1,85 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  proto-lint:
+    name: Protobuf Lint (Buf)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: bufbuild/buf-setup-action@v1
+      - run: buf lint proto
+
+  python-api:
+    name: API Lint, Typecheck & Tests (Python 3.14)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.14"
+      - run: uv sync --dev
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run ty check
+      - run: |
+          if ls tests/test_*.py 1>/dev/null 2>&1; then
+            uv run pytest -v
+          else
+            echo "No pytest modules in services/api/tests yet (bootstrap phase)."
+          fi
+
+  python-ingestion:
+    name: Ingestion Lint, Typecheck & Tests (Python 3.14)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/ingestion
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.14"
+      - run: uv sync --dev
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run ty check
+      - run: |
+          if ls tests/test_*.py 1>/dev/null 2>&1; then
+            uv run pytest -v
+          else
+            echo "No pytest modules in services/ingestion/tests yet (bootstrap phase)."
+          fi
+
+  web:
+    name: Web Lint & Typecheck (Next.js 16.5)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.15.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "pnpm"
+          cache-dependency-path: apps/web/pnpm-lock.yaml
+      - run: pnpm install
+      - run: pnpm lint
+      - run: |
+          if [ -f src/app/layout.tsx ]; then
+            pnpm typecheck
+          else
+            echo "No Next.js app pages yet (bootstrap phase)."
+          fi
