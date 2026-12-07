@@ -16,6 +16,8 @@ services/ingestion/app/grpc/generated/*_pb2*.py*
 dist/
 build/
 out/
+*.tsbuildinfo
+next-env.d.ts
 
 # Environment variables & secrets (NEVER commit)
 .env

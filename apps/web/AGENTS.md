@@ -35,3 +35,21 @@ pnpm build
 - **React 19.3 + Compiler:** Do not wrap components in `forwardRef` (pass `ref` as a normal prop). Rely on React Compiler rather than manual `useMemo`/`useCallback` clutter except for stabilizing deck.gl GPU layer/accessor references.
 - **Zero Type Drift:** All REST calls go through `openapi-fetch` typed against `src/lib/api/schema.d.ts` generated from FastAPI.
 - **Verification Gate:** Before marking any UI task complete, inspect the live page with the **`chrome-devtools` MCP** (screenshot, console errors = 0, network errors = 0, keyboard focus & a11y audit). Log notable AI UI sessions in `../../docs/ai-usage-log.md`.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->
