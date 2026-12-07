@@ -1,7 +1,10 @@
 "use client";
 
+import { LogOut } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { useSyncExternalStore } from "react";
+import { getStoredUserEmail, logoutSession, subscribeAuthChange } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
 
 const NAV_ITEMS = [
@@ -12,7 +15,14 @@ const NAV_ITEMS = [
 
 export function TopNav() {
   const pathname = usePathname();
+  const router = useRouter();
   const isOrbitHome = pathname === "/";
+  const userEmail = useSyncExternalStore(subscribeAuthChange, getStoredUserEmail, () => null);
+
+  async function handleLogout() {
+    await logoutSession();
+    router.push("/");
+  }
 
   return (
     <header
@@ -56,18 +66,32 @@ export function TopNav() {
             );
           })}
 
-          <Link
-            href="/login"
-            aria-current={pathname === "/login" ? "page" : undefined}
-            className={cn(
-              "ml-2 rounded-full border px-4 py-1.5 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
-              pathname === "/login"
-                ? "border-ink bg-ink text-[#03060c]"
-                : "border-border-strong bg-white/5 text-ink hover:border-white/35 hover:bg-white/10",
-            )}
-          >
-            Sign in
-          </Link>
+          {userEmail ? (
+            <div className="ml-2 flex items-center gap-2">
+              <span className="hidden font-mono text-[11px] text-muted sm:inline">{userEmail}</span>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border-strong bg-white/5 px-3.5 py-1.5 text-[12.5px] font-medium text-ink transition-colors hover:border-white/35 hover:bg-white/10"
+              >
+                <LogOut className="size-3.5" />
+                Sign out
+              </button>
+            </div>
+          ) : (
+            <Link
+              href="/login"
+              aria-current={pathname === "/login" ? "page" : undefined}
+              className={cn(
+                "ml-2 rounded-full border px-4 py-1.5 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
+                pathname === "/login"
+                  ? "border-ink bg-ink text-[#03060c]"
+                  : "border-border-strong bg-white/5 text-ink hover:border-white/35 hover:bg-white/10",
+              )}
+            >
+              Sign in
+            </Link>
+          )}
         </nav>
       </div>
     </header>

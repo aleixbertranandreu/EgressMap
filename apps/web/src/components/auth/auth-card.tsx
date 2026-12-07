@@ -32,7 +32,7 @@ export function AuthCard() {
       );
 
       if (payload.access_token) {
-        setStoredTokens(payload.access_token, payload.refresh_token);
+        setStoredTokens(payload.access_token, payload.refresh_token, email);
         router.push("/dashboard");
         return;
       }
