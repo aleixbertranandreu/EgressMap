@@ -1,0 +1,75 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { cn } from "@/lib/utils";
+
+const NAV_ITEMS = [
+  { href: "/", label: "Orbit" },
+  { href: "/dashboard", label: "Analytics" },
+  { href: "/admin", label: "Admin" },
+] as const;
+
+export function TopNav() {
+  const pathname = usePathname();
+  const isOrbitHome = pathname === "/";
+
+  return (
+    <header
+      className={cn(
+        "z-50 transition-colors",
+        isOrbitHome
+          ? "fixed inset-x-0 top-0 bg-gradient-to-b from-[#03060c]/80 via-[#03060c]/35 to-transparent"
+          : "sticky top-0 border-b border-border bg-[#03060c]/85 backdrop-blur-md",
+      )}
+    >
+      <div className="mx-auto flex max-w-[1220px] flex-wrap items-center justify-between gap-4 px-6 py-4">
+        <Link
+          href="/"
+          className="flex items-center gap-2.5 text-ink transition-opacity hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+        >
+          <span
+            aria-hidden="true"
+            className="grid size-6 place-items-center rounded-full border border-border-strong bg-white/10 font-mono text-[10px] font-semibold tracking-tight text-ink"
+          >
+            EM
+          </span>
+          <span className="text-[15px] font-medium tracking-[-0.015em]">EgressMap</span>
+        </Link>
+
+        <nav aria-label="Primary navigation" className="flex flex-wrap items-center gap-1">
+          {NAV_ITEMS.map((item) => {
+            const isActive = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
+
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={isActive ? "page" : undefined}
+                className={cn(
+                  "rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
+                  isActive ? "bg-white/12 text-ink" : "text-muted hover:bg-white/6 hover:text-ink",
+                )}
+              >
+                {item.label}
+              </Link>
+            );
+          })}
+
+          <Link
+            href="/login"
+            aria-current={pathname === "/login" ? "page" : undefined}
+            className={cn(
+              "ml-2 rounded-full border px-4 py-1.5 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
+              pathname === "/login"
+                ? "border-ink bg-ink text-[#03060c]"
+                : "border-border-strong bg-white/5 text-ink hover:border-white/35 hover:bg-white/10",
+            )}
+          >
+            Sign in
+          </Link>
+        </nav>
+      </div>
+    </header>
+  );
+}
