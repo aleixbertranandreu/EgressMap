@@ -50,6 +50,7 @@
   --font-serif: var(--font-instrument-serif), Georgia, serif;
   --font-sans: var(--font-plus-jakarta-sans), "Helvetica Neue", sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+  --font-grade: var(--font-archivo), "Helvetica Neue", sans-serif;
 }
 
 @layer base {

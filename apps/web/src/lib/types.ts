@@ -1,3 +1,5 @@
+import type { SovereigntyGrade } from "@/lib/grades";
+
 export type SovereigntyCategory = "EU_SOVEREIGN" | "EU_EDGE_US_PARENT" | "NON_EU_DIRECT";
 
 export type ScanPhase = "pre_consent" | "post_reject";
@@ -30,7 +32,7 @@ export interface DomainDossier {
   originCountry: string;
   originCoords: [number, number];
   score: number;
-  grade: "A+" | "A" | "B" | "C" | "D" | "F";
+  grade: SovereigntyGrade;
   lastScannedAt: string;
   stale: boolean;
   dataAgeSeconds: number;
@@ -42,7 +44,7 @@ export interface DomainSummaryRow {
   domain: string;
   sector: string;
   score: number;
-  grade: "A+" | "A" | "B" | "C" | "D" | "F";
+  grade: SovereigntyGrade;
   preConsentThirdParties: number;
   postRejectPersisting: number;
   physicalEuPct: number;
