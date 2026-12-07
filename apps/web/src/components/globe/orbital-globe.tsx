@@ -1,9 +1,10 @@
 "use client";
 
-import { ArcLayer } from "@deck.gl/layers";
+import { ArcLayer, ScatterplotLayer } from "@deck.gl/layers";
 import { MapLibreOverlay } from "@deck.gl/maplibre";
+import { Compass, Minus, Plus } from "lucide-react";
 import { Map as MapLibreMap, type StyleSpecification } from "maplibre-gl";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Starfield } from "@/components/globe/starfield";
 import type { EgressArc, SovereigntyCategory } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -26,7 +27,7 @@ const ORBITAL_SATELLITE_STYLE: StyleSpecification = {
     "sky-horizon-blend": 0.45,
     "horizon-fog-blend": 0.65,
     "fog-ground-blend": 0.35,
-    "atmosphere-blend": 0.85,
+    "atmosphere-blend": 0.88,
   },
   sources: {
     "earth-imagery": {
@@ -36,7 +37,7 @@ const ORBITAL_SATELLITE_STYLE: StyleSpecification = {
       ],
       tileSize: 256,
       maxzoom: 12,
-      attribution: "Earth imagery © Esri · Boundaries & Flow Intelligence © EgressMap",
+      attribution: "Earth imagery © Esri · Sovereignty telemetry © EgressMap",
     },
   },
   layers: [
@@ -45,14 +46,22 @@ const ORBITAL_SATELLITE_STYLE: StyleSpecification = {
       type: "raster",
       source: "earth-imagery",
       paint: {
-        "raster-saturation": -0.1,
-        "raster-contrast": 0.08,
+        "raster-saturation": -0.08,
+        "raster-contrast": 0.1,
         "raster-brightness-min": 0.04,
         "raster-brightness-max": 0.94,
       },
     },
   ],
 };
+
+interface CityNode {
+  id: string;
+  coords: [number, number];
+  color: [number, number, number];
+  radius: number;
+  label: string;
+}
 
 interface HoverState {
   arc: EgressArc;
@@ -64,9 +73,11 @@ export interface OrbitalGlobeProps {
   arcs?: EgressArc[];
   initialCenter?: [number, number];
   initialZoom?: number;
+  focusCenter?: [number, number] | null;
   autoRotate?: boolean;
   orbitSpeedDegPerSec?: number;
   interactive?: boolean;
+  showControls?: boolean;
   selectedArcId?: string | null;
   onSelectArc?: (arc: EgressArc) => void;
   showAttribution?: boolean;
@@ -77,9 +88,11 @@ export function OrbitalGlobe({
   arcs = [],
   initialCenter = [6, 36],
   initialZoom = 1.65,
+  focusCenter = null,
   autoRotate = true,
-  orbitSpeedDegPerSec = 1.15,
+  orbitSpeedDegPerSec = 1.1,
   interactive = true,
+  showControls = false,
   selectedArcId = null,
   onSelectArc,
   showAttribution = true,
@@ -92,6 +105,37 @@ export function OrbitalGlobe({
   const resumeTimerRef = useRef<number | null>(null);
   const [hoverInfo, setHoverInfo] = useState<HoverState | null>(null);
   const [mapReady, setMapReady] = useState(false);
+
+  // Deduplicate luminous endpoint/origin nodes for ScatterplotLayer
+  const cityNodes = useMemo<CityNode[]>(() => {
+    const byKey = new Map<string, CityNode>();
+
+    for (const arc of arcs) {
+      const originKey = `origin:${arc.sourceCoords[0].toFixed(2)},${arc.sourceCoords[1].toFixed(2)}`;
+      if (!byKey.has(originKey)) {
+        byKey.set(originKey, {
+          id: originKey,
+          coords: arc.sourceCoords,
+          color: [241, 245, 249],
+          radius: 75000,
+          label: arc.sourceDomain,
+        });
+      }
+
+      const targetKey = `target:${arc.targetCoords[0].toFixed(2)},${arc.targetCoords[1].toFixed(2)}:${arc.category}`;
+      if (!byKey.has(targetKey)) {
+        byKey.set(targetKey, {
+          id: targetKey,
+          coords: arc.targetCoords,
+          color: ARC_COLORS[arc.category],
+          radius: selectedArcId === arc.id ? 120000 : 65000,
+          label: `${arc.physicalCity}, ${arc.physicalCountry}`,
+        });
+      }
+    }
+
+    return Array.from(byKey.values());
+  }, [arcs, selectedArcId]);
 
   // Initialize MapLibre Globe + deck.gl interleaved overlay once
   useEffect(() => {
@@ -164,6 +208,18 @@ export function OrbitalGlobe({
     };
   }, [initialCenter, initialZoom, interactive, showAttribution]);
 
+  // Smooth orbital glide when focusCenter changes (e.g., switching domains or clicking an arc)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady || !focusCenter) return;
+
+    map.flyTo({
+      center: focusCenter,
+      duration: 1100,
+      essential: true,
+    });
+  }, [focusCenter, mapReady]);
+
   // Smooth, serene orbital rotation synchronized with frame delta
   useEffect(() => {
     if (!autoRotate) return;
@@ -196,10 +252,28 @@ export function OrbitalGlobe({
     };
   }, [autoRotate, orbitSpeedDegPerSec]);
 
-  // Update deck.gl ArcLayer whenever arcs or selection change (without recreating WebGL map)
+  // Update deck.gl ArcLayer + ScatterplotLayer whenever arcs or selection change
   useEffect(() => {
     const overlay = overlayRef.current;
     if (!overlay || !mapReady) return;
+
+    const nodesLayer = new ScatterplotLayer<CityNode>({
+      id: "egressmap-orbital-nodes",
+      data: cityNodes,
+      pickable: false,
+      filled: true,
+      stroked: true,
+      lineWidthMinPixels: 1,
+      radiusMinPixels: 3.5,
+      radiusMaxPixels: 9,
+      getPosition: (d) => d.coords,
+      getRadius: (d) => d.radius,
+      getFillColor: (d) => [...d.color, 225],
+      getLineColor: [255, 255, 255, 140],
+      updateTriggers: {
+        getRadius: [selectedArcId],
+      },
+    });
 
     const arcLayer = new ArcLayer<EgressArc>({
       id: "egressmap-orbital-arcs",
@@ -207,13 +281,13 @@ export function OrbitalGlobe({
       greatCircle: true,
       pickable: true,
       autoHighlight: true,
-      highlightColor: [255, 255, 255, 220],
+      highlightColor: [255, 255, 255, 230],
       getSourcePosition: (d) => d.sourceCoords,
       getTargetPosition: (d) => d.targetCoords,
       getSourceColor: (d) => [...ARC_COLORS[d.category], 215],
-      getTargetColor: (d) => [...ARC_COLORS[d.category], 245],
-      getWidth: (d) => (selectedArcId && d.id === selectedArcId ? 3.4 : 1.9),
-      getHeight: (d) => (d.category === "NON_EU_DIRECT" ? 0.42 : 0.28),
+      getTargetColor: (d) => [...ARC_COLORS[d.category], 250],
+      getWidth: (d) => (selectedArcId && d.id === selectedArcId ? 3.5 : 2),
+      getHeight: (d) => (d.category === "NON_EU_DIRECT" ? 0.44 : 0.28),
       widthMinPixels: 1.5,
       widthMaxPixels: 5,
       updateTriggers: {
@@ -237,8 +311,20 @@ export function OrbitalGlobe({
       },
     });
 
-    overlay.setProps({ layers: [arcLayer] });
-  }, [arcs, mapReady, selectedArcId, onSelectArc]);
+    overlay.setProps({ layers: [nodesLayer, arcLayer] });
+  }, [arcs, cityNodes, mapReady, selectedArcId, onSelectArc]);
+
+  function handleZoom(delta: number) {
+    const map = mapRef.current;
+    if (!map) return;
+    map.easeTo({ zoom: Math.min(8, Math.max(1.0, map.getZoom() + delta)), duration: 320 });
+  }
+
+  function handleResetView() {
+    const map = mapRef.current;
+    if (!map) return;
+    map.flyTo({ center: initialCenter, zoom: initialZoom, pitch: 14, bearing: 0, duration: 900 });
+  }
 
   return (
     <div className={cn("relative overflow-hidden bg-canvas", className)}>
@@ -251,6 +337,35 @@ export function OrbitalGlobe({
       />
 
       <div ref={containerRef} className="relative z-10 size-full" />
+
+      {showControls ? (
+        <div className="absolute right-3 bottom-8 z-20 flex flex-col gap-1.5">
+          <button
+            type="button"
+            aria-label="Zoom in"
+            onClick={() => handleZoom(0.65)}
+            className="grid size-8 cursor-pointer place-items-center rounded-lg border border-border bg-[#070c17]/80 text-body backdrop-blur-md transition-colors hover:border-border-strong hover:text-ink"
+          >
+            <Plus className="size-3.5" />
+          </button>
+          <button
+            type="button"
+            aria-label="Zoom out"
+            onClick={() => handleZoom(-0.65)}
+            className="grid size-8 cursor-pointer place-items-center rounded-lg border border-border bg-[#070c17]/80 text-body backdrop-blur-md transition-colors hover:border-border-strong hover:text-ink"
+          >
+            <Minus className="size-3.5" />
+          </button>
+          <button
+            type="button"
+            aria-label="Reset orbital view"
+            onClick={handleResetView}
+            className="grid size-8 cursor-pointer place-items-center rounded-lg border border-border bg-[#070c17]/80 text-body backdrop-blur-md transition-colors hover:border-border-strong hover:text-ink"
+          >
+            <Compass className="size-3.5" />
+          </button>
+        </div>
+      ) : null}
 
       {hoverInfo ? (
         <div
