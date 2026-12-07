@@ -39,3 +39,12 @@
 - **Evaluation (What Worked / What Did Not):**
   - *Issues caught during verification:* MapLibre GL JS v6.21 removed default export (switched to named `Map as MapLibreMap`), Biome caught a11y `<fieldset>` semantics and `!important` CSS rules (resolved cleanly), and `next.config.ts` removed unsupported `experimental.viewTransition`.
   - *Verification:* Passed `biome check .` (33 files, 0 errors/warnings), `tsc --noEmit`, and `next build` (Turbopack) cleanly.
+
+### 2026-12-08 — Human-Directed Anti-Slop UI Refinement: S–F Scale, Geist Typography & Tabbed Admin (Bru)
+- **Tool & Model:** Antigravity CLI — Gemini 4 Neon (High)
+- **Skills / MCPs Used:** `egressmap-frontend-craft`, `web-design-guidelines`
+- **Prompt Summary:** Iterate live in the browser to eliminate remaining generic AI dashboard patterns: introduce a bold color-coded `S → F` sovereignty grading scale illuminated upward from the active bar segment, switch to serious neutral typography (`Geist` + `Geist Mono` + `Archivo` ExtraBold for grades), strip tinted square/pill boxes behind colored text, refocus `/domains/[domain]` on scannable audit information with a compact secondary map, simplify `/dashboard` with a single proportional sovereignty bar and hairline endpoint list, and reorganize `/admin` into a slim persistent N1 health bar plus 4 focused tabs (`Pipelines`, `Users & Usage`, `Raw Data`, `Quantum QAOA`).
+- **Generated Artifacts / Code:** `apps/web/src/lib/grades.ts`, `apps/web/src/components/ui/{grade-scale.tsx,sovereignty-badge.tsx}`, `apps/web/src/app/{layout.tsx,globals.css,not-found.tsx,error.tsx}`, `apps/web/src/components/analytics/{domain-dossier-view.tsx,dashboard-workbench.tsx,domains-table.tsx}`, `apps/web/src/components/admin/{admin-control-plane.tsx,usage-telemetry-chart.tsx}`, `apps/web/src/components/globe/orbital-globe.tsx`, `apps/web/src/lib/api/client.ts`.
+- **Evaluation (What Worked / What Did Not):**
+  - *Human critiques that dramatically improved the UI:* Rejected initial serif/monospace mix and tinted boxes behind letters/badges as "too AI-made", rejected oversized Earth on `/domains/[domain]` in favor of information-first layout, and directed light emanation from the active `S–F` bar segment rather than the grade letter.
+  - *Verification:* Passed `biome check .` (39 files, 0 errors/warnings) and `tsc --noEmit` cleanly across all commits.
