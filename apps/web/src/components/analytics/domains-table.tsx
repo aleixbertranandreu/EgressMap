@@ -158,14 +158,14 @@ export function DomainsTable({ rows }: DomainsTableProps) {
   }
 
   return (
-    <section className="rounded-2xl border border-border bg-surface p-5 backdrop-blur-md">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+    <section className="border-t border-white/10 pt-10">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="font-mono text-[10.5px] tracking-[0.1em] text-muted uppercase">
-            GET /analytics/domains · TanStack Table v9
+          <p className="font-mono text-[10.5px] tracking-[0.12em] text-muted uppercase">
+            Monitored European Watchlist
           </p>
           <h2 className="mt-0.5 font-serif text-2xl font-normal text-ink">
-            Monitored European Watchlist
+            Domain Sovereignty Rankings
           </h2>
         </div>
 
