@@ -12,6 +12,7 @@ import {
 import { ArrowUpDown, Download, Search } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { GradeBadge } from "@/components/ui/grade-scale";
 import { SovereigntyBadge } from "@/components/ui/sovereignty-badge";
 import type { DomainSummaryRow } from "@/lib/types";
 
@@ -40,10 +41,11 @@ const columns = columnHelper.columns([
     cell: (info) => <span className="font-sans text-muted">{info.getValue()}</span>,
   }),
   columnHelper.accessor("score", {
-    header: "Score",
+    header: "Grade",
     cell: (info) => (
-      <span className="text-ink tabular-nums">
-        {info.getValue()} <span className="text-muted">({info.row.original.grade})</span>
+      <span className="inline-flex items-center gap-2 text-ink tabular-nums">
+        <GradeBadge grade={info.row.original.grade} />
+        <span>{info.getValue()}</span>
       </span>
     ),
   }),

@@ -7,7 +7,7 @@ import { type FormEvent, useMemo, useState } from "react";
 import { OrbitalGlobeDynamic } from "@/components/globe/orbital-globe-dynamic";
 import { PREVIEW_DOSSIERS } from "@/lib/api/preview-data";
 
-const QUICK_DOMAINS = ["udl.cat", "caixabank.es", "elperiodico.com"] as const;
+const QUICK_DOMAINS = ["bcn.cat", "udl.cat", "caixabank.es", "elperiodico.com"] as const;
 
 function normalizeDomain(raw: string): string | null {
   const trimmed = raw.trim();
