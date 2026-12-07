@@ -1,9 +1,10 @@
 "use client";
 
-import { AlertTriangle, ExternalLink, Search } from "lucide-react";
+import { AlertTriangle, ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { AnycastGapChart } from "@/components/analytics/anycast-gap-chart";
+import { DomainsTable } from "@/components/analytics/domains-table";
 import { TrendsChart } from "@/components/analytics/trends-chart";
 import { OrbitalGlobeDynamic } from "@/components/globe/orbital-globe-dynamic";
 import { SovereigntyBadge } from "@/components/ui/sovereignty-badge";
@@ -23,9 +24,6 @@ export function DashboardWorkbench() {
   const [activeDomain, setActiveDomain] = useState<string>("elperiodico.com");
   const [phase, setPhase] = useState<ScanPhase>("pre_consent");
   const [selectedArcId, setSelectedArcId] = useState<string | null>(null);
-  const [searchFilter, setSearchFilter] = useState("");
-  const [sectorFilter, setSectorFilter] = useState("ALL");
-  const [cloudActOnly, setCloudActOnly] = useState(false);
 
   const summaryQuery = useAnalyticsSummary();
   const domainsQuery = useAnalyticsDomains();
@@ -40,21 +38,10 @@ export function DashboardWorkbench() {
     [dossierQuery.data.arcs, phase],
   );
 
-  const sectors = useMemo(() => {
-    const unique = new Set(domainsQuery.data.map((row) => row.sector));
-    return ["ALL", ...Array.from(unique)];
-  }, [domainsQuery.data]);
-
-  const filteredDomains = useMemo(() => {
-    return domainsQuery.data.filter((row) => {
-      if (sectorFilter !== "ALL" && row.sector !== sectorFilter) return false;
-      if (cloudActOnly && !row.cloudActExposed) return false;
-      if (searchFilter.trim() && !row.domain.toLowerCase().includes(searchFilter.toLowerCase())) {
-        return false;
-      }
-      return true;
-    });
-  }, [domainsQuery.data, sectorFilter, cloudActOnly, searchFilter]);
+  const selectedArc = useMemo(
+    () => visibleArcs.find((arc) => arc.id === selectedArcId) ?? null,
+    [visibleArcs, selectedArcId],
+  );
 
   return (
     <main className="mx-auto max-w-[1220px] space-y-6 px-6 pt-8 pb-20">
@@ -231,7 +218,9 @@ export function DashboardWorkbench() {
               arcs={visibleArcs}
               initialCenter={[-18, 41]}
               initialZoom={1.75}
+              focusCenter={selectedArc ? selectedArc.targetCoords : null}
               autoRotate={false}
+              showControls
               selectedArcId={selectedArcId}
               onSelectArc={(arc) => setSelectedArcId(arc.id)}
               className="size-full"
@@ -339,113 +328,8 @@ export function DashboardWorkbench() {
         </article>
       </section>
 
-      {/* Filterable Domain Watchlist Table */}
-      <section className="rounded-2xl border border-border bg-surface p-5 backdrop-blur-md">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className="font-mono text-[10.5px] tracking-[0.1em] text-muted uppercase">
-              GET /analytics/domains
-            </p>
-            <h2 className="mt-0.5 font-serif text-2xl font-normal text-ink">
-              Monitored European Watchlist
-            </h2>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="relative">
-              <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted" />
-              <input
-                type="search"
-                value={searchFilter}
-                onChange={(e) => setSearchFilter(e.target.value)}
-                placeholder="Filter domain..."
-                aria-label="Filter domain"
-                className="rounded-lg border border-border-strong bg-canvas/70 py-1.5 pr-3 pl-8 font-mono text-xs text-ink placeholder:text-muted/70 focus:border-white/40 focus:outline-none"
-              />
-            </div>
-
-            <select
-              aria-label="Filter by sector"
-              value={sectorFilter}
-              onChange={(e) => setSectorFilter(e.target.value)}
-              className="rounded-lg border border-border-strong bg-surface-solid px-3 py-1.5 font-mono text-xs text-ink focus:border-white/40 focus:outline-none"
-            >
-              {sectors.map((sector) => (
-                <option key={sector} value={sector}>
-                  {sector === "ALL" ? "All sectors" : sector}
-                </option>
-              ))}
-            </select>
-
-            <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-border-strong bg-canvas/70 px-3 py-1.5 font-mono text-xs text-body">
-              <input
-                type="checkbox"
-                checked={cloudActOnly}
-                onChange={(e) => setCloudActOnly(e.target.checked)}
-                className="accent-amber-ink"
-              />
-              CLOUD Act only
-            </label>
-          </div>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-left text-xs">
-            <thead>
-              <tr className="border-b border-border font-mono text-[10.5px] tracking-[0.06em] text-muted uppercase">
-                <th className="py-2.5 pr-4">Domain</th>
-                <th className="px-3 py-2.5">Sector</th>
-                <th className="px-3 py-2.5 text-right">Score</th>
-                <th className="px-3 py-2.5 text-right">Pre-Consent 3P</th>
-                <th className="px-3 py-2.5 text-right">Post-Reject</th>
-                <th className="px-3 py-2.5 text-right">Physical EU</th>
-                <th className="px-3 py-2.5 text-right">Legal EU</th>
-                <th className="py-2.5 pl-3 text-right">Exposure</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border font-mono">
-              {filteredDomains.map((row) => (
-                <tr key={row.domain} className="transition-colors hover:bg-white/4">
-                  <td className="py-3 pr-4 font-semibold text-ink">
-                    <Link
-                      href={`/domains/${encodeURIComponent(row.domain)}`}
-                      className="hover:underline"
-                    >
-                      {row.domain}
-                    </Link>
-                  </td>
-                  <td className="px-3 py-3 font-sans text-muted">{row.sector}</td>
-                  <td className="px-3 py-3 text-right text-ink tabular-nums">
-                    {row.score} <span className="text-muted">({row.grade})</span>
-                  </td>
-                  <td className="px-3 py-3 text-right tabular-nums">
-                    {row.preConsentThirdParties}
-                  </td>
-                  <td className="px-3 py-3 text-right tabular-nums">
-                    <span
-                      className={row.postRejectPersisting > 0 ? "text-crimson-ink" : "text-eu-ink"}
-                    >
-                      {row.postRejectPersisting}
-                    </span>
-                  </td>
-                  <td className="px-3 py-3 text-right text-cobalt-ink tabular-nums">
-                    {row.physicalEuPct}%
-                  </td>
-                  <td className="px-3 py-3 text-right text-eu-ink tabular-nums">
-                    {row.legalEuPct}%
-                  </td>
-                  <td className="py-3 pl-3 text-right">
-                    <SovereigntyBadge
-                      category={row.cloudActExposed ? "EU_EDGE_US_PARENT" : "EU_SOVEREIGN"}
-                      label={row.cloudActExposed ? "US CLOUD Act" : "EU Sovereign"}
-                    />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
+      {/* Sortable & Filterable Domain Watchlist Table (TanStack Table v9) */}
+      <DomainsTable rows={domainsQuery.data} />
     </main>
   );
 }
