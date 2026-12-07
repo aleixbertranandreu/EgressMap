@@ -1,11 +1,24 @@
 "use client";
 
-import { Activity, AlertTriangle, Atom, Play, ShieldCheck, Trash2 } from "lucide-react";
+import {
+  Activity,
+  AlertTriangle,
+  Atom,
+  Play,
+  ShieldAlert,
+  ShieldCheck,
+  Trash2,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { UsageTelemetryChart } from "@/components/admin/usage-telemetry-chart";
 import { SovereigntyBadge } from "@/components/ui/sovereignty-badge";
 import { fetchApiJson, getApiBaseUrl } from "@/lib/api/client";
 import { useEtlHistory, useSystemHealth, useUsersList } from "@/lib/api/hooks";
-import { PREVIEW_DOMAINS, PREVIEW_QUANTUM_JOB } from "@/lib/api/preview-data";
+import {
+  PREVIEW_DOMAINS,
+  PREVIEW_ENDPOINT_USAGE,
+  PREVIEW_QUANTUM_JOB,
+} from "@/lib/api/preview-data";
 import type { EtlStreamEvent, QuantumJobResult, UserRecord } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -44,6 +57,7 @@ export function AdminControlPlane() {
 
   const [users, setUsers] = useState<UserRecord[] | null>(null);
   const [rawTab, setRawTab] = useState<"ripestat" | "gleif">("ripestat");
+  const [simulatedOutage, setSimulatedOutage] = useState(false);
 
   // Live ETL SSE stream state
   const [streamEvents, setStreamEvents] = useState<EtlStreamEvent[]>([]);
@@ -61,6 +75,18 @@ export function AdminControlPlane() {
 
   const displayedUsers = users ?? usersQuery.data;
   const allHistory = [...ripeHistory.data, ...gleifHistory.data];
+  const displayedServices = healthQuery.data.services.map((svc) => {
+    if (!simulatedOutage) return svc;
+    if (svc.name.includes("gRPC") || svc.name.includes("RIPEstat")) {
+      return {
+        ...svc,
+        status: "down" as const,
+        circuitState: svc.circuitState ? ("open" as const) : undefined,
+        detail: "Simulated N1 outage — cached fallback active",
+      };
+    }
+    return svc;
+  });
 
   useEffect(() => {
     return () => {
@@ -276,7 +302,22 @@ export function AdminControlPlane() {
           </h1>
         </div>
 
-        <SovereigntyBadge category="QUANTUM" label="Admin Role" />
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => setSimulatedOutage((prev) => !prev)}
+            className={cn(
+              "inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-1.5 font-mono text-[11px] transition-colors",
+              simulatedOutage
+                ? "border-crimson-ink/50 bg-crimson-bg text-crimson-ink"
+                : "border-border-strong bg-white/6 text-body hover:text-ink",
+            )}
+          >
+            <ShieldAlert className="size-3.5" />
+            {simulatedOutage ? "Recover N1 Outage" : "Simulate N1 Outage"}
+          </button>
+          <SovereigntyBadge category="QUANTUM" label="Admin Role" />
+        </div>
       </header>
 
       {healthQuery.isPreview ? (
@@ -295,7 +336,7 @@ export function AdminControlPlane() {
 
       {/* System & Upstream Source Health Strip (N1) */}
       <section aria-label="System health" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        {healthQuery.data.services.map((svc) => (
+        {displayedServices.map((svc) => (
           <div
             key={svc.name}
             className="rounded-xl border border-border bg-surface p-4 backdrop-blur-md"
@@ -449,6 +490,24 @@ export function AdminControlPlane() {
             </tbody>
           </table>
         </div>
+      </section>
+
+      {/* API Usage & Error Telemetry Chart (C2 + N3) */}
+      <section className="rounded-2xl border border-border bg-surface p-5 backdrop-blur-md">
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="font-mono text-[10.5px] tracking-[0.1em] text-muted uppercase">
+              Module C2 + N3 · Usage Telemetry
+            </p>
+            <h2 className="mt-0.5 font-serif text-2xl font-normal text-ink">
+              Requests per Endpoint, Error Rates &amp; p95 Latency
+            </h2>
+          </div>
+          <span className="font-mono text-xs text-muted">
+            Structured structlog metrics · last 24h
+          </span>
+        </div>
+        <UsageTelemetryChart data={PREVIEW_ENDPOINT_USAGE} />
       </section>
 
       {/* Two-Column: Users RBAC + Raw Source Data */}

@@ -3,6 +3,7 @@ import type {
   AnycastGapPoint,
   DomainDossier,
   DomainSummaryRow,
+  EndpointUsageStat,
   EtlRunRecord,
   HealthResponse,
   QuantumJobResult,
@@ -567,3 +568,11 @@ export const PREVIEW_QUANTUM_JOB: QuantumJobResult = {
   shots: 2048,
   createdAt: "2026-12-07T18:38:00Z",
 };
+
+export const PREVIEW_ENDPOINT_USAGE: EndpointUsageStat[] = [
+  { endpoint: "GET /analytics/summary", requests: 412, errorRatePct: 0.2, p95Ms: 42 },
+  { endpoint: "GET /analytics/domains/{d}/map", requests: 328, errorRatePct: 0.6, p95Ms: 88 },
+  { endpoint: "GET /analytics/anycast-gap", requests: 215, errorRatePct: 0.0, p95Ms: 112 },
+  { endpoint: "POST /auth/login", requests: 146, errorRatePct: 4.1, p95Ms: 64 },
+  { endpoint: "POST /etl/{source}/run", requests: 38, errorRatePct: 2.6, p95Ms: 95 },
+];

@@ -136,3 +136,10 @@ export interface QuantumJobResult {
   shots: number;
   createdAt: string;
 }
+
+export interface EndpointUsageStat {
+  endpoint: string;
+  requests: number;
+  errorRatePct: number;
+  p95Ms: number;
+}
