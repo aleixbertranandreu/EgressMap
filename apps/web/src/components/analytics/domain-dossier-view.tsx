@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, ArrowLeft, RefreshCw } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Download, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { OrbitalGlobeDynamic } from "@/components/globe/orbital-globe-dynamic";
@@ -21,10 +21,39 @@ export function DomainDossierView({ domain }: DomainDossierViewProps) {
   const [scanStatus, setScanStatus] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
 
-  const visibleArcs = useMemo(
-    () => dossier.arcs.filter((arc) => arc.phase === phase),
-    [dossier.arcs, phase],
+  const preConsentArcs = useMemo(
+    () => dossier.arcs.filter((arc) => arc.phase === "pre_consent"),
+    [dossier.arcs],
   );
+  const postRejectArcs = useMemo(
+    () => dossier.arcs.filter((arc) => arc.phase === "post_reject"),
+    [dossier.arcs],
+  );
+
+  const visibleArcs = phase === "pre_consent" ? preConsentArcs : postRejectArcs;
+  const selectedArc = useMemo(
+    () => visibleArcs.find((arc) => arc.id === selectedArcId) ?? null,
+    [visibleArcs, selectedArcId],
+  );
+
+  // Scoring breakdown aligned with CONTEXT.md Section 6
+  const breakdown = useMemo(() => {
+    const anycastGapCount = preConsentArcs.filter((a) => a.category === "EU_EDGE_US_PARENT").length;
+    const nonEuDirectCount = preConsentArcs.filter((a) => a.category === "NON_EU_DIRECT").length;
+    const preConsentCookies = preConsentArcs.reduce((sum, a) => sum + a.cookiesSet, 0);
+    const persistingNonEu = postRejectArcs.filter((a) => a.category !== "EU_SOVEREIGN").length;
+
+    return {
+      anycastGapCount,
+      anycastGapPenalty: anycastGapCount * -6,
+      nonEuDirectCount,
+      nonEuDirectPenalty: nonEuDirectCount * -12,
+      preConsentCookies,
+      cookiePenalty: preConsentCookies > 0 ? -8 : 0,
+      persistingNonEu,
+      postRejectPenalty: persistingNonEu * -15,
+    };
+  }, [preConsentArcs, postRejectArcs]);
 
   async function triggerLiveScan() {
     setScanning(true);
@@ -42,6 +71,21 @@ export function DomainDossierView({ domain }: DomainDossierViewProps) {
     } finally {
       setScanning(false);
     }
+  }
+
+  function exportJsonReport() {
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      dossier,
+      scoringBreakdown: breakdown,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `egressmap-${dossier.domain}.json`;
+    link.click();
+    URL.revokeObjectURL(url);
   }
 
   return (
@@ -63,7 +107,7 @@ export function DomainDossierView({ domain }: DomainDossierViewProps) {
           </h1>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
           <div className="rounded-xl border border-border bg-surface px-4 py-2 text-right font-mono">
             <p className="text-[10px] text-muted uppercase">Sovereignty Grade</p>
             <p className="text-xl font-semibold text-ink tabular-nums">
@@ -73,9 +117,18 @@ export function DomainDossierView({ domain }: DomainDossierViewProps) {
 
           <button
             type="button"
+            onClick={exportJsonReport}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border-strong bg-white/6 px-4 py-2.5 text-xs font-medium text-ink transition-colors hover:bg-white/12"
+          >
+            <Download className="size-3.5" />
+            JSON
+          </button>
+
+          <button
+            type="button"
             disabled={scanning}
             onClick={triggerLiveScan}
-            className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-border-strong bg-white/8 px-4 py-2.5 text-xs font-medium text-ink transition-colors hover:bg-white/14 disabled:opacity-50"
+            className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-ink px-4 py-2.5 text-xs font-medium text-[#03060c] transition-opacity hover:opacity-90 disabled:opacity-50"
           >
             <RefreshCw className={cn("size-3.5", scanning && "animate-spin")} />
             {scanning ? "Scanning…" : "Trigger live scan"}
@@ -92,7 +145,7 @@ export function DomainDossierView({ domain }: DomainDossierViewProps) {
       {isPreview ? (
         <div
           role="status"
-          className="flex items-center justify-between gap-3 rounded-xl border border-amber-ink/30 bg-amber-bg px-4 py-2.5 text-xs text-amber-ink"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-ink/30 bg-amber-bg px-4 py-2.5 text-xs text-amber-ink"
         >
           <span className="flex items-center gap-2">
             <AlertTriangle className="size-4 shrink-0" />
@@ -102,6 +155,59 @@ export function DomainDossierView({ domain }: DomainDossierViewProps) {
           <span className="font-mono text-[11px]">Age: {formatAge(dossier.dataAgeSeconds)}</span>
         </div>
       ) : null}
+
+      {/* Pre-Consent vs Post-Reject Phase Delta Summary */}
+      <section aria-label="Consent phase comparison" className="grid gap-3 sm:grid-cols-4">
+        <div className="rounded-xl border border-border bg-surface p-4">
+          <p className="font-mono text-[10px] tracking-[0.1em] text-muted uppercase">
+            Pre-Consent Flows
+          </p>
+          <p className="mt-1 font-mono text-2xl font-semibold text-ink tabular-nums">
+            {preConsentArcs.length}
+          </p>
+          <p className="mt-0.5 text-[11px] text-muted">Observed at 0 clicks</p>
+        </div>
+
+        <div className="rounded-xl border border-border bg-surface p-4">
+          <p className="font-mono text-[10px] tracking-[0.1em] text-muted uppercase">
+            Post-Reject Flows
+          </p>
+          <p className="mt-1 font-mono text-2xl font-semibold text-ink tabular-nums">
+            {postRejectArcs.length}
+          </p>
+          <p className="mt-0.5 text-[11px] text-muted">After autoconsent Reject All</p>
+        </div>
+
+        <div className="rounded-xl border border-border bg-surface p-4">
+          <p className="font-mono text-[10px] tracking-[0.1em] text-muted uppercase">
+            Persisting Trackers
+          </p>
+          <p
+            className={cn(
+              "mt-1 font-mono text-2xl font-semibold tabular-nums",
+              breakdown.persistingNonEu > 0 ? "text-crimson-ink" : "text-eu-ink",
+            )}
+          >
+            {breakdown.persistingNonEu}
+          </p>
+          <p className="mt-0.5 text-[11px] text-muted">Non-EU flows ignoring reject</p>
+        </div>
+
+        <div className="rounded-xl border border-border bg-surface p-4">
+          <p className="font-mono text-[10px] tracking-[0.1em] text-muted uppercase">
+            Pre-Consent Cookies
+          </p>
+          <p
+            className={cn(
+              "mt-1 font-mono text-2xl font-semibold tabular-nums",
+              breakdown.preConsentCookies > 0 ? "text-amber-ink" : "text-eu-ink",
+            )}
+          >
+            {breakdown.preConsentCookies}
+          </p>
+          <p className="mt-0.5 text-[11px] text-muted">Dropped before consent</p>
+        </div>
+      </section>
 
       <section className="rounded-2xl border border-border bg-surface p-5 backdrop-blur-md">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -118,7 +224,10 @@ export function DomainDossierView({ domain }: DomainDossierViewProps) {
           >
             <button
               type="button"
-              onClick={() => setPhase("pre_consent")}
+              onClick={() => {
+                setPhase("pre_consent");
+                setSelectedArcId(null);
+              }}
               className={cn(
                 "cursor-pointer rounded-full px-3.5 py-1 font-mono text-[11px] transition-colors",
                 phase === "pre_consent"
@@ -126,11 +235,14 @@ export function DomainDossierView({ domain }: DomainDossierViewProps) {
                   : "text-muted hover:text-ink",
               )}
             >
-              Pre-Consent
+              Pre-Consent ({preConsentArcs.length})
             </button>
             <button
               type="button"
-              onClick={() => setPhase("post_reject")}
+              onClick={() => {
+                setPhase("post_reject");
+                setSelectedArcId(null);
+              }}
               className={cn(
                 "cursor-pointer rounded-full px-3.5 py-1 font-mono text-[11px] transition-colors",
                 phase === "post_reject"
@@ -138,7 +250,7 @@ export function DomainDossierView({ domain }: DomainDossierViewProps) {
                   : "text-muted hover:text-ink",
               )}
             >
-              Post-Reject
+              Post-Reject ({postRejectArcs.length})
             </button>
           </fieldset>
         </div>
@@ -149,7 +261,9 @@ export function DomainDossierView({ domain }: DomainDossierViewProps) {
               arcs={visibleArcs}
               initialCenter={[-14, 41]}
               initialZoom={1.85}
+              focusCenter={selectedArc ? selectedArc.targetCoords : null}
               autoRotate={false}
+              showControls
               selectedArcId={selectedArcId}
               onSelectArc={(arc) => setSelectedArcId(arc.id)}
               className="size-full"
@@ -212,6 +326,58 @@ export function DomainDossierView({ domain }: DomainDossierViewProps) {
                 </button>
               );
             })}
+          </div>
+        </div>
+      </section>
+
+      {/* Transparent Sovereignty Score Breakdown (CONTEXT.md Section 6) */}
+      <section className="rounded-2xl border border-border bg-surface p-5 backdrop-blur-md">
+        <p className="font-mono text-[10.5px] tracking-[0.1em] text-muted uppercase">
+          Scoring Formula Breakdown · Base 100 pts
+        </p>
+        <h2 className="mt-0.5 font-serif text-2xl font-normal text-ink">
+          Why {dossier.domain} scored {dossier.score} ({dossier.grade})
+        </h2>
+
+        <div className="mt-4 grid gap-3 font-mono text-xs sm:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-xl border border-border bg-subtle p-3.5">
+            <p className="text-[10.5px] text-muted">EU Edge · US Parent (-6 ea)</p>
+            <p className="mt-1 text-lg font-semibold text-amber-ink tabular-nums">
+              {breakdown.anycastGapPenalty} pts
+            </p>
+            <p className="mt-0.5 text-[11px] text-muted">
+              {breakdown.anycastGapCount} Anycast CLOUD Act endpoints
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-border bg-subtle p-3.5">
+            <p className="text-[10.5px] text-muted">Non-EU Direct (-12 ea)</p>
+            <p className="mt-1 text-lg font-semibold text-crimson-ink tabular-nums">
+              {breakdown.nonEuDirectPenalty} pts
+            </p>
+            <p className="mt-0.5 text-[11px] text-muted">
+              {breakdown.nonEuDirectCount} direct non-EU hops
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-border bg-subtle p-3.5">
+            <p className="text-[10.5px] text-muted">Pre-Consent Cookies (-8)</p>
+            <p className="mt-1 text-lg font-semibold text-amber-ink tabular-nums">
+              {breakdown.cookiePenalty} pts
+            </p>
+            <p className="mt-0.5 text-[11px] text-muted">
+              {breakdown.preConsentCookies} non-essential cookies detected
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-border bg-subtle p-3.5">
+            <p className="text-[10.5px] text-muted">Post-Reject Persistence (-15 ea)</p>
+            <p className="mt-1 text-lg font-semibold text-crimson-ink tabular-nums">
+              {breakdown.postRejectPenalty} pts
+            </p>
+            <p className="mt-0.5 text-[11px] text-muted">
+              {breakdown.persistingNonEu} trackers persisting after Reject All
+            </p>
           </div>
         </div>
       </section>
