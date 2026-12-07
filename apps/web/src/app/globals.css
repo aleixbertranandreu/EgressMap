@@ -47,9 +47,9 @@
   --color-cobalt-bg: var(--quantum-info-bg);
   --color-cobalt-ink: var(--quantum-info-ink);
 
-  --font-serif: var(--font-instrument-serif), Georgia, serif;
-  --font-sans: var(--font-plus-jakarta-sans), "Helvetica Neue", sans-serif;
-  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+  --font-serif: var(--font-geist), "Helvetica Neue", sans-serif;
+  --font-sans: var(--font-geist), "Helvetica Neue", sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
   --font-grade: var(--font-archivo), "Helvetica Neue", sans-serif;
 }
 

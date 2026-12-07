@@ -92,7 +92,7 @@ export function OrbitalLanding() {
           European Data Sovereignty Observatory
         </p>
 
-        <h1 className="mt-2.5 font-serif text-[clamp(2.2rem,5vw,3.6rem)] leading-[1.06] font-normal tracking-[-0.02em] text-ink">
+        <h1 className="mt-2.5 font-sans text-[clamp(2rem,4.5vw,3.15rem)] leading-[1.08] font-medium tracking-[-0.035em] text-ink">
           See where Europe&rsquo;s web data travels.
         </h1>
 

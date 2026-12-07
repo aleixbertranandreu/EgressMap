@@ -13,11 +13,9 @@ export function GradeBadge({ grade, size = "sm", className }: GradeBadgeProps) {
   return (
     <span
       className={cn(
-        "inline-grid place-items-center rounded-md border font-grade font-extrabold",
-        meta.bgClass,
-        meta.borderClass,
+        "inline-block font-grade leading-none font-extrabold",
         meta.textClass,
-        size === "sm" ? "size-7 text-[11px]" : "size-9 text-sm",
+        size === "sm" ? "text-sm" : "text-base",
         className,
       )}
     >

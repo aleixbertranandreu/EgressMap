@@ -149,7 +149,7 @@ export function DomainDossierView({ domain }: DomainDossierViewProps) {
               <p className="font-mono text-[11px] tracking-[0.12em] text-muted uppercase">
                 {dossier.sector} · {dossier.originCity}, {dossier.originCountry}
               </p>
-              <h1 className="font-serif text-[clamp(2.4rem,5vw,3.5rem)] leading-[1.02] font-normal tracking-[-0.02em] text-ink">
+              <h1 className="font-sans text-[clamp(2rem,4.4vw,3rem)] leading-[1.06] font-semibold tracking-[-0.03em] text-ink">
                 {dossier.domain}
               </h1>
               <p className="max-w-lg text-sm text-body">
