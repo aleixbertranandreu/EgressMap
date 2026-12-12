@@ -1,6 +1,7 @@
 "use client";
 
-import { AlertTriangle, Atom, Play, ShieldAlert, Trash2 } from "lucide-react";
+import { AlertTriangle, Atom, Lock, Play, ShieldAlert, Trash2 } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { UsageTelemetryChart } from "@/components/admin/usage-telemetry-chart";
 import { Starfield } from "@/components/globe/starfield";
@@ -11,6 +12,7 @@ import {
   PREVIEW_ENDPOINT_USAGE,
   PREVIEW_QUANTUM_JOB,
 } from "@/lib/api/preview-data";
+import { useAuthSession } from "@/lib/api/use-auth";
 import type { EtlStreamEvent, QuantumJobResult, UserRecord } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -51,6 +53,7 @@ const RAW_SAMPLE_GLEIF = {
 };
 
 export function AdminControlPlane() {
+  const session = useAuthSession();
   const healthQuery = useSystemHealth();
   const ripeHistory = useEtlHistory("ripestat");
   const gleifHistory = useEtlHistory("gleif");
@@ -288,6 +291,45 @@ export function AdminControlPlane() {
     } finally {
       setQuantumRunning(false);
     }
+  }
+
+  // RBAC Gate (Module B1/C2): block signed-in non-admin users cleanly
+  if (session && session.role !== "admin") {
+    return (
+      <main className="relative flex min-h-[calc(100dvh-68px)] items-center justify-center overflow-hidden bg-canvas px-6 text-center">
+        <Starfield density={150} className="opacity-55" />
+        <section className="relative z-10 max-w-md space-y-4">
+          <div className="mx-auto grid size-10 place-items-center rounded-full border border-white/15 text-muted">
+            <Lock className="size-4" />
+          </div>
+          <p className="font-mono text-[11px] tracking-[0.16em] text-crimson-ink uppercase">
+            403 · Admin Access Required
+          </p>
+          <h1 className="text-2xl font-medium tracking-[-0.03em] text-ink">
+            Restricted control plane
+          </h1>
+          <p className="text-sm text-muted">
+            Signed in as <span className="font-mono text-body">{session.email}</span> (
+            <span className="font-mono">{session.role}</span>). Administrator privileges are
+            required to trigger ingestion pipelines, edit roles, or launch quantum jobs.
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+            <Link
+              href="/dashboard"
+              className="rounded-full bg-ink px-5 py-2 text-xs font-medium text-[#03060c] transition-opacity hover:opacity-90"
+            >
+              Open Analytics
+            </Link>
+            <Link
+              href="/account"
+              className="rounded-full border border-white/15 px-5 py-2 text-xs font-medium text-ink transition-colors hover:border-white/35"
+            >
+              Account settings
+            </Link>
+          </div>
+        </section>
+      </main>
+    );
   }
 
   return (

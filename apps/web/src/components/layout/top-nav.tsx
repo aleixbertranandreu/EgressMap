@@ -3,8 +3,8 @@
 import { LogOut } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useSyncExternalStore } from "react";
-import { getStoredUserEmail, logoutSession, subscribeAuthChange } from "@/lib/api/client";
+import { logoutSession } from "@/lib/api/client";
+import { useAuthSession } from "@/lib/api/use-auth";
 import { cn } from "@/lib/utils";
 
 const NAV_ITEMS = [
@@ -16,8 +16,8 @@ const NAV_ITEMS = [
 export function TopNav() {
   const pathname = usePathname();
   const router = useRouter();
-  const isOrbitHome = pathname === "/";
-  const userEmail = useSyncExternalStore(subscribeAuthChange, getStoredUserEmail, () => null);
+  const session = useAuthSession();
+  const isFullBleedOrbit = pathname === "/" || pathname === "/login";
 
   async function handleLogout() {
     await logoutSession();
@@ -28,7 +28,7 @@ export function TopNav() {
     <header
       className={cn(
         "z-50 transition-colors",
-        isOrbitHome
+        isFullBleedOrbit
           ? "fixed inset-x-0 top-0 bg-gradient-to-b from-[#03060c]/80 via-[#03060c]/35 to-transparent"
           : "sticky top-0 border-b border-border bg-[#03060c]/85 backdrop-blur-md",
       )}
@@ -66,16 +66,37 @@ export function TopNav() {
             );
           })}
 
-          {userEmail ? (
-            <div className="ml-2 flex items-center gap-2">
-              <span className="hidden font-mono text-[11px] text-muted sm:inline">{userEmail}</span>
+          {session ? (
+            <div className="ml-2 flex items-center gap-3">
+              <Link
+                href="/account"
+                aria-current={pathname === "/account" ? "page" : undefined}
+                className={cn(
+                  "inline-flex items-center gap-2 rounded-full px-3 py-1.5 font-mono text-[11.5px] transition-colors",
+                  pathname === "/account"
+                    ? "bg-white/12 text-ink"
+                    : "text-body hover:bg-white/6 hover:text-ink",
+                )}
+              >
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "size-1.5 rounded-full",
+                    session.role === "admin" ? "bg-cobalt-ink" : "bg-eu-ink",
+                  )}
+                />
+                <span className="hidden sm:inline">{session.email}</span>
+                <span className="sm:hidden">Account</span>
+              </Link>
+
               <button
                 type="button"
+                aria-label="Sign out"
                 onClick={handleLogout}
                 className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border-strong bg-white/5 px-3.5 py-1.5 text-[12.5px] font-medium text-ink transition-colors hover:border-white/35 hover:bg-white/10"
               >
                 <LogOut className="size-3.5" />
-                Sign out
+                <span className="hidden sm:inline">Sign out</span>
               </button>
             </div>
           ) : (
