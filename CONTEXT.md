@@ -1,3 +1,7 @@
+<p align="left">
+  <img src="./docs/assets/logo.svg" alt="EgressMap logo" width="40" height="40" />
+</p>
+
 # CONTEXT.md — EgressMap
 
 > Document mestre de context tècnic, de producte i d'arquitectura per a **EgressMap** (equip: **Aleix** i **Bru**).  

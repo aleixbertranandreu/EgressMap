@@ -1,3 +1,7 @@
+<p align="left">
+  <img src="./assets/logo.svg" alt="EgressMap logo" width="40" height="40" />
+</p>
+
 # System Architecture Draft — EgressMap
 
 > **Milestone Target:** Thursday, 10 December 2026 (UdL Distributed Computing — Project 2).

@@ -1,3 +1,7 @@
+<p align="left">
+  <img src="./docs/assets/logo.svg" alt="EgressMap logo" width="44" height="44" />
+</p>
+
 # EgressMap
 
 **Distributed European web data-flow, digital sovereignty, and infrastructure resilience platform.**
