@@ -21,35 +21,36 @@ export function TrendsChart({ data }: TrendsChartProps) {
     <div className="h-[240px] w-full">
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={data} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
-          <CartesianGrid stroke="rgba(255,255,255,0.06)" strokeDasharray="3 3" vertical={false} />
+          <CartesianGrid stroke="#e3e1da" strokeDasharray="2 3" vertical={false} />
           <XAxis
             dataKey="date"
-            tick={{ fill: "#8a8a93", fontSize: 11, fontFamily: "var(--font-geist-mono)" }}
-            axisLine={{ stroke: "rgba(255,255,255,0.08)" }}
+            tick={{ fill: "#6e6c65", fontSize: 11, fontFamily: "var(--font-geist-mono)" }}
+            axisLine={{ stroke: "#d4d1c8" }}
             tickLine={false}
           />
           <YAxis
             yAxisId="score"
             domain={[0, 100]}
-            tick={{ fill: "#8a8a93", fontSize: 11, fontFamily: "var(--font-geist-mono)" }}
+            tick={{ fill: "#6e6c65", fontSize: 11, fontFamily: "var(--font-geist-mono)" }}
             axisLine={false}
             tickLine={false}
           />
           <YAxis
             yAxisId="leaks"
             orientation="right"
-            tick={{ fill: "#8a8a93", fontSize: 11, fontFamily: "var(--font-geist-mono)" }}
+            tick={{ fill: "#6e6c65", fontSize: 11, fontFamily: "var(--font-geist-mono)" }}
             axisLine={false}
             tickLine={false}
           />
           <Tooltip
             contentStyle={{
-              backgroundColor: "#111114",
-              border: "1px solid rgba(255,255,255,0.14)",
-              borderRadius: "6px",
+              backgroundColor: "#ffffff",
+              border: "1px solid #d4d1c8",
+              borderRadius: "4px",
               fontSize: "12px",
               fontFamily: "var(--font-geist)",
-              color: "#fafafa",
+              color: "#141413",
+              boxShadow: "none",
             }}
           />
           <Legend
@@ -57,7 +58,7 @@ export function TrendsChart({ data }: TrendsChartProps) {
               fontSize: "11px",
               fontFamily: "var(--font-geist)",
               paddingTop: "10px",
-              color: "#a1a1aa",
+              color: "#353430",
             }}
             iconType="plainline"
           />
@@ -66,9 +67,9 @@ export function TrendsChart({ data }: TrendsChartProps) {
             type="monotone"
             dataKey="avgScore"
             name="Average sovereignty score"
-            stroke="#4ade80"
+            stroke="#15803d"
             strokeWidth={1.75}
-            dot={{ r: 2.5, fill: "#4ade80" }}
+            dot={{ r: 2.5, fill: "#15803d" }}
             activeDot={{ r: 4 }}
           />
           <Line
@@ -76,9 +77,9 @@ export function TrendsChart({ data }: TrendsChartProps) {
             type="monotone"
             dataKey="preConsentThirdParties"
             name="Third parties before consent"
-            stroke="#f59e0b"
+            stroke="#b45309"
             strokeWidth={1.75}
-            dot={{ r: 2.5, fill: "#f59e0b" }}
+            dot={{ r: 2.5, fill: "#b45309" }}
             activeDot={{ r: 4 }}
           />
         </LineChart>

@@ -94,7 +94,7 @@ export function DashboardWorkbench() {
           action={
             <Link
               href="/admin"
-              className="rounded-md bg-ink px-3.5 py-1.5 text-xs font-medium text-[#09090b] transition-opacity hover:opacity-90"
+              className="inline-flex rounded-[4px] bg-ink px-3.5 py-1.5 text-xs font-medium text-[#f7f6f2] transition-opacity hover:opacity-85"
             >
               Open admin console
             </Link>
@@ -111,24 +111,23 @@ export function DashboardWorkbench() {
   const gradeMeta = grade ? GRADE_META[grade] : null;
 
   return (
-    <main className="min-h-[calc(100dvh-48px)] bg-canvas">
-      {/* Top Overview Band */}
-      <section className="border-b border-border bg-[#0d0d10]">
-        <div className="mx-auto max-w-[1200px] space-y-5 px-5 py-7">
-          <div className="flex flex-wrap items-end justify-between gap-6">
-            <div className="max-w-3xl space-y-2">
+    <main className="paper-surface min-h-[calc(100dvh-48px)]">
+      <div className="mx-auto max-w-[1080px] space-y-14 px-6 pt-10 pb-24">
+        {/* Editorial Summary Header — Directly on Paper */}
+        <section className="space-y-7 border-b border-border pb-9">
+          <div className="flex flex-wrap items-end justify-between gap-8">
+            <div className="max-w-3xl space-y-2.5">
               <div className="flex flex-wrap items-center gap-3 text-xs text-muted">
                 <span>
                   Watchlist ·{" "}
-                  <span className="font-mono text-body tabular-nums">{summary.scannedDomains}</span>{" "}
-                  of{" "}
-                  <span className="font-mono text-body tabular-nums">{summary.totalDomains}</span>{" "}
+                  <span className="font-mono text-ink tabular-nums">{summary.scannedDomains}</span>{" "}
+                  of <span className="font-mono text-ink tabular-nums">{summary.totalDomains}</span>{" "}
                   scanned
                 </span>
                 <FreshnessNotice meta={summary} />
               </div>
 
-              <h1 className="text-[clamp(1.6rem,3vw,2.2rem)] leading-[1.16] font-semibold tracking-[-0.03em] text-ink">
+              <h1 className="text-[clamp(1.75rem,3.4vw,2.45rem)] leading-[1.12] font-semibold tracking-[-0.035em] text-ink">
                 {summary.anycastIllusionPct !== null ? (
                   <>
                     Across <span className="font-mono tabular-nums">{summary.scannedDomains}</span>{" "}
@@ -158,12 +157,12 @@ export function DashboardWorkbench() {
                     <span className="font-mono font-semibold text-ink tabular-nums">
                       {summary.avgScore}
                     </span>
-                    <span className="font-mono text-muted/70 tabular-nums"> / 100</span>
+                    <span className="font-mono text-muted tabular-nums"> / 100</span>
                   </p>
                 </div>
                 <span
                   className={cn(
-                    "select-none font-grade text-[4rem] leading-[0.8] font-extrabold tracking-[-0.04em]",
+                    "select-none font-grade text-[4.5rem] leading-[0.78] font-extrabold tracking-[-0.04em]",
                     gradeMeta.textClass,
                   )}
                 >
@@ -173,9 +172,9 @@ export function DashboardWorkbench() {
             ) : null}
           </div>
 
-          {/* Straight-Edge Proportional Sovereignty Bar */}
-          <div className="space-y-2.5">
-            <div className="flex h-1.5 w-full overflow-hidden rounded-[1px] bg-white/[0.08]">
+          {/* Flat 4px Proportional Sovereignty Rule */}
+          <div className="space-y-3">
+            <div className="flex h-1 w-full overflow-hidden bg-border">
               <div
                 style={{ width: `${summary.euSovereignPct ?? 0}%` }}
                 className="h-full bg-eu-ink"
@@ -218,15 +217,12 @@ export function DashboardWorkbench() {
               <span className="text-muted">Playwright · RIPEstat · GLEIF</span>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      <div className="mx-auto max-w-[1200px] space-y-8 px-5 pt-6 pb-20">
-        {/* Split-Pane Flow Explorer */}
-        <section className="overflow-hidden rounded-md border border-border bg-surface-solid">
-          {/* Flush Top Selector Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-[#141418] px-3.5 py-2">
-            <div className="flex flex-wrap items-center gap-1">
+        {/* Flow Explorer — Editorial Figure + Rule-Separated Endpoint List */}
+        <section className="space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-3">
+            <div className="flex flex-wrap items-center gap-5">
               {featured.map((item) => {
                 const isActive = activeDomain === item.domain;
                 return (
@@ -238,10 +234,10 @@ export function DashboardWorkbench() {
                       setSelectedArcId(null);
                     }}
                     className={cn(
-                      "inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1 font-mono text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
+                      "-mb-[13px] inline-flex cursor-pointer items-baseline gap-1.5 border-b-2 pb-3 font-mono text-xs transition-colors",
                       isActive
-                        ? "bg-white/[0.09] font-medium text-ink"
-                        : "text-muted hover:bg-white/[0.04] hover:text-body",
+                        ? "border-ink font-semibold text-ink"
+                        : "border-transparent text-muted hover:text-ink",
                     )}
                   >
                     {item.grade ? <GradeBadge grade={item.grade} className="text-xs" /> : null}
@@ -251,11 +247,11 @@ export function DashboardWorkbench() {
               })}
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-4 text-xs">
               <div
                 role="tablist"
                 aria-label="Scan consent phase"
-                className="flex items-center gap-1"
+                className="flex items-center gap-4"
               >
                 <button
                   role="tab"
@@ -266,16 +262,14 @@ export function DashboardWorkbench() {
                     setSelectedArcId(null);
                   }}
                   className={cn(
-                    "cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
+                    "cursor-pointer transition-colors",
                     phase === "pre_consent"
-                      ? "bg-white/[0.09] text-ink"
-                      : "text-muted hover:text-body",
+                      ? "font-semibold text-ink underline underline-offset-4"
+                      : "text-muted hover:text-ink",
                   )}
                 >
                   Before consent{" "}
-                  <span className="ml-1 font-mono text-[11px] text-muted tabular-nums">
-                    {preConsentCount}
-                  </span>
+                  <span className="font-mono text-[11px] tabular-nums">{preConsentCount}</span>
                 </button>
                 <button
                   role="tab"
@@ -286,34 +280,32 @@ export function DashboardWorkbench() {
                     setSelectedArcId(null);
                   }}
                   className={cn(
-                    "cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
+                    "cursor-pointer transition-colors",
                     phase === "post_reject"
-                      ? "bg-white/[0.09] text-ink"
-                      : "text-muted hover:text-body",
+                      ? "font-semibold text-ink underline underline-offset-4"
+                      : "text-muted hover:text-ink",
                   )}
                 >
                   After reject{" "}
-                  <span className="ml-1 font-mono text-[11px] text-muted tabular-nums">
-                    {postRejectCount}
-                  </span>
+                  <span className="font-mono text-[11px] tabular-nums">{postRejectCount}</span>
                 </button>
               </div>
 
               {activeDomain ? (
                 <Link
                   href={`/domains/${encodeURIComponent(activeDomain)}`}
-                  className="inline-flex items-center gap-1 border-l border-border pl-3 text-xs font-medium text-cobalt-ink transition-colors hover:underline"
+                  className="inline-flex items-center gap-1 border-l border-border pl-4 font-medium text-cobalt-ink hover:underline"
                 >
-                  Open report
+                  Full report
                   <ArrowUpRight className="size-3.5" />
                 </Link>
               ) : null}
             </div>
           </div>
 
-          <div className="grid lg:grid-cols-[1.45fr_0.95fr]">
-            {/* Globe Pane */}
-            <div className="relative h-[420px] border-b border-border lg:border-r lg:border-b-0">
+          <div className="grid gap-8 lg:grid-cols-[1.35fr_0.95fr]">
+            {/* Dark Earth Figure Printed Cleanly on Paper */}
+            <div className="h-[420px] overflow-hidden border border-border-strong bg-[#05070c]">
               <OrbitalGlobeDynamic
                 arcs={visibleArcs}
                 initialCenter={[-18, 41]}
@@ -327,24 +319,24 @@ export function DashboardWorkbench() {
               />
             </div>
 
-            {/* Synchronized Dense Endpoint Inspector */}
-            <div className="flex h-[420px] flex-col bg-surface-solid">
-              <div className="flex items-center justify-between border-b border-border bg-[#0e0e11] px-4 py-2 text-[11px] text-muted">
-                <span className="font-medium text-body">
+            {/* Open Hairline Endpoint List Directly on Paper */}
+            <div className="flex h-[420px] flex-col">
+              <div className="flex items-baseline justify-between border-b border-border pb-2.5 text-xs">
+                <span className="font-semibold text-ink">
                   Third-party connections{" "}
-                  <span className="ml-1 font-mono text-muted tabular-nums">
+                  <span className="ml-1 font-mono font-normal text-muted tabular-nums">
                     ({visibleArcs.length})
                   </span>
                 </span>
-                <span>Click row to focus map</span>
+                <span className="text-muted">Click to focus map</span>
               </div>
 
-              <div className="flex-1 divide-y divide-border overflow-y-auto">
+              <div className="flex-1 divide-y divide-border overflow-y-auto pr-1">
                 {dossierQuery.isLoading ? (
-                  <p className="px-4 py-6 text-xs text-muted">Loading connections…</p>
+                  <p className="py-6 text-xs text-muted">Loading connections…</p>
                 ) : null}
                 {!dossierQuery.isLoading && visibleArcs.length === 0 ? (
-                  <p className="px-4 py-6 text-xs leading-relaxed text-muted">
+                  <p className="py-6 text-xs leading-relaxed text-muted">
                     {phase === "post_reject"
                       ? rejectExplanation(dossier?.rejectOutcome)
                       : "No located connections for this site."}
@@ -355,11 +347,11 @@ export function DashboardWorkbench() {
                   const shortVerdict = CATEGORY_SHORT[arc.category];
 
                   return (
-                    <div key={arc.id} className={cn(isSelected && "bg-[#15151a]")}>
+                    <div key={arc.id} className={cn(isSelected && "bg-subtle")}>
                       <button
                         type="button"
                         onClick={() => setSelectedArcId(isSelected ? null : arc.id)}
-                        className="flex w-full cursor-pointer items-start justify-between gap-3 px-4 py-2.5 text-left transition-colors hover:bg-subtle"
+                        className="flex w-full cursor-pointer items-start justify-between gap-3 px-2 py-2.5 text-left transition-colors hover:bg-subtle/70"
                       >
                         <div className="min-w-0">
                           <div className="flex items-center gap-2">
@@ -391,13 +383,13 @@ export function DashboardWorkbench() {
                       </button>
 
                       {isSelected ? (
-                        <div className="border-t border-border bg-[#0c0c0f] px-4 py-2.5 text-[11px] text-muted">
+                        <div className="px-5 pb-3 text-[11px] text-muted">
                           <p className="font-mono tabular-nums">
                             {arc.ip} · {arc.asn ?? "ASN n/a"} · {arc.requests} req ·{" "}
                             {arc.cookiesSet} cookies
                           </p>
                           {arc.advice ? (
-                            <p className="mt-1.5 leading-relaxed text-body">{arc.advice}</p>
+                            <p className="mt-1 leading-relaxed text-body">{arc.advice}</p>
                           ) : null}
                         </div>
                       ) : null}
@@ -409,11 +401,13 @@ export function DashboardWorkbench() {
           </div>
         </section>
 
-        {/* Cross-Source Comparison Charts */}
-        <section className="grid gap-5 lg:grid-cols-2">
-          <article className="rounded-md border border-border bg-surface-solid p-5">
-            <h2 className="text-sm font-medium text-ink">Physical EU edge vs. legal EU control</h2>
-            <p className="mt-0.5 mb-4 text-xs text-muted">
+        {/* Cross-Source Comparison Charts — Directly on Paper, Zero Boxes */}
+        <section className="grid gap-12 border-t border-border pt-10 lg:grid-cols-2">
+          <article>
+            <h2 className="text-base font-semibold tracking-[-0.02em] text-ink">
+              Physical EU edge vs. legal EU control
+            </h2>
+            <p className="mt-1 mb-5 text-xs text-muted">
               Share of connections served from EEA datacenters (RIPEstat) compared with operators
               owned by an EEA parent (GLEIF).
             </p>
@@ -424,11 +418,11 @@ export function DashboardWorkbench() {
             )}
           </article>
 
-          <article className="rounded-md border border-border bg-surface-solid p-5">
-            <h2 className="text-sm font-medium text-ink">
+          <article>
+            <h2 className="text-base font-semibold tracking-[-0.02em] text-ink">
               Sovereignty score &amp; pre-consent third parties
             </h2>
-            <p className="mt-0.5 mb-4 text-xs text-muted">Daily averages across scheduled scans.</p>
+            <p className="mt-1 mb-5 text-xs text-muted">Daily averages across scheduled scans.</p>
             {trendsQuery.data && trendsQuery.data.points.length > 1 ? (
               <TrendsChart data={trendsQuery.data.points} />
             ) : (
@@ -440,7 +434,7 @@ export function DashboardWorkbench() {
           </article>
         </section>
 
-        {/* Dense Watchlist Rankings Table */}
+        {/* Rankings Table Directly on Paper */}
         <DomainsTable rows={domainsQuery.data ?? []} />
       </div>
     </main>
@@ -449,8 +443,8 @@ export function DashboardWorkbench() {
 
 function DashboardShell({ children }: { children: React.ReactNode }) {
   return (
-    <main className="min-h-[calc(100dvh-48px)] bg-canvas">
-      <div className="mx-auto max-w-[1200px] px-5 pt-16 pb-24">{children}</div>
+    <main className="paper-surface min-h-[calc(100dvh-48px)]">
+      <div className="mx-auto max-w-[1080px] px-6 pt-16 pb-24">{children}</div>
     </main>
   );
 }
@@ -460,7 +454,7 @@ function RetryButton({ onClick }: { onClick: () => void }) {
     <button
       type="button"
       onClick={onClick}
-      className="cursor-pointer rounded-md border border-border-strong px-3.5 py-1.5 text-xs font-medium text-ink transition-colors hover:bg-subtle"
+      className="cursor-pointer rounded-[4px] border border-border-strong px-3.5 py-1.5 text-xs font-medium text-ink transition-colors hover:bg-subtle"
     >
       Try again
     </button>
@@ -469,7 +463,7 @@ function RetryButton({ onClick }: { onClick: () => void }) {
 
 function ChartEmpty({ loading, message }: { loading: boolean; message?: string }) {
   return (
-    <p className="flex h-[240px] items-center justify-center rounded-md border border-border bg-canvas/60 px-6 text-center text-xs text-muted">
+    <p className="flex h-[240px] items-center justify-center border-y border-border px-6 text-center text-xs text-muted">
       {loading ? "Loading chart data…" : (message ?? "Not enough data yet.")}
     </p>
   );
