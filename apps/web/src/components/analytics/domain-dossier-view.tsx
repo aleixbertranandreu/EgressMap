@@ -1,7 +1,18 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Download, RefreshCw, Search } from "lucide-react";
+import {
+  ArrowLeft,
+  Check,
+  ChevronDown,
+  Copy,
+  Download,
+  RefreshCw,
+  Search,
+  ShieldAlert,
+  ShieldCheck,
+  ShieldOff,
+} from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -14,14 +25,37 @@ import { ApiRequestError, getStoredAccessToken } from "@/lib/api/client";
 import { useDomainDossier } from "@/lib/api/hooks";
 import { followRun, startDomainScan } from "@/lib/api/stream";
 import { GRADE_META } from "@/lib/grades";
-import type { RejectOutcome, ScanPhase, SovereigntyCategory } from "@/lib/types";
+import type { EgressArc, RejectOutcome, ScanPhase, SovereigntyCategory } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-const CATEGORY_TEXT: Record<SovereigntyCategory, { label: string; className: string }> = {
-  EU_SOVEREIGN: { label: "EU Sovereign", className: "text-eu-ink" },
-  EU_EDGE_US_PARENT: { label: "CLOUD Act Edge", className: "text-amber-ink" },
-  NON_EU_DIRECT: { label: "Non-EU Direct", className: "text-crimson-ink" },
+type CategoryFilter = "ALL" | SovereigntyCategory;
+
+const CATEGORY_META: Record<
+  SovereigntyCategory,
+  { label: string; shortLabel: string; textClass: string }
+> = {
+  NON_EU_DIRECT: {
+    label: "Non-EU direct",
+    shortLabel: "Non-EU",
+    textClass: "text-crimson-ink",
+  },
+  EU_EDGE_US_PARENT: {
+    label: "CLOUD Act edge",
+    shortLabel: "CLOUD Act",
+    textClass: "text-amber-ink",
+  },
+  EU_SOVEREIGN: {
+    label: "EU sovereign",
+    shortLabel: "EU Sovereign",
+    textClass: "text-eu-ink",
+  },
 };
+
+const CATEGORY_ORDER: readonly SovereigntyCategory[] = [
+  "NON_EU_DIRECT",
+  "EU_EDGE_US_PARENT",
+  "EU_SOVEREIGN",
+];
 
 interface DomainDossierViewProps {
   domain: string;
@@ -34,7 +68,10 @@ export function DomainDossierView({ domain }: DomainDossierViewProps) {
   const dossier = query.data;
 
   const [phase, setPhase] = useState<ScanPhase>("pre_consent");
+  const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>("ALL");
+  const [searchQuery, setSearchQuery] = useState("");
   const [selectedArcId, setSelectedArcId] = useState<string | null>(null);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [scan, setScan] = useState<{ running: boolean; message: string | null }>({
     running: false,
     message: null,
@@ -56,6 +93,14 @@ export function DomainDossierView({ domain }: DomainDossierViewProps) {
     }
   }
 
+  function copyValue(key: string, value: string) {
+    void navigator.clipboard?.writeText(value);
+    setCopiedKey(key);
+    window.setTimeout(() => {
+      setCopiedKey((current) => (current === key ? null : current));
+    }, 1500);
+  }
+
   const arcs = dossier?.arcs;
   const preConsentArcs = useMemo(
     () => arcs?.filter((a) => a.phase === "pre_consent") ?? [],
@@ -65,10 +110,44 @@ export function DomainDossierView({ domain }: DomainDossierViewProps) {
     () => arcs?.filter((a) => a.phase === "post_reject") ?? [],
     [arcs],
   );
-  const visibleArcs = phase === "pre_consent" ? preConsentArcs : postRejectArcs;
+  const phaseArcs = phase === "pre_consent" ? preConsentArcs : postRejectArcs;
+
+  const categoryCounts = useMemo(() => {
+    const counts: Record<SovereigntyCategory, number> = {
+      NON_EU_DIRECT: 0,
+      EU_EDGE_US_PARENT: 0,
+      EU_SOVEREIGN: 0,
+    };
+    for (const arc of phaseArcs) {
+      counts[arc.category] += 1;
+    }
+    return counts;
+  }, [phaseArcs]);
+
+  const filteredArcs = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return phaseArcs
+      .filter((arc) => {
+        if (categoryFilter !== "ALL" && arc.category !== categoryFilter) return false;
+        if (!q) return true;
+        return (
+          arc.targetDomain.toLowerCase().includes(q) ||
+          arc.ip.toLowerCase().includes(q) ||
+          (arc.legalParent?.toLowerCase().includes(q) ?? false) ||
+          (arc.physicalCity?.toLowerCase().includes(q) ?? false) ||
+          arc.physicalCountry.toLowerCase().includes(q)
+        );
+      })
+      .sort((a, b) => {
+        const orderDiff = CATEGORY_ORDER.indexOf(a.category) - CATEGORY_ORDER.indexOf(b.category);
+        if (orderDiff !== 0) return orderDiff;
+        return b.requests - a.requests;
+      });
+  }, [phaseArcs, categoryFilter, searchQuery]);
+
   const selectedArc = useMemo(
-    () => visibleArcs.find((arc) => arc.id === selectedArcId) ?? null,
-    [visibleArcs, selectedArcId],
+    () => phaseArcs.find((arc) => arc.id === selectedArcId) ?? null,
+    [phaseArcs, selectedArcId],
   );
 
   async function runScan() {
@@ -105,15 +184,15 @@ export function DomainDossierView({ domain }: DomainDossierViewProps) {
 
   if (!dossier) {
     return (
-      <main className="min-h-[calc(100dvh-56px)] bg-canvas">
-        <div className="mx-auto max-w-[1040px] px-6 pt-20 pb-24">
-          <div className="mb-8">
+      <main className="min-h-[calc(100dvh-48px)] bg-canvas">
+        <div className="mx-auto max-w-[1120px] px-5 pt-14 pb-24">
+          <div className="mb-6">
             <Link
-              href="/"
+              href="/dashboard"
               className="inline-flex items-center gap-1.5 text-xs text-muted transition-colors hover:text-ink"
             >
               <ArrowLeft className="size-3.5" />
-              Orbit
+              Back to analytics
             </Link>
           </div>
           {query.isLoading ? (
@@ -133,7 +212,7 @@ export function DomainDossierView({ domain }: DomainDossierViewProps) {
               {scan.running
                 ? (scan.message ?? "Scanning…")
                 : (scan.message ??
-                  "A scan opens the site in a headless browser, records every server it contacts, then resolves where those servers are located and who owns them.")}
+                  "A live scan opens this domain in Chromium, captures every third-party connection before and after rejecting cookies, and resolves server location (RIPEstat) and corporate owner (GLEIF).")}
             </DataNotice>
           ) : (
             <DataNotice
@@ -143,7 +222,7 @@ export function DomainDossierView({ domain }: DomainDossierViewProps) {
                 <button
                   type="button"
                   onClick={query.refetch}
-                  className="cursor-pointer rounded-md border border-border-strong px-3.5 py-1.5 text-xs font-medium text-ink transition-colors hover:border-white/35"
+                  className="cursor-pointer rounded-md border border-border-strong px-3.5 py-1.5 text-xs font-medium text-ink transition-colors hover:bg-subtle"
                 >
                   Try again
                 </button>
@@ -159,111 +238,130 @@ export function DomainDossierView({ domain }: DomainDossierViewProps) {
 
   const gradeMeta = dossier.grade ? GRADE_META[dossier.grade] : null;
   const persisting = postRejectCountOf(dossier.rejectOutcome, postRejectArcs.length);
+  const locatedTotal = Math.max(dossier.breakdown.locatedEndpoints, 1);
 
   return (
-    <main className="min-h-[calc(100dvh-56px)] bg-canvas">
-      {/* Full-bleed Grade Header — illuminated upward from the active S->F bar segment */}
-      <section
-        style={gradeMeta ? { backgroundImage: gradeMeta.sectionWash } : undefined}
-        className="border-b border-border bg-surface/50"
-      >
-        <div className="mx-auto max-w-[1040px] px-6 pt-6 pb-8">
-          {/* Utility Bar */}
-          <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-4">
-              <Link
-                href="/"
-                className="inline-flex items-center gap-1.5 text-xs text-muted transition-colors hover:text-ink"
-              >
-                <ArrowLeft className="size-3.5" />
-                Orbit
-              </Link>
+    <main className="min-h-[calc(100dvh-48px)] bg-canvas">
+      {/* Sub-header Utility Strip */}
+      <div className="border-b border-border bg-canvas">
+        <div className="mx-auto flex max-w-[1120px] flex-wrap items-center justify-between gap-3 px-5 py-2.5">
+          <div className="flex flex-wrap items-center gap-3">
+            <Link
+              href="/dashboard"
+              className="inline-flex items-center gap-1.5 text-xs text-muted transition-colors hover:text-ink"
+            >
+              <ArrowLeft className="size-3.5" />
+              Rankings
+            </Link>
+            <span aria-hidden="true" className="text-border-strong">
+              /
+            </span>
+            <span className="font-mono text-xs text-ink">{dossier.domain}</span>
 
-              <span aria-hidden="true" className="h-3.5 w-px bg-border" />
-
-              <form onSubmit={handleJumpSubmit} className="relative">
-                <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted/70" />
-                <label htmlFor="dossier-quick-jump" className="sr-only">
-                  Inspect another domain
-                </label>
-                <input
-                  id="dossier-quick-jump"
-                  type="text"
-                  value={jumpQuery}
-                  onChange={(e) => setJumpQuery(e.target.value)}
-                  placeholder="Jump to domain…"
-                  spellCheck={false}
-                  className="w-48 rounded-md border border-border bg-canvas/70 py-1 pr-3 pl-8 font-mono text-xs text-ink placeholder:font-sans placeholder:text-muted/70 transition-all focus:w-60 focus:border-border-strong focus:outline-none"
-                />
-              </form>
-            </div>
-
-            <div className="flex items-center gap-3 text-xs">
-              {scan.message ? (
-                <span className={scan.running ? "text-cobalt-ink" : "text-amber-ink"}>
-                  {scan.message}
-                </span>
-              ) : null}
-              <button
-                type="button"
-                onClick={exportJsonReport}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-border px-2.5 py-1.5 font-medium text-body transition-colors hover:border-border-strong hover:text-ink"
-              >
-                <Download className="size-3.5" />
-                Export JSON
-              </button>
-              <button
-                type="button"
-                disabled={scan.running}
-                onClick={runScan}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-ink px-3 py-1.5 font-medium text-[#05070c] transition-opacity hover:opacity-90 disabled:opacity-45"
-              >
-                <RefreshCw className={cn("size-3.5", scan.running && "animate-spin")} />
-                {scan.running ? "Scanning…" : "Rescan"}
-              </button>
-            </div>
+            <form onSubmit={handleJumpSubmit} className="relative ml-2">
+              <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted" />
+              <label htmlFor="dossier-quick-jump" className="sr-only">
+                Inspect another domain
+              </label>
+              <input
+                id="dossier-quick-jump"
+                type="text"
+                value={jumpQuery}
+                onChange={(e) => setJumpQuery(e.target.value)}
+                placeholder="Inspect another domain…"
+                spellCheck={false}
+                className="w-48 rounded-md border border-border bg-surface-solid py-1 pr-3 pl-8 font-mono text-xs text-ink placeholder:font-sans placeholder:text-muted/75 transition-all focus:w-60 focus:border-border-strong focus:outline-none"
+              />
+            </form>
           </div>
 
-          {/* Domain Identity + Unboxed Grade Letter */}
-          <div className="flex flex-wrap items-end justify-between gap-8">
-            <div className="min-w-0 space-y-2.5">
-              <p className="text-xs text-muted">
-                {dossier.sector}
-                {dossier.originCountry
-                  ? ` · ${[dossier.originCity, dossier.originCountry].filter(Boolean).join(", ")}`
-                  : ""}
-              </p>
-              <h1 className="text-[clamp(2rem,4.4vw,3rem)] leading-[1.06] font-semibold tracking-[-0.035em] text-ink">
+          <div className="flex items-center gap-2 text-xs">
+            {scan.message ? (
+              <span className={cn("mr-1", scan.running ? "text-cobalt-ink" : "text-amber-ink")}>
+                {scan.message}
+              </span>
+            ) : null}
+            <button
+              type="button"
+              onClick={exportJsonReport}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-border bg-surface-solid px-2.5 py-1.5 font-medium text-body transition-colors hover:border-border-strong hover:text-ink"
+            >
+              <Download className="size-3.5" />
+              JSON
+            </button>
+            <button
+              type="button"
+              disabled={scan.running}
+              onClick={runScan}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-ink px-3 py-1.5 font-medium text-[#09090b] transition-opacity hover:opacity-90 disabled:opacity-45"
+            >
+              <RefreshCw className={cn("size-3.5", scan.running && "animate-spin")} />
+              {scan.running ? "Scanning…" : "Rescan"}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Inverted Pyramid Verdict Band */}
+      <section
+        style={gradeMeta ? { backgroundImage: gradeMeta.sectionWash } : undefined}
+        className="border-b border-border bg-[#0d0d10]"
+      >
+        <div className="mx-auto max-w-[1120px] px-5 pt-7 pb-6">
+          <div className="flex flex-wrap items-end justify-between gap-6">
+            <div className="min-w-0 space-y-2">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+                <span>{dossier.sector}</span>
+                {dossier.originCountry ? (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span>
+                      {[dossier.originCity, dossier.originCountry].filter(Boolean).join(", ")}
+                    </span>
+                  </>
+                ) : null}
+                {dossier.cmpName ? (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span>
+                      CMP <span className="text-body">{dossier.cmpName}</span>
+                    </span>
+                  </>
+                ) : null}
+                <FreshnessNotice meta={dossier} />
+              </div>
+
+              <h1 className="text-[clamp(1.85rem,3.6vw,2.6rem)] leading-[1.08] font-semibold tracking-[-0.035em] text-ink">
                 {dossier.domain}
               </h1>
-              <p className="max-w-xl text-sm text-body">
+
+              <p className="max-w-2xl text-[13.5px] leading-relaxed text-body">
                 Contacts{" "}
-                <span className="font-mono text-ink tabular-nums">
-                  {preConsentArcs.length} located endpoints
+                <span className="font-mono font-medium text-ink tabular-nums">
+                  {preConsentArcs.length}
                 </span>{" "}
-                before consent.{" "}
+                located third-party endpoints before consent.{" "}
                 <RejectSentence
                   outcome={dossier.rejectOutcome}
                   persisting={persisting}
                   cmp={dossier.cmpName}
                 />
               </p>
-              <FreshnessNotice meta={dossier} />
             </div>
 
             {dossier.grade && gradeMeta ? (
-              <div className="flex items-end gap-5">
-                <div className="pb-1.5 text-right">
-                  <p className={cn("text-lg font-semibold tracking-tight", gradeMeta.textClass)}>
+              <div className="flex items-end gap-4">
+                <div className="pb-1 text-right">
+                  <p className={cn("text-sm font-semibold", gradeMeta.textClass)}>
                     {gradeMeta.label}
                   </p>
-                  <p className="mt-0.5 font-mono text-sm text-muted tabular-nums">
-                    <span className="font-semibold text-ink">{dossier.score}</span> / 100
+                  <p className="mt-0.5 font-mono text-xs text-muted tabular-nums">
+                    <span className="text-sm font-semibold text-ink">{dossier.score}</span> / 100
                   </p>
                 </div>
                 <span
                   className={cn(
-                    "select-none font-grade text-[6rem] leading-[0.82] font-extrabold tracking-[-0.04em]",
+                    "select-none font-grade text-[5.25rem] leading-[0.8] font-extrabold tracking-[-0.04em]",
                     gradeMeta.textClass,
                   )}
                 >
@@ -271,46 +369,78 @@ export function DomainDossierView({ domain }: DomainDossierViewProps) {
                 </span>
               </div>
             ) : (
-              <p className="text-xs text-muted">No server locations resolved — not graded.</p>
+              <p className="text-xs text-muted">Not graded — no server locations resolved.</p>
             )}
           </div>
 
-          {dossier.grade ? <GradeSpectrumBar grade={dossier.grade} className="mt-8" /> : null}
+          {dossier.grade ? <GradeSpectrumBar grade={dossier.grade} className="mt-6" /> : null}
         </div>
       </section>
 
-      {/* Main Content Sheet */}
-      <div className="mx-auto max-w-[1040px] px-6 pt-10 pb-24">
-        {/* Observed Destinations Ledger */}
-        <section>
-          <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-4">
-            <div>
-              <h2 className="text-lg font-medium tracking-[-0.02em] text-ink">
-                Observed destinations
-              </h2>
-              <p className="mt-0.5 text-xs text-muted">
-                Physical server edge (RIPEstat) paired with legal ultimate parent (GLEIF LEI).
-              </p>
-            </div>
+      {/* Main Forensic Workspace */}
+      <div className="mx-auto max-w-[1120px] space-y-8 px-5 pt-6 pb-20">
+        {/* Clickable Severity Triage Strip (URLScan / VirusTotal / Linear pattern) */}
+        <section aria-label="Severity triage" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <TriageTile
+            label="All endpoints"
+            count={phaseArcs.length}
+            active={categoryFilter === "ALL"}
+            accentClass="text-ink"
+            onClick={() => setCategoryFilter("ALL")}
+          />
+          <TriageTile
+            label="Non-EU direct"
+            count={categoryCounts.NON_EU_DIRECT}
+            active={categoryFilter === "NON_EU_DIRECT"}
+            accentClass="text-crimson-ink"
+            icon={<ShieldOff className="size-3.5 text-crimson-ink" />}
+            onClick={() =>
+              setCategoryFilter(categoryFilter === "NON_EU_DIRECT" ? "ALL" : "NON_EU_DIRECT")
+            }
+          />
+          <TriageTile
+            label="CLOUD Act edge"
+            count={categoryCounts.EU_EDGE_US_PARENT}
+            active={categoryFilter === "EU_EDGE_US_PARENT"}
+            accentClass="text-amber-ink"
+            icon={<ShieldAlert className="size-3.5 text-amber-ink" />}
+            onClick={() =>
+              setCategoryFilter(
+                categoryFilter === "EU_EDGE_US_PARENT" ? "ALL" : "EU_EDGE_US_PARENT",
+              )
+            }
+          />
+          <TriageTile
+            label="EU sovereign"
+            count={categoryCounts.EU_SOVEREIGN}
+            active={categoryFilter === "EU_SOVEREIGN"}
+            accentClass="text-eu-ink"
+            icon={<ShieldCheck className="size-3.5 text-eu-ink" />}
+            onClick={() =>
+              setCategoryFilter(categoryFilter === "EU_SOVEREIGN" ? "ALL" : "EU_SOVEREIGN")
+            }
+          />
+        </section>
 
-            <div
-              role="tablist"
-              aria-label="Consent phase"
-              className="flex gap-5 border-b border-transparent"
-            >
+        {/* Master-Detail Audit Table (Progressive Disclosure) */}
+        <section className="overflow-hidden rounded-md border border-border bg-surface-solid">
+          {/* Table Control Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-[#141418] px-4 py-2.5">
+            <div role="tablist" aria-label="Consent phase" className="flex items-center gap-1">
               <button
                 role="tab"
                 type="button"
                 aria-selected={phase === "pre_consent"}
                 onClick={() => {
                   setPhase("pre_consent");
+                  setCategoryFilter("ALL");
                   setSelectedArcId(null);
                 }}
                 className={cn(
-                  "-mb-[17px] cursor-pointer border-b-2 pb-4 text-xs font-medium transition-colors",
+                  "cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
                   phase === "pre_consent"
-                    ? "border-ink text-ink"
-                    : "border-transparent text-muted hover:text-body",
+                    ? "bg-white/[0.09] text-ink"
+                    : "text-muted hover:text-body",
                 )}
               >
                 Before consent{" "}
@@ -324,13 +454,14 @@ export function DomainDossierView({ domain }: DomainDossierViewProps) {
                 aria-selected={phase === "post_reject"}
                 onClick={() => {
                   setPhase("post_reject");
+                  setCategoryFilter("ALL");
                   setSelectedArcId(null);
                 }}
                 className={cn(
-                  "-mb-[17px] cursor-pointer border-b-2 pb-4 text-xs font-medium transition-colors",
+                  "cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
                   phase === "post_reject"
-                    ? "border-ink text-ink"
-                    : "border-transparent text-muted hover:text-body",
+                    ? "bg-white/[0.09] text-ink"
+                    : "text-muted hover:text-body",
                 )}
               >
                 After reject{" "}
@@ -339,116 +470,140 @@ export function DomainDossierView({ domain }: DomainDossierViewProps) {
                 </span>
               </button>
             </div>
+
+            <div className="relative">
+              <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted" />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Filter host, IP, or parent…"
+                aria-label="Filter endpoints"
+                className="w-56 rounded-md border border-border bg-canvas py-1 pr-3 pl-8 text-xs text-ink placeholder:text-muted/75 focus:border-border-strong focus:outline-none"
+              />
+            </div>
           </div>
 
-          {/* Column Labels (Desktop) */}
-          {visibleArcs.length > 0 ? (
-            <div className="hidden grid-cols-[1.45fr_0.95fr_1.15fr_0.8fr_0.45fr] gap-4 border-b border-border py-2.5 text-[11px] font-medium text-muted sm:grid">
-              <span>Endpoint</span>
+          {/* Column Header */}
+          {filteredArcs.length > 0 ? (
+            <div className="hidden grid-cols-[minmax(0,1.6fr)_minmax(0,0.9fr)_minmax(0,1.25fr)_110px_56px_64px_24px] items-center gap-3 border-b border-border bg-[#0e0e11] px-4 py-2 text-[11px] font-medium text-muted md:grid">
+              <span>Destination</span>
               <span>Physical edge</span>
-              <span>Legal parent</span>
-              <span>Classification</span>
+              <span>Ultimate parent</span>
+              <span>Verdict</span>
+              <span className="text-right">Req</span>
               <span className="text-right">Cookies</span>
+              <span className="sr-only">Inspect</span>
             </div>
           ) : null}
 
           <motion.div
-            key={phase}
-            initial={{ opacity: 0, y: 4 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.16, ease: "easeOut" }}
+            key={`${phase}-${categoryFilter}`}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.14 }}
             className="divide-y divide-border"
           >
-            {visibleArcs.length === 0 ? (
-              <p className="py-10 text-sm text-muted">
-                {phase === "post_reject"
-                  ? rejectExplanation(dossier.rejectOutcome)
-                  : "No located third-party connections for this scan."}
+            {filteredArcs.length === 0 ? (
+              <p className="px-4 py-10 text-center text-xs text-muted">
+                {phaseArcs.length === 0
+                  ? phase === "post_reject"
+                    ? rejectExplanation(dossier.rejectOutcome)
+                    : "No located third-party connections recorded for this scan."
+                  : "No destinations match the active filter."}
               </p>
-            ) : null}
+            ) : (
+              filteredArcs.map((arc) => {
+                const isExpanded = selectedArcId === arc.id;
+                const verdict = CATEGORY_META[arc.category];
 
-            {visibleArcs.map((arc) => {
-              const isSelected = selectedArcId === arc.id;
-              const verdict = CATEGORY_TEXT[arc.category];
-
-              return (
-                <div
-                  key={arc.id}
-                  className={cn(
-                    "py-4 transition-colors",
-                    isSelected && "-mx-3 rounded-md bg-white/[0.03] px-3",
-                  )}
-                >
-                  <button
-                    type="button"
-                    onClick={() => setSelectedArcId(isSelected ? null : arc.id)}
-                    className="grid w-full cursor-pointer grid-cols-1 gap-3 text-left sm:grid-cols-[1.45fr_0.95fr_1.15fr_0.8fr_0.45fr] sm:items-center sm:gap-4"
-                  >
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2.5">
+                return (
+                  <div key={arc.id} className={cn(isExpanded && "bg-[#15151a]")}>
+                    <button
+                      type="button"
+                      aria-expanded={isExpanded}
+                      onClick={() => setSelectedArcId(isExpanded ? null : arc.id)}
+                      className="grid w-full cursor-pointer grid-cols-1 items-center gap-2 px-4 py-2.5 text-left transition-colors hover:bg-subtle md:grid-cols-[minmax(0,1.6fr)_minmax(0,0.9fr)_minmax(0,1.25fr)_110px_56px_64px_24px] md:gap-3"
+                    >
+                      <div className="flex min-w-0 items-center gap-2.5">
                         <span
                           aria-hidden="true"
                           className={cn("size-1.5 shrink-0 rounded-full", DOT_COLOR[arc.category])}
                         />
-                        <span className="truncate font-mono text-[13px] font-medium text-ink">
+                        <span className="truncate font-mono text-xs font-medium text-ink">
                           {arc.targetDomain}
                         </span>
                       </div>
-                      <p className="mt-1 pl-4 font-mono text-[11px] text-muted">
-                        {arc.ip} · {arc.asn ?? "ASN n/a"}
-                        {arc.jsInitiator ? ` · ${arc.jsInitiator}` : ""}
-                      </p>
-                    </div>
 
-                    <div className="text-xs text-body">
-                      {arc.physicalCity ? `${arc.physicalCity}, ` : ""}
-                      <span className="font-mono text-ink">{arc.physicalCountry}</span>
-                    </div>
+                      <div className="truncate text-xs text-body">
+                        {arc.physicalCity ? `${arc.physicalCity}, ` : ""}
+                        <span className="font-mono text-ink">{arc.physicalCountry}</span>
+                      </div>
 
-                    <div className="min-w-0 text-xs text-body">
-                      {arc.legalParent ? (
-                        <span className="block truncate">
-                          {arc.legalParent}{" "}
-                          <span className="font-mono text-muted">({arc.legalJurisdiction})</span>
-                        </span>
-                      ) : (
-                        <span className="text-muted">Unresolved</span>
-                      )}
-                    </div>
+                      <div className="min-w-0 truncate text-xs text-body">
+                        {arc.legalParent ? (
+                          <>
+                            {arc.legalParent}{" "}
+                            <span className="font-mono text-muted">({arc.legalJurisdiction})</span>
+                          </>
+                        ) : (
+                          <span className="text-muted">Unresolved</span>
+                        )}
+                      </div>
 
-                    <div className={cn("text-xs font-medium", verdict.className)}>
-                      {verdict.label}
-                    </div>
+                      <div className={cn("text-xs font-medium", verdict.textClass)}>
+                        {verdict.shortLabel}
+                      </div>
 
-                    <div className="font-mono text-xs text-body tabular-nums sm:text-right">
-                      {arc.cookiesSet}
-                    </div>
-                  </button>
+                      <div className="font-mono text-xs text-body tabular-nums md:text-right">
+                        {arc.requests}
+                      </div>
 
-                  {arc.advice || arc.lei ? (
-                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 pl-4 text-xs text-muted">
-                      {arc.advice ? <p className="text-body/85">{arc.advice}</p> : <span />}
-                      {arc.lei ? (
-                        <span className="font-mono text-[11px] text-muted/75">LEI {arc.lei}</span>
-                      ) : null}
-                    </div>
-                  ) : null}
-                </div>
-              );
-            })}
+                      <div
+                        className={cn(
+                          "font-mono text-xs tabular-nums md:text-right",
+                          arc.cookiesSet > 0 ? "text-amber-ink" : "text-muted",
+                        )}
+                      >
+                        {arc.cookiesSet}
+                      </div>
+
+                      <div className="hidden justify-end text-muted md:flex">
+                        <ChevronDown
+                          className={cn(
+                            "size-3.5 transition-transform duration-150",
+                            isExpanded && "rotate-180 text-ink",
+                          )}
+                        />
+                      </div>
+                    </button>
+
+                    {/* Progressive Disclosure Forensic Drawer */}
+                    {isExpanded ? (
+                      <ForensicDrawer arc={arc} copiedKey={copiedKey} onCopy={copyValue} />
+                    ) : null}
+                  </div>
+                );
+              })
+            )}
           </motion.div>
         </section>
 
-        {/* Secondary Row: Compact Route Map + Score Breakdown */}
-        <section className="mt-14 grid gap-10 border-t border-border pt-10 md:grid-cols-[1.15fr_0.85fr]">
-          <div>
-            <div className="mb-3 flex items-baseline justify-between gap-2">
-              <h2 className="text-sm font-medium text-ink">Route map</h2>
-              <span className="text-xs text-muted">Select any destination above to focus</span>
+        {/* Secondary Structured Row: Route Map + Score & Consent Audit */}
+        <section className="grid gap-5 lg:grid-cols-[1.3fr_0.7fr]">
+          {/* Framed Route Map */}
+          <div className="flex flex-col overflow-hidden rounded-md border border-border bg-surface-solid">
+            <div className="flex h-9 items-center justify-between gap-3 border-b border-border bg-[#141418] px-3.5 text-xs">
+              <span className="font-medium text-ink">Route map</span>
+              <span className="truncate font-mono text-[11px] text-muted">
+                {selectedArc
+                  ? `${selectedArc.targetDomain} → ${selectedArc.physicalCity ?? selectedArc.physicalCountry}`
+                  : `${phaseArcs.length} routes · click a row above to focus`}
+              </span>
             </div>
-            <div className="h-[280px] overflow-hidden rounded-lg border border-border">
+            <div className="h-[310px]">
               <OrbitalGlobeDynamic
-                arcs={visibleArcs}
+                arcs={phaseArcs}
                 initialCenter={[-18, 41]}
                 initialZoom={1.45}
                 focusCenter={selectedArc ? selectedArc.targetCoords : null}
@@ -461,48 +616,205 @@ export function DomainDossierView({ domain }: DomainDossierViewProps) {
             </div>
           </div>
 
-          <div>
-            <h2 className="text-sm font-medium text-ink">
-              {dossier.score === null
-                ? "Score calculation"
-                : `How ${dossier.grade} (${dossier.score}/100) was calculated`}
-            </h2>
+          {/* Score Audit & Consent Behavior */}
+          <div className="flex flex-col justify-between rounded-md border border-border bg-surface-solid p-4">
+            <div className="space-y-4">
+              <div>
+                <h2 className="text-xs font-medium text-ink">
+                  {dossier.score === null
+                    ? "Score methodology"
+                    : `Score audit · ${dossier.grade} (${dossier.score}/100)`}
+                </h2>
+                <p className="mt-1 text-xs text-muted">
+                  Weighted share of{" "}
+                  <span className="font-mono text-body tabular-nums">
+                    {dossier.breakdown.locatedEndpoints}
+                  </span>{" "}
+                  located pre-consent endpoints.
+                </p>
+              </div>
 
-            <dl className="mt-4 divide-y divide-border text-xs">
-              <ScoreRow
-                label="EU servers, EU parent"
-                weight="× 1.0"
-                count={dossier.breakdown.euSovereign}
-                className="text-eu-ink"
-              />
-              <ScoreRow
-                label="EU servers, non-EU or unknown parent"
-                weight="× 0.5"
-                count={dossier.breakdown.euEdgeUsParent}
-                className="text-amber-ink"
-              />
-              <ScoreRow
-                label="Servers outside the EEA"
-                weight="× 0"
-                count={dossier.breakdown.nonEuDirect}
-                className="text-crimson-ink"
-              />
-            </dl>
+              {/* Proportional Weighted Bar */}
+              <div className="flex h-1.5 w-full overflow-hidden rounded-[1px] bg-white/[0.08]">
+                <div
+                  style={{ width: `${(dossier.breakdown.euSovereign / locatedTotal) * 100}%` }}
+                  className="h-full bg-eu-ink"
+                />
+                <div
+                  style={{ width: `${(dossier.breakdown.euEdgeUsParent / locatedTotal) * 100}%` }}
+                  className="h-full bg-amber-ink"
+                />
+                <div
+                  style={{ width: `${(dossier.breakdown.nonEuDirect / locatedTotal) * 100}%` }}
+                  className="h-full bg-crimson-ink"
+                />
+              </div>
 
-            <p className="mt-4 text-xs leading-relaxed text-muted">
-              Score equals <span className="font-mono text-body">100 ×</span> weighted share of the{" "}
-              <span className="font-mono text-body tabular-nums">
-                {dossier.breakdown.locatedEndpoints}
-              </span>{" "}
-              located endpoints contacted before consent.
-              {dossier.breakdown.unlocatedEndpoints > 0
-                ? ` ${dossier.breakdown.unlocatedEndpoints} endpoint(s) could not be geolocated and are excluded.`
-                : ""}
-            </p>
+              <dl className="divide-y divide-border text-xs">
+                <ScoreRow
+                  label="EU edge, EU parent"
+                  weight="×1.0"
+                  count={dossier.breakdown.euSovereign}
+                  className="text-eu-ink"
+                />
+                <ScoreRow
+                  label="EU edge, non-EU or unknown parent"
+                  weight="×0.5"
+                  count={dossier.breakdown.euEdgeUsParent}
+                  className="text-amber-ink"
+                />
+                <ScoreRow
+                  label="Outside EEA"
+                  weight="×0"
+                  count={dossier.breakdown.nonEuDirect}
+                  className="text-crimson-ink"
+                />
+              </dl>
+            </div>
+
+            <div className="mt-4 space-y-2 border-t border-border pt-3.5 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-muted">Consent manager</span>
+                <span className="font-mono text-body">{dossier.cmpName ?? "None detected"}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-muted">Reject flow</span>
+                <span className="font-mono text-body">{dossier.rejectOutcome}</span>
+              </div>
+              {dossier.breakdown.unlocatedEndpoints > 0 ? (
+                <div className="flex items-center justify-between">
+                  <span className="text-muted">Excluded (unlocated)</span>
+                  <span className="font-mono text-muted tabular-nums">
+                    {dossier.breakdown.unlocatedEndpoints}
+                  </span>
+                </div>
+              ) : null}
+            </div>
           </div>
         </section>
       </div>
     </main>
+  );
+}
+
+function TriageTile({
+  label,
+  count,
+  active,
+  accentClass,
+  icon,
+  onClick,
+}: {
+  label: string;
+  count: number;
+  active: boolean;
+  accentClass: string;
+  icon?: React.ReactNode;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "flex cursor-pointer items-center justify-between rounded-md border px-3.5 py-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
+        active
+          ? "border-border-strong bg-subtle"
+          : "border-border bg-surface-solid hover:border-border-strong/60 hover:bg-subtle/60",
+      )}
+    >
+      <div className="flex items-center gap-2 text-xs font-medium text-body">
+        {icon}
+        <span>{label}</span>
+      </div>
+      <span className={cn("font-mono text-sm font-semibold tabular-nums", accentClass)}>
+        {count}
+      </span>
+    </button>
+  );
+}
+
+function ForensicDrawer({
+  arc,
+  copiedKey,
+  onCopy,
+}: {
+  arc: EgressArc;
+  copiedKey: string | null;
+  onCopy: (key: string, value: string) => void;
+}) {
+  const ipKey = `ip-${arc.id}`;
+  const leiKey = `lei-${arc.id}`;
+
+  return (
+    <div className="border-t border-border bg-[#0c0c0f] px-4 py-3.5 text-xs">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="space-y-1">
+          <p className="text-[11px] text-muted">IP address</p>
+          <div className="flex items-center gap-2">
+            <span className="font-mono text-ink">{arc.ip}</span>
+            <button
+              type="button"
+              onClick={() => onCopy(ipKey, arc.ip)}
+              className="inline-flex cursor-pointer items-center gap-1 rounded border border-border px-1.5 py-0.5 text-[10px] text-muted transition-colors hover:border-border-strong hover:text-ink"
+            >
+              {copiedKey === ipKey ? (
+                <>
+                  <Check className="size-2.5 text-eu-ink" />
+                  Copied
+                </>
+              ) : (
+                <>
+                  <Copy className="size-2.5" />
+                  Copy
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+
+        <div className="space-y-1">
+          <p className="text-[11px] text-muted">Network (ASN)</p>
+          <p className="font-mono text-ink">{arc.asn ?? "Not resolved"}</p>
+        </div>
+
+        <div className="space-y-1">
+          <p className="text-[11px] text-muted">GLEIF LEI</p>
+          {arc.lei ? (
+            <div className="flex items-center gap-2">
+              <span className="truncate font-mono text-ink">{arc.lei}</span>
+              <button
+                type="button"
+                onClick={() => onCopy(leiKey, arc.lei ?? "")}
+                className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded border border-border px-1.5 py-0.5 text-[10px] text-muted transition-colors hover:border-border-strong hover:text-ink"
+              >
+                {copiedKey === leiKey ? (
+                  <Check className="size-2.5 text-eu-ink" />
+                ) : (
+                  <Copy className="size-2.5" />
+                )}
+              </button>
+            </div>
+          ) : (
+            <p className="text-muted">Unresolved</p>
+          )}
+        </div>
+
+        <div className="space-y-1">
+          <p className="text-[11px] text-muted">JS initiator</p>
+          <p className="truncate font-mono text-body" title={arc.jsInitiator ?? undefined}>
+            {arc.jsInitiator ?? "Document / direct"}
+          </p>
+        </div>
+      </div>
+
+      {arc.advice ? (
+        <div className="mt-3 border-t border-border pt-3">
+          <p className="text-[11px] font-medium text-muted">Recommended action</p>
+          <p className="mt-1 leading-relaxed text-body">{arc.advice}</p>
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -519,7 +831,7 @@ function ScanButton({
     return (
       <Link
         href="/login"
-        className="rounded-md bg-ink px-4 py-2 text-xs font-medium text-[#05070c] transition-opacity hover:opacity-90"
+        className="rounded-md bg-ink px-4 py-2 text-xs font-medium text-[#09090b] transition-opacity hover:opacity-90"
       >
         Sign in to scan this site
       </Link>
@@ -530,7 +842,7 @@ function ScanButton({
       type="button"
       disabled={running}
       onClick={onScan}
-      className="inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-ink px-4 py-2 text-xs font-medium text-[#05070c] transition-opacity hover:opacity-90 disabled:opacity-50"
+      className="inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-ink px-4 py-2 text-xs font-medium text-[#09090b] transition-opacity hover:opacity-90 disabled:opacity-50"
     >
       <RefreshCw className={cn("size-3.5", running && "animate-spin")} />
       {running ? "Scanning…" : "Scan now"}
@@ -550,7 +862,7 @@ function ScoreRow({
   className: string;
 }) {
   return (
-    <div className="flex items-center justify-between py-3">
+    <div className="flex items-center justify-between py-2.5">
       <dt className="text-body">
         {label} <span className="ml-1 font-mono text-[11px] text-muted">{weight}</span>
       </dt>
@@ -588,11 +900,11 @@ function RejectSentence({
   if (outcome !== "clicked" || persisting === null) return <>{rejectExplanation(outcome)}</>;
   return (
     <>
-      After rejecting{cmp ? ` (${cmp})` : ""}, it still contacts{" "}
+      After rejecting{cmp ? ` (${cmp})` : ""},{" "}
       <span className={persisting > 0 ? "font-mono text-crimson-ink" : "font-mono text-eu-ink"}>
         {persisting} endpoint{persisting === 1 ? "" : "s"}
-      </span>
-      .
+      </span>{" "}
+      still persist.
     </>
   );
 }
