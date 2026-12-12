@@ -48,3 +48,13 @@
 - **Evaluation (What Worked / What Did Not):**
   - *Human critiques that dramatically improved the UI:* Rejected initial serif/monospace mix and tinted boxes behind letters/badges as "too AI-made", rejected oversized Earth on `/domains/[domain]` in favor of information-first layout, and directed light emanation from the active `S–F` bar segment rather than the grade letter.
   - *Verification:* Passed `biome check .` (39 files, 0 errors/warnings) and `tsc --noEmit` cleanly across all commits.
+
+## Backend, ingestion and real-data frontend (Aleix + Claude)
+
+- **Prompt Summary:** Build the whole backend (CockroachDB/Valkey, FastAPI auth + analytics + ETL proxy, gRPC ingestion with Playwright two-phase probe, RIPEstat and GLEIF clients) and remove every fixture so the UI only shows measured data.
+- **Generated Artifacts / Code:** `libs/db`, `services/api/**`, `services/ingestion/**`, `apps/web/src/lib/api/{hooks,stream,client}.ts`, dashboard/dossier/admin components.
+- **Evaluation:**
+  - *Verified empirically, not from memory:* CockroachDB `version()` breaks SQLAlchemy 2.1 (custom dialect); autoconsent 18.23 is MPL-2.0 (docs corrected); GLEIF name search is fuzzy (exact-match only, unresolved otherwise); RIPEstat returns `?`/0,0 for some anycast space (stored as unknown).
+  - *Score:* the arbitrary penalty formula was replaced by a proportional, explainable share (EU_SOVEREIGN 1, EU_EDGE_US_PARENT 0.5, NON_EU_DIRECT 0); consent behaviour is reported separately and is null when no banner was recognised.
+  - *Known limit:* `no_banner` means autoconsent recognised no banner (e.g. El País uses a pay-or-consent wall with no reject option), not that none exists.
+  - *Tests:* API 76, ingestion 104 (real CockroachDB/Valkey/Chromium/gRPC), biome + tsc + `next build` clean.

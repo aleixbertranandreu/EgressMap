@@ -4,65 +4,204 @@
 
 # EgressMap
 
-**Distributed European web data-flow, digital sovereignty, and infrastructure resilience platform.**
+**Where does your data really go?** Enter a website: EgressMap opens it in a real browser, records every server it contacts, and tells you **where those servers physically are** and **which company legally controls them**, before and after you click *Reject all*.
 
-*Project 2: Web Services — Distributed Computing (Universitat de Lleida, 2026/27), architected from Day 1 as a scalable SaaS product.*
+*Project 2: Web Services, Distributed Computing (Universitat de Lleida, 2026/27), built as a real SaaS from day one.*
 
----
-
-## What EgressMap Does
-
-EgressMap pairs real isolated headless browsing (**Playwright** + `@duckduckgo/autoconsent`) with two official commercial-safe public APIs (**RIPEstat** and **GLEIF Global LEI**) to audit where a website actually sends user data **before consent (`pre_consent`)** and **after clicking "Reject All" (`post_reject`)**, separating:
-- **Physical server location (Anycast Edge IP)** resolved via **RIPEstat**.
-- **True legal jurisdiction of the corporate Ultimate Parent** resolved via **GLEIF Global LEI** (exposing **US CLOUD Act** exposure vs. true EU sovereignty).
+![stack](https://img.shields.io/badge/CockroachDB-3%20nodes-6933FF) ![valkey](https://img.shields.io/badge/Valkey-9.2-DC382D) ![fastapi](https://img.shields.io/badge/FastAPI-0.165-009688) ![next](https://img.shields.io/badge/Next.js-16.5-000000) ![py](https://img.shields.io/badge/Python-3.14-3776AB) ![grpc](https://img.shields.io/badge/gRPC-internal-244C5A)
 
 ---
 
-## Integrated Public APIs (Module A)
+## The idea in one picture
 
-| Source (`source`) | Public API | Primary Endpoint | Role |
-| :--- | :--- | :--- | :--- |
-| `ripestat` | **RIPEstat Data API** *(RIPE NCC)* | `https://stat.ripe.net/data/network-info/data.json` | Maps IP → ASN, BGP prefix, network holder (`as-overview`), and physical geolocation (`maxmind-geo-lite`). |
-| `gleif` | **GLEIF Global LEI API** *(CC0)* | `https://api.gleif.org/api/v1/lei-records` | Resolves legal entity identity (LEI), subsidiary country, and `ultimate-parent` jurisdiction. |
+A server can sit in Frankfurt and still be legally controlled from the US. EgressMap separates the two questions:
+
+```mermaid
+flowchart LR
+    U([You enter a URL]) --> B[Real browser visit<br/>Playwright + autoconsent]
+    B --> H[Every host contacted<br/>+ the IP actually used]
+    H --> R["RIPEstat<br/>IP → ASN → <b>physical location</b>"]
+    R --> G["GLEIF<br/>operator → <b>legal ultimate parent</b>"]
+    G --> V{{"Verdict per connection"}}
+    V --> A["🟢 EU servers, EU parent"]
+    V --> C["🟠 EU servers, non-EU parent<br/>(the 'anycast illusion')"]
+    V --> D["🔴 Servers outside the EEA"]
+```
+
+Every number on screen is **measured**. If something can't be determined (a server with no location, an operator GLEIF doesn't know) it is shown as unknown and flagged, never guessed.
 
 ---
 
-## Flagship 2026 Architecture (Modules A–F)
+## Run it locally (2 commands)
 
-- **Public REST API (`services/api`):** Python **3.14** + **FastAPI 0.165+**, Astral tooling (`uv`, `Ruff`, `ty`), PyJWT (`access` + `refresh` rotation), `pwdlib` Argon2id, RBAC (`admin`/`user`), 5+ cross-source analytics endpoints (OpenAPI), `structlog` JSON logs with `request_id`, usage telemetry, and async **Module F (Qiskit 2.6+ QAOA Max-Cut)** worker.
-- **Internal Ingestion Service (`services/ingestion` — Module E):** Internal **gRPC** server (`proto/ingestion.proto`, `grpcio 1.86+`, Buf lint) isolated on Docker's internal network (`StartRun` idempotent, `GetRun`, `WatchRun` streaming, `ScanDomain`, `HealthCheck`), APScheduler, Playwright 1.65 + `@duckduckgo/autoconsent`, exponential backoff, and circuit breakers (**N1**).
-- **Distributed Database & Cache:** **CockroachDB v26.2 LTS** 3-node Raft cluster + **Valkey 9.2** (open-source Redis-compatible cache & token revocation store).
-- **Editorial Web Platform (`apps/web` — Module C):** **Next.js 16.5** (App Router, Turbopack, React 19.3 + React Compiler, TypeScript 7), **Tailwind CSS v4.3**, **Base UI (`@base-ui/react`)**, **Biome 2.6**, `openapi-fetch`, **MapLibre GL JS v6 Globe View + deck.gl v9.4** interleaved `ArcLayer`, and **Recharts v3**.
-- **One-Command Deployment (Module D):** `cp .env.example .env && docker compose up --build`.
-
----
-
-## Quick Start
+Requires Docker. Nothing else.
 
 ```bash
-cp .env.example .env
-make up          # Starts CockroachDB (3-node), Valkey, gRPC Ingestion, FastAPI, and Next.js
-make proto       # Generates Python gRPC stubs from proto/ingestion.proto
-make lint        # Runs Ruff (Python) + Biome (Web)
-make typecheck   # Runs ty (Python) + TypeScript strict check
-make test        # Runs pytest suites
+make up        # creates .env with fresh secrets, builds and starts everything
+make smoke     # (other terminal) health + login + analytics check
+```
+
+| What | Where |
+| :-- | :-- |
+| Web app | http://localhost:3000 |
+| API + interactive docs | http://localhost:8000/docs |
+| CockroachDB console | http://localhost:8081 |
+| Admin login | `admin@egressmap.local`, password in `.env` (`BOOTSTRAP_ADMIN_PASSWORD`) |
+
+The database starts empty on purpose. Sign in as admin → **Admin → Scan watchlist** to scan the 28 monitored sites (about 6 minutes), then **Resolve legal owners**. Any signed-in user can also scan a single URL on demand from its report page.
+
+Port clash with another project? `API_HOST_PORT=8100 WEB_HOST_PORT=3100 make up`.
+
+---
+
+## Architecture
+
+```mermaid
+flowchart TB
+    subgraph Browser
+      W["Next.js 16<br/>MapLibre globe · deck.gl · Recharts"]
+    end
+
+    subgraph public_net["public network"]
+      API["FastAPI<br/>auth · analytics · ETL proxy · SSE"]
+      ING["Ingestion (gRPC)<br/>Playwright · ETL · scheduler"]
+    end
+
+    subgraph internal_net["internal network (no host ports)"]
+      DB[("CockroachDB<br/>3-node Raft")]
+      VK[("Valkey 9.2<br/>cache · refresh tokens")]
+    end
+
+    W -- "HTTPS + JWT" --> API
+    API -- "SQL" --> DB
+    API -- "cache" --> VK
+    API -- "gRPC + shared secret" --> ING
+    ING -- "upserts" --> DB
+    ING -- "cache" --> VK
+    ING -- "rate-limited, retried, circuit-broken" --> RIPE[(RIPEstat)]
+    ING --> GLEIF[(GLEIF)]
+    ING -- "headless Chromium" --> WEB[(Scanned websites)]
+```
+
+Design rules worth knowing:
+
+- **The ingestion service is never published to the host.** Only the API can call it, and every call carries a shared secret.
+- **The browser is treated as hostile.** It runs as a non-root user, and every URL (and every sub-request) is checked so it can never reach private networks (anti-SSRF).
+- **Upstream failures degrade, they don't crash.** RIPEstat and GLEIF calls use timeouts, jittered backoff (only on timeouts/5xx/429), rate limits and circuit breakers. If one is down, stored data is still served and flagged `stale`.
+
+### What happens when you scan a site
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor User
+    participant Web as Web
+    participant API as API
+    participant Ing as Ingestion
+    participant Net as Chromium
+    participant Ext as RIPEstat / GLEIF
+    participant DB as CockroachDB
+
+    User->>Web: Scan example.com
+    Web->>API: POST /analytics/scan
+    API->>Ing: gRPC ScanDomain (idempotent)
+    API-->>Web: 202 run id
+    Web->>API: GET /etl/runs/{id}/stream (SSE)
+    Ing->>Net: Visit page, record hosts + IPs
+    Note over Net: phase 1: before any consent
+    Net->>Net: Click "Reject all" if a banner is recognised
+    Note over Net: phase 2: reload, record again
+    Ing->>Ext: IP → ASN → location, operator → legal parent
+    Ing->>DB: store scan (replaces that day's snapshot)
+    Ing-->>API: progress events
+    API-->>Web: live progress, then done
+    Web->>API: GET /analytics/domains/example.com/map
+    API->>DB: read + score
+    API-->>Web: report
+```
+
+### The score, explained
+
+No hidden penalties. For each server contacted **before consent** whose location is known:
+
+| Verdict | Weight |
+| :-- | :-: |
+| 🟢 EU/EEA server **and** EU/EEA ultimate parent | **1.0** |
+| 🟠 EU/EEA server, non-EU or unknown parent | **0.5** |
+| 🔴 Server outside the EEA | **0** |
+
+`score = 100 × (sum of weights) ÷ (number of located servers)` → grade **S** (≥95) · **A** (≥85) · **B** (≥70) · **C** (≥55) · **D** (≥35) · **F**.
+
+Consent behaviour is reported separately (how many third parties are *still* contacted after *Reject all*) and is shown as "not evaluated" when no cookie banner was recognised. Note that *not recognised* does not prove *absent*: custom banners and pay-or-consent walls with no reject button exist.
+
+### Data model
+
+```mermaid
+erDiagram
+    domains ||--o{ scans : "daily snapshot"
+    scans ||--o{ scan_observations : contains
+    scan_observations }o--|| asns : "operated by"
+    asns }o--o| gleif_entities : "legal owner"
+    etl_runs ||--o{ scans : produced
+    users ||--o{ usage_events : makes
+
+    domains { string domain PK string sector bool active }
+    scans { string domain PK date bucket PK string reject_outcome string cmp_name }
+    scan_observations { string host string ip int asn string country float lat float lon string phase }
+    asns { int asn PK string holder }
+    gleif_entities { string holder_key PK string parent_name string parent_country string match }
+    etl_runs { uuid run_id PK string request_key UK string status }
 ```
 
 ---
 
-## Git Branching Workflow
+## Repository map
 
-- **`main`** — Stable, verified versions only (demo/release milestones merged from `development`).
-- **`development`** — Active integration branch where Aleix & Bru merge feature PRs.
-- **`feat/bru-...` / `feat/aleix-...`** — Feature branches created from `development` and merged back via Pull Request into `development`.
+```text
+.
+├── apps/web/            Next.js app (landing, dashboard, per-site report, admin)
+├── services/
+│   ├── api/             FastAPI gateway: auth/RBAC, analytics, ETL proxy, health
+│   └── ingestion/       gRPC service: Playwright probe, RIPEstat + GLEIF ETLs, scheduler, CLI
+├── libs/db/             Shared SQLAlchemy models + CockroachDB dialect
+├── proto/               ingestion.proto: the internal API contract (single source of truth)
+├── scripts/             setup.sh (creates .env), smoke.sh (post-start check)
+├── loadtests/           k6 scenarios (local only, never against RIPEstat/GLEIF)
+├── docs/                architecture, AWS deployment, AI usage log
+└── docker-compose.yml   the whole stack
+```
 
----
+## Everyday commands
 
-## Key Documentation
+| Command | Does |
+| :-- | :-- |
+| `make up` / `make up-d` | Build and start everything (foreground / background) |
+| `make smoke` | Health, admin login and analytics check |
+| `make down` | Stop (keeps the data volumes) |
+| `make proto` | Regenerate gRPC stubs (never hand-edit them) |
+| `make test-infra` | Start CockroachDB + Valkey for the integration tests |
+| `make test` | All Python test suites |
+| `make lint` / `make typecheck` | Ruff + Biome / ty + TypeScript |
+| `make vendor` | Download the pinned autoconsent bundle to run the probe outside Docker |
 
-- **[`AGENTS.md`](./AGENTS.md)** — Master AI engineering manual, stack rules, boundaries, and progressive-disclosure skill map (plus scoped `AGENTS.md` in each service).
-- **[`CONTEXT.md`](./CONTEXT.md)** — Full product specification, rubric checklist (30/30), scoring formula, calendar, and team split (**Aleix** & **Bru**).
-- **[`docs/architecture.md`](./docs/architecture.md)** — Distributed architecture diagram, service isolation, and centralized gRPC → HTTP error mapping.
-- **[`docs/mcp-setup.md`](./docs/mcp-setup.md)** — Mandatory (`context7`, `chrome-devtools`) and optional MCP setup guide for the team.
-- **[`docs/ai-usage-log.md`](./docs/ai-usage-log.md)** — Academic AI-usage & prompt disclosure log for the UdL report.
-- **[`docs/vision_prototype.html`](./docs/vision_prototype.html)** — Interactive Editorial Intelligence UI prototype.
+Run a scan without the UI: `cd services/ingestion && uv run python -m app.cli scan https://example.com`
+
+## Quality gates
+
+CI (`.github/workflows/ci.yml`) runs on every PR: Buf lint, then for API and ingestion Ruff, ty and pytest against a **real CockroachDB and Valkey**, then web lint, typecheck and production build, then the Docker images. Integration tests use throw-away databases and skip cleanly when the stack is absent.
+
+## Deploying
+
+See **[docs/deployment-aws.md](./docs/deployment-aws.md)**: frontend on AWS Amplify Hosting, backend as containers on AWS.
+
+## Git workflow
+
+`main` holds verified releases. `development` is the integration branch: open feature PRs against it. Use Conventional Commits (`feat:`, `fix:`, `docs:`…).
+
+## More documentation
+
+[`CONTEXT.md`](./CONTEXT.md) product spec and rubric · [`AGENTS.md`](./AGENTS.md) engineering rules · [`docs/architecture.md`](./docs/architecture.md) · [`docs/ai-usage-log.md`](./docs/ai-usage-log.md)
+
+## Data sources and licences
+
+RIPEstat Data API (RIPE NCC) and GLEIF Global LEI (CC0). Cookie-banner rejection uses `@duckduckgo/autoconsent` (MPL-2.0), fetched at build time and used unmodified; none of DuckDuckGo's tracker datasets are used.
