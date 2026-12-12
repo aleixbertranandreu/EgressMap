@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowRight, Check, Eye, EyeOff } from "lucide-react";
+import { motion } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
@@ -115,7 +116,12 @@ export function AuthCard() {
       />
 
       {/* Minimalist floating auth surface */}
-      <section className="relative z-20 w-full max-w-[400px] rounded-2xl border border-white/12 bg-[#040812]/70 px-8 py-8 backdrop-blur-xl">
+      <motion.section
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.35, ease: "easeOut" }}
+        className="relative z-20 w-full max-w-[400px] rounded-2xl border border-white/12 bg-[#040812]/70 px-8 py-8 backdrop-blur-xl"
+      >
         {session ? (
           <div className="space-y-6">
             <div className="space-y-1.5">
@@ -355,7 +361,7 @@ export function AuthCard() {
             </div>
           </>
         )}
-      </section>
+      </motion.section>
     </main>
   );
 }

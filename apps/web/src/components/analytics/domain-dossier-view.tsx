@@ -1,8 +1,10 @@
 "use client";
 
-import { ArrowLeft, Download, RefreshCw } from "lucide-react";
+import { ArrowLeft, Download, RefreshCw, Search } from "lucide-react";
+import { motion } from "motion/react";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { type FormEvent, useMemo, useState } from "react";
 import { OrbitalGlobeDynamic } from "@/components/globe/orbital-globe-dynamic";
 import { Starfield } from "@/components/globe/starfield";
 import { GradeSpectrumBar } from "@/components/ui/grade-scale";
@@ -29,6 +31,7 @@ interface DomainDossierViewProps {
 }
 
 export function DomainDossierView({ domain }: DomainDossierViewProps) {
+  const router = useRouter();
   const { data: dossier, isPreview } = useDomainDossier(domain);
   const gradeMeta = GRADE_META[dossier.grade];
 
@@ -36,6 +39,22 @@ export function DomainDossierView({ domain }: DomainDossierViewProps) {
   const [selectedArcId, setSelectedArcId] = useState<string | null>(null);
   const [scanStatus, setScanStatus] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
+  const [jumpQuery, setJumpQuery] = useState("");
+
+  function handleJumpSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const trimmed = jumpQuery.trim();
+    if (!trimmed) return;
+    try {
+      const withProto = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+      const parsed = new URL(withProto);
+      if (!parsed.hostname?.includes(".")) return;
+      setJumpQuery("");
+      router.push(`/domains/${encodeURIComponent(parsed.hostname.toLowerCase())}`);
+    } catch {
+      // Ignore malformed jump input
+    }
+  }
 
   const preConsentArcs = useMemo(
     () => dossier.arcs.filter((arc) => arc.phase === "pre_consent"),
@@ -106,15 +125,33 @@ export function DomainDossierView({ domain }: DomainDossierViewProps) {
       <Starfield density={120} className="opacity-55" />
 
       <div className="relative z-10 mx-auto max-w-[1000px] px-6 pt-8 pb-24">
-        {/* Top Navigation Row */}
+        {/* Top Navigation Row + Quick Domain Jump */}
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1.5 font-mono text-xs text-muted transition-colors hover:text-ink"
-          >
-            <ArrowLeft className="size-3.5" />
-            Back to orbit
-          </Link>
+          <div className="flex flex-wrap items-center gap-4">
+            <Link
+              href="/"
+              className="inline-flex items-center gap-1.5 font-mono text-xs text-muted transition-colors hover:text-ink"
+            >
+              <ArrowLeft className="size-3.5" />
+              Back to orbit
+            </Link>
+
+            <form onSubmit={handleJumpSubmit} className="relative">
+              <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3 -translate-y-1/2 text-muted/70" />
+              <label htmlFor="dossier-quick-jump" className="sr-only">
+                Inspect another domain
+              </label>
+              <input
+                id="dossier-quick-jump"
+                type="text"
+                value={jumpQuery}
+                onChange={(e) => setJumpQuery(e.target.value)}
+                placeholder="Jump to domain…"
+                spellCheck={false}
+                className="w-44 rounded-full border border-white/10 bg-black/30 py-1 pr-3 pl-7 font-mono text-[11px] text-ink placeholder:text-muted/65 transition-all focus:w-56 focus:border-white/30 focus:outline-none"
+              />
+            </form>
+          </div>
 
           <div className="flex items-center gap-4 font-mono text-xs">
             {isPreview ? <span className="text-muted/80">Preview data</span> : null}
@@ -241,7 +278,13 @@ export function DomainDossierView({ domain }: DomainDossierViewProps) {
             </fieldset>
           </div>
 
-          <div className="divide-y divide-white/8">
+          <motion.div
+            key={phase}
+            initial={{ opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.18, ease: "easeOut" }}
+            className="divide-y divide-white/8"
+          >
             {visibleArcs.map((arc) => {
               const isSelected = selectedArcId === arc.id;
               const verdict = CATEGORY_TEXT[arc.category];
@@ -305,7 +348,7 @@ export function DomainDossierView({ domain }: DomainDossierViewProps) {
                 </div>
               );
             })}
-          </div>
+          </motion.div>
         </section>
 
         {/* Secondary Row: Compact Route Map + Transparent Score Math */}
