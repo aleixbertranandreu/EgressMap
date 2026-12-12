@@ -1,33 +1,36 @@
 @import "tailwindcss";
+@import "maplibre-gl/dist/maplibre-gl.css";
 
 /*
- * EgressMap Editorial Intelligence Design Tokens (Light-First)
- * Source of truth synced with docs/vision_prototype.html
+ * EgressMap — Orbital Calm Design System
+ * Deep astronomical night, crisp translucent HUD surfaces, and restrained semantic telemetry.
  */
 :root {
-  --bg: #f7f6f3;
-  --surface: #ffffff;
-  --subtle: #fbfbfa;
-  --ink: #111111;
-  --body: #2f3437;
-  --muted: #787774;
-  --border: #eaeaea;
-  --border-strong: #dcdad5;
+  --bg: #03060c;
+  --surface: rgba(10, 15, 26, 0.76);
+  --surface-solid: #0a0f1a;
+  --subtle: rgba(15, 22, 36, 0.62);
+  --ink: #f1f5f9;
+  --body: #cbd5e1;
+  --muted: #8494aa;
+  --border: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.16);
 
   /* Semantic Sovereignty & Telemetry Tokens */
-  --sovereign-eu-bg: #edf3ec;
-  --sovereign-eu-ink: #346538;
-  --anycast-gap-bg: #fbf3db;
-  --anycast-gap-ink: #956400;
-  --non-eu-bg: #fdebeb;
-  --non-eu-ink: #9f2f2d;
-  --quantum-info-bg: #e1f3fe;
-  --quantum-info-ink: #1f6c9f;
+  --sovereign-eu-bg: rgba(82, 196, 122, 0.14);
+  --sovereign-eu-ink: #6ee096;
+  --anycast-gap-bg: rgba(229, 169, 60, 0.15);
+  --anycast-gap-ink: #f2be5c;
+  --non-eu-bg: rgba(224, 90, 90, 0.15);
+  --non-eu-ink: #f38484;
+  --quantum-info-bg: rgba(88, 166, 220, 0.15);
+  --quantum-info-ink: #7ec4f2;
 }
 
 @theme inline {
   --color-canvas: var(--bg);
   --color-surface: var(--surface);
+  --color-surface-solid: var(--surface-solid);
   --color-subtle: var(--subtle);
   --color-ink: var(--ink);
   --color-body: var(--body);
@@ -44,19 +47,39 @@
   --color-cobalt-bg: var(--quantum-info-bg);
   --color-cobalt-ink: var(--quantum-info-ink);
 
-  --font-serif: var(--font-instrument-serif), Georgia, serif;
-  --font-sans: var(--font-plus-jakarta-sans), "Helvetica Neue", sans-serif;
-  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+  --font-serif: var(--font-geist), "Helvetica Neue", sans-serif;
+  --font-sans: var(--font-geist), "Helvetica Neue", sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --font-grade: var(--font-archivo), "Helvetica Neue", sans-serif;
 }
 
 @layer base {
   html {
     background-color: var(--bg);
     color: var(--body);
+    color-scheme: dark;
     -webkit-font-smoothing: antialiased;
   }
 
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
+}
+
+/* Keep MapLibre canvas transparent so the deep-space starfield shines naturally behind Earth */
+.maplibregl-map,
+.maplibregl-map .maplibregl-canvas-container,
+.maplibregl-map .maplibregl-canvas {
+  background: transparent;
+}
+
+.maplibregl-map .maplibregl-ctrl-attrib {
+  background: rgba(3, 6, 12, 0.55);
+  color: rgba(148, 163, 184, 0.65);
+  font-size: 10px;
+  backdrop-filter: blur(6px);
+}
+
+.maplibregl-map .maplibregl-ctrl-attrib a {
+  color: rgba(148, 163, 184, 0.8);
 }
