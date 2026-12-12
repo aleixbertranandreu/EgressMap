@@ -3,6 +3,7 @@ import { Archivo, Geist, Geist_Mono } from "next/font/google";
 import type { ReactNode } from "react";
 import { TopNav } from "@/components/layout/top-nav";
 import { QueryProvider } from "@/components/providers/query-provider";
+import { ThemeProvider } from "@/components/providers/theme-provider";
 import "./globals.css";
 
 const geist = Geist({
@@ -41,12 +42,19 @@ interface RootLayoutProps {
 
 export default function RootLayout({ children }: RootLayoutProps) {
   return (
-    <html lang="en" className={`${geist.variable} ${geistMono.variable} ${archivo.variable}`}>
-      <body className="min-h-screen bg-canvas font-sans text-[14.5px] leading-relaxed text-body antialiased selection:bg-cobalt-bg selection:text-ink">
-        <QueryProvider>
-          <TopNav />
-          {children}
-        </QueryProvider>
+    <html
+      lang="en"
+      data-theme="dark"
+      suppressHydrationWarning
+      className={`${geist.variable} ${geistMono.variable} ${archivo.variable}`}
+    >
+      <body className="min-h-screen bg-canvas font-sans text-[14px] leading-relaxed text-body antialiased selection:bg-cobalt-bg selection:text-ink">
+        <ThemeProvider>
+          <QueryProvider>
+            <TopNav />
+            {children}
+          </QueryProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

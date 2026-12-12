@@ -41,18 +41,20 @@
   --font-grade: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
 }
 
-/* Default Space Surface — keeps `/` (orbital landing) and `/login` intact */
-:root {
-  --bg: #05070c;
-  --surface: rgba(10, 14, 22, 0.92);
-  --surface-solid: #0a0e16;
-  --subtle: #121722;
-  --border: rgba(255, 255, 255, 0.1);
-  --border-strong: rgba(255, 255, 255, 0.2);
+/* Night Mode (Default) — Neutral Obsidian, Zero Blue Cast, Zero Gradients */
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0b0b0c;
+  --surface: #111113;
+  --surface-solid: #111113;
+  --subtle: #18181b;
+  --border: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(255, 255, 255, 0.18);
 
-  --ink: #fafafa;
-  --body: #d4d4d8;
-  --muted: #8a94a6;
+  --ink: #f4f4f5;
+  --body: #c4c4cc;
+  --muted: #7c7c86;
 
   --eu-ink: #4ade80;
   --eu-bg: rgba(74, 222, 128, 0.1);
@@ -76,21 +78,26 @@
   --grade-c: #f59e0b;
   --grade-d: #fb923c;
   --grade-f: #f87171;
+
+  --chart-grid: rgba(255, 255, 255, 0.07);
+  --chart-axis: #7c7c86;
+  --chart-tooltip-bg: #111113;
+  --chart-tooltip-border: rgba(255, 255, 255, 0.16);
 }
 
-/* Swiss Warm-Paper Surface — applied to all data, dossier, admin, and account subpages */
-.paper-surface {
+/* Day Mode — Crisp Warm Architectural Paper, Deep Archival Ink */
+[data-theme="light"] {
   color-scheme: light;
-  --bg: #f7f6f2;
-  --surface: #f7f6f2;
+  --bg: #f6f5f0;
+  --surface: #ffffff;
   --surface-solid: #ffffff;
-  --subtle: #efede6;
-  --border: #e3e1da;
-  --border-strong: #c9c6bc;
+  --subtle: #eceae2;
+  --border: #dfddd4;
+  --border-strong: #c2bfb4;
 
   --ink: #141413;
-  --body: #353430;
-  --muted: #6e6c65;
+  --body: #3d3c37;
+  --muted: #706e66;
 
   --eu-ink: #15803d;
   --eu-bg: #eef7f0;
@@ -115,8 +122,10 @@
   --grade-d: #c2410c;
   --grade-f: #b91c1c;
 
-  background-color: var(--bg);
-  color: var(--body);
+  --chart-grid: #e3e1da;
+  --chart-axis: #706e66;
+  --chart-tooltip-bg: #ffffff;
+  --chart-tooltip-border: #d4d1c8;
 }
 
 html {
@@ -128,9 +137,12 @@ html {
 
 body {
   background-color: var(--bg);
+  transition:
+    background-color 180ms ease,
+    color 180ms ease;
 }
 
-/* Keep MapLibre canvas transparent so space canvas & globe atmosphere render seamlessly */
+/* Keep MapLibre canvas transparent so Day/Night orbital sky renders seamlessly behind Earth */
 .maplibregl-map,
 .maplibregl-canvas-container,
 .maplibregl-canvas {
@@ -138,12 +150,12 @@ body {
 }
 
 .maplibregl-ctrl-attrib.maplibregl-compact {
-  background: rgba(9, 9, 11, 0.78);
-  color: rgba(212, 212, 216, 0.65);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(11, 11, 12, 0.72);
+  color: rgba(212, 212, 216, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.1);
   backdrop-filter: blur(8px);
 }
 
 .maplibregl-ctrl-attrib a {
-  color: rgba(212, 212, 216, 0.78);
+  color: rgba(212, 212, 216, 0.85);
 }
