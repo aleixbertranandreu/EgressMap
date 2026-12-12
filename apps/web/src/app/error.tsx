@@ -9,7 +9,7 @@ interface ErrorBoundaryProps {
 
 export default function GlobalErrorPage({ error, reset }: ErrorBoundaryProps) {
   return (
-    <main className="paper-surface min-h-[calc(100dvh-48px)]">
+    <main className="min-h-[calc(100dvh-48px)] bg-canvas">
       <div className="mx-auto max-w-[560px] px-6 pt-24 pb-24">
         <section className="space-y-4 border-y border-border py-12">
           <p className="text-xs font-medium text-crimson-ink">Application error</p>
@@ -23,7 +23,7 @@ export default function GlobalErrorPage({ error, reset }: ErrorBoundaryProps) {
             <button
               type="button"
               onClick={reset}
-              className="cursor-pointer rounded-[4px] bg-ink px-4 py-2 text-xs font-medium text-[#f7f6f2] transition-opacity hover:opacity-85"
+              className="cursor-pointer rounded-[4px] bg-ink px-4 py-2 text-xs font-medium text-canvas transition-opacity hover:opacity-85"
             >
               Try again
             </button>

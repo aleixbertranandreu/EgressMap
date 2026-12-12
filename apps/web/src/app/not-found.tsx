@@ -2,7 +2,7 @@ import Link from "next/link";
 
 export default function NotFoundPage() {
   return (
-    <main className="paper-surface min-h-[calc(100dvh-48px)]">
+    <main className="min-h-[calc(100dvh-48px)] bg-canvas">
       <div className="mx-auto max-w-[560px] px-6 pt-24 pb-24">
         <section className="space-y-4 border-y border-border py-12">
           <p className="font-mono text-xs text-muted">404</p>
@@ -14,7 +14,7 @@ export default function NotFoundPage() {
           <div className="flex flex-wrap items-center gap-3 pt-2">
             <Link
               href="/"
-              className="rounded-[4px] bg-ink px-4 py-2 text-xs font-medium text-[#f7f6f2] transition-opacity hover:opacity-85"
+              className="rounded-[4px] bg-ink px-4 py-2 text-xs font-medium text-canvas transition-opacity hover:opacity-85"
             >
               Back to home
             </Link>

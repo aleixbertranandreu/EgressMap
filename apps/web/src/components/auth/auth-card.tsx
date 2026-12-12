@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
 import { OrbitalGlobeDynamic } from "@/components/globe/orbital-globe-dynamic";
+import { useTheme } from "@/components/providers/theme-provider";
 import { BrandMark } from "@/components/ui/brand-logo";
 import { AuthError, loginWithPassword, registerWithPassword } from "@/lib/api/auth";
 import { logoutSession } from "@/lib/api/client";
@@ -15,6 +16,8 @@ import { cn } from "@/lib/utils";
 export function AuthCard() {
   const router = useRouter();
   const session = useAuthSession();
+  const { theme } = useTheme();
+  const isDay = theme === "light";
 
   const [mode, setMode] = useState<"login" | "register">("login");
   const [email, setEmail] = useState("");
@@ -85,7 +88,7 @@ export function AuthCard() {
 
   return (
     <main className="relative flex min-h-dvh w-full items-center justify-center overflow-hidden bg-canvas px-5 pt-16 pb-12">
-      {/* Hypnotic slowly orbiting Earth in deep space */}
+      {/* Sunlit Day / City-Lights Night Earth background */}
       <OrbitalGlobeDynamic
         initialCenter={[14, 28]}
         initialZoom={1.72}
@@ -93,27 +96,32 @@ export function AuthCard() {
         orbitSpeedDegPerSec={0.45}
         interactive={false}
         showAttribution={false}
+        showCelestialBody
         className="pointer-events-none absolute inset-0 size-full"
       />
 
-      {/* Neutral dark atmospheric vignette keeping foreground crisp */}
+      {/* Atmospheric vignette matching Day or Night */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 z-10 bg-[radial-gradient(circle_at_50%_48%,rgba(9,9,11,0.55)_0%,rgba(9,9,11,0.82)_62%,rgba(9,9,11,0.95)_100%)]"
+        className={cn(
+          "pointer-events-none absolute inset-0 z-10 transition-colors duration-500",
+          isDay
+            ? "bg-[radial-gradient(circle_at_50%_48%,rgba(246,245,240,0.45)_0%,rgba(246,245,240,0.72)_64%,rgba(246,245,240,0.9)_100%)]"
+            : "bg-[radial-gradient(circle_at_50%_48%,rgba(11,11,12,0.52)_0%,rgba(11,11,12,0.8)_62%,rgba(11,11,12,0.94)_100%)]",
+        )}
       />
 
-      {/* Architectural Auth Surface */}
       <motion.section
         initial={{ opacity: 0, y: 6 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.2, ease: "easeOut" }}
-        className="relative z-20 w-full max-w-[380px] rounded-md border border-border-strong bg-[#0d0d10]/90 p-6 backdrop-blur-md"
+        className="relative z-20 w-full max-w-[380px] rounded-[4px] border border-border-strong bg-surface-solid/92 p-6 backdrop-blur-md"
       >
         {session ? (
           <div className="space-y-5">
             <div className="space-y-1">
               <div className="flex items-center gap-2 text-xs text-muted">
-                <BrandMark className="size-4" />
+                <BrandMark className="size-4 text-ink" />
                 <span>Signed in</span>
               </div>
               <h1 className="truncate font-mono text-sm font-medium text-ink">{session.email}</h1>
@@ -133,14 +141,14 @@ export function AuthCard() {
             <div className="flex flex-col gap-2">
               <Link
                 href={session.role === "admin" ? "/admin" : "/dashboard"}
-                className="inline-flex items-center justify-center gap-2 rounded-md bg-ink py-2 text-xs font-medium text-[#09090b] transition-opacity hover:opacity-90"
+                className="inline-flex items-center justify-center gap-2 rounded-[4px] bg-ink py-2 text-xs font-medium text-canvas transition-opacity hover:opacity-85"
               >
                 Continue to {session.role === "admin" ? "Admin" : "Analytics"}
                 <ArrowRight className="size-3.5" />
               </Link>
               <Link
                 href="/account"
-                className="inline-flex items-center justify-center rounded-md border border-border-strong py-2 text-xs font-medium text-ink transition-colors hover:bg-subtle"
+                className="inline-flex items-center justify-center rounded-[4px] border border-border-strong py-2 text-xs font-medium text-ink transition-colors hover:border-ink"
               >
                 Account settings
               </Link>
@@ -159,7 +167,7 @@ export function AuthCard() {
           <>
             <header className="space-y-4">
               <div className="space-y-2">
-                <BrandMark className="size-5" />
+                <BrandMark className="size-5 text-ink" />
                 <h1 className="text-xl leading-tight font-semibold tracking-[-0.03em] text-ink">
                   {mode === "login" ? "Sign in to EgressMap" : "Create your account"}
                 </h1>
@@ -176,7 +184,7 @@ export function AuthCard() {
                   aria-selected={mode === "login"}
                   onClick={() => switchMode("login")}
                   className={cn(
-                    "-mb-px cursor-pointer border-b-2 pb-2 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
+                    "-mb-px cursor-pointer border-b-2 pb-2 text-xs font-medium transition-colors",
                     mode === "login"
                       ? "border-ink text-ink"
                       : "border-transparent text-muted hover:text-body",
@@ -190,7 +198,7 @@ export function AuthCard() {
                   aria-selected={mode === "register"}
                   onClick={() => switchMode("register")}
                   className={cn(
-                    "-mb-px cursor-pointer border-b-2 pb-2 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
+                    "-mb-px cursor-pointer border-b-2 pb-2 text-xs font-medium transition-colors",
                     mode === "register"
                       ? "border-ink text-ink"
                       : "border-transparent text-muted hover:text-body",
@@ -214,7 +222,7 @@ export function AuthCard() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="name@domain.eu"
-                  className="w-full rounded-md border border-border bg-canvas px-3 py-2 text-xs text-ink placeholder:text-muted/60 transition-colors focus:border-border-strong focus:outline-none"
+                  className="w-full rounded-[4px] border border-border-strong bg-canvas px-3 py-2 text-xs text-ink placeholder:text-muted/65 focus:border-ink focus:outline-none"
                 />
               </div>
 
@@ -232,7 +240,7 @@ export function AuthCard() {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••••••"
-                    className="w-full rounded-md border border-border bg-canvas py-2 pr-9 pl-3 text-xs text-ink placeholder:text-muted/60 transition-colors focus:border-border-strong focus:outline-none"
+                    className="w-full rounded-[4px] border border-border-strong bg-canvas py-2 pr-9 pl-3 text-xs text-ink placeholder:text-muted/65 focus:border-ink focus:outline-none"
                   />
                   <button
                     type="button"
@@ -263,7 +271,7 @@ export function AuthCard() {
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       placeholder="••••••••••••"
-                      className="w-full rounded-md border border-border bg-canvas px-3 py-2 text-xs text-ink placeholder:text-muted/60 transition-colors focus:border-border-strong focus:outline-none"
+                      className="w-full rounded-[4px] border border-border-strong bg-canvas px-3 py-2 text-xs text-ink placeholder:text-muted/65 focus:border-ink focus:outline-none"
                     />
                   </div>
 
@@ -271,7 +279,7 @@ export function AuthCard() {
                     <li
                       className={cn(
                         "flex items-center gap-2 transition-colors",
-                        hasMinLength ? "text-eu-ink" : "text-muted/80",
+                        hasMinLength ? "text-eu-ink" : "text-muted",
                       )}
                     >
                       <Check className="size-3.5" />
@@ -280,7 +288,7 @@ export function AuthCard() {
                     <li
                       className={cn(
                         "flex items-center gap-2 transition-colors",
-                        hasNumber ? "text-eu-ink" : "text-muted/80",
+                        hasNumber ? "text-eu-ink" : "text-muted",
                       )}
                     >
                       <Check className="size-3.5" />
@@ -289,7 +297,7 @@ export function AuthCard() {
                     <li
                       className={cn(
                         "flex items-center gap-2 transition-colors",
-                        passwordsMatch ? "text-eu-ink" : "text-muted/80",
+                        passwordsMatch ? "text-eu-ink" : "text-muted",
                       )}
                     >
                       <Check className="size-3.5" />
@@ -314,7 +322,7 @@ export function AuthCard() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="mt-1 inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-md bg-ink py-2 text-xs font-medium text-[#09090b] transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-50"
+                className="mt-1 inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-[4px] bg-ink py-2 text-xs font-medium text-canvas transition-opacity hover:opacity-85 disabled:opacity-50"
               >
                 {submitting ? "Authenticating…" : mode === "login" ? "Sign in" : "Create account"}
                 {!submitting ? <ArrowRight className="size-3.5" /> : null}

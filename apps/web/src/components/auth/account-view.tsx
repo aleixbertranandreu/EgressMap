@@ -1,9 +1,10 @@
 "use client";
 
-import { ArrowLeft, LogOut, RefreshCw, Trash2 } from "lucide-react";
+import { ArrowLeft, LogOut, Moon, RefreshCw, Sun, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useState } from "react";
+import { useTheme } from "@/components/providers/theme-provider";
 import {
   refreshCurrentSession,
   softDeleteCurrentAccount,
@@ -16,6 +17,7 @@ import { cn } from "@/lib/utils";
 export function AccountView() {
   const router = useRouter();
   const session = useAuthSession();
+  const { theme, setTheme } = useTheme();
 
   const [email, setEmail] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -84,7 +86,7 @@ export function AccountView() {
   }
 
   return (
-    <main className="paper-surface min-h-[calc(100dvh-48px)]">
+    <main className="min-h-[calc(100dvh-48px)] bg-canvas">
       <div className="mx-auto max-w-[820px] px-6 pt-10 pb-24">
         <Link
           href="/dashboard"
@@ -104,7 +106,7 @@ export function AccountView() {
             <div className="pt-1">
               <Link
                 href="/login"
-                className="inline-flex rounded-[4px] bg-ink px-4 py-2 text-xs font-medium text-[#f7f6f2] transition-opacity hover:opacity-85"
+                className="inline-flex rounded-[4px] bg-ink px-4 py-2 text-xs font-medium text-canvas transition-opacity hover:opacity-85"
               >
                 Go to sign in
               </Link>
@@ -153,6 +155,47 @@ export function AccountView() {
               </div>
             </header>
 
+            {/* Appearance (Day / Night) */}
+            <section className="grid gap-8 border-b border-border pb-10 md:grid-cols-[240px_1fr]">
+              <div>
+                <h2 className="text-sm font-semibold text-ink">Appearance</h2>
+                <p className="mt-1 text-xs leading-relaxed text-muted">
+                  Switches both the interface theme and the orbital Earth between sunlit day and
+                  NASA night lights.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setTheme("light")}
+                  className={cn(
+                    "inline-flex cursor-pointer items-center gap-2 rounded-[4px] border px-3.5 py-2 text-xs font-medium transition-colors",
+                    theme === "light"
+                      ? "border-ink bg-ink text-canvas"
+                      : "border-border-strong text-body hover:border-ink hover:text-ink",
+                  )}
+                >
+                  <Sun className="size-3.5" />
+                  Day mode
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTheme("dark")}
+                  className={cn(
+                    "inline-flex cursor-pointer items-center gap-2 rounded-[4px] border px-3.5 py-2 text-xs font-medium transition-colors",
+                    theme === "dark"
+                      ? "border-ink bg-ink text-canvas"
+                      : "border-border-strong text-body hover:border-ink hover:text-ink",
+                  )}
+                >
+                  <Moon className="size-3.5" />
+                  Night mode
+                </button>
+              </div>
+            </section>
+
+            {/* Credentials */}
             <section className="grid gap-8 border-b border-border pb-10 md:grid-cols-[240px_1fr]">
               <div>
                 <h2 className="text-sm font-semibold text-ink">Profile &amp; credentials</h2>
@@ -207,13 +250,14 @@ export function AccountView() {
                 <button
                   type="submit"
                   disabled={saving}
-                  className="cursor-pointer rounded-[4px] bg-ink px-4 py-2 text-xs font-medium text-[#f7f6f2] transition-opacity hover:opacity-85 disabled:opacity-50"
+                  className="cursor-pointer rounded-[4px] bg-ink px-4 py-2 text-xs font-medium text-canvas transition-opacity hover:opacity-85 disabled:opacity-50"
                 >
                   {saving ? "Saving…" : "Save changes"}
                 </button>
               </form>
             </section>
 
+            {/* Deactivate */}
             <section className="grid gap-8 md:grid-cols-[240px_1fr]">
               <div>
                 <h2 className="text-sm font-semibold text-ink">Deactivate account</h2>

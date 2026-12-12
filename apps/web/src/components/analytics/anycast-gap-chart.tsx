@@ -10,6 +10,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { useTheme } from "@/components/providers/theme-provider";
 import type { AnycastGapPoint } from "@/lib/types";
 
 interface AnycastGapChartProps {
@@ -17,33 +18,48 @@ interface AnycastGapChartProps {
 }
 
 export function AnycastGapChart({ data }: AnycastGapChartProps) {
+  const { theme } = useTheme();
+  const isLight = theme === "light";
+
   return (
     <div className="h-[240px] w-full">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} margin={{ top: 8, right: 8, left: -18, bottom: 0 }} barGap={3}>
-          <CartesianGrid stroke="#e3e1da" strokeDasharray="2 3" vertical={false} />
+          <CartesianGrid
+            stroke={isLight ? "#e3e1da" : "rgba(255,255,255,0.07)"}
+            strokeDasharray="2 3"
+            vertical={false}
+          />
           <XAxis
             dataKey="sector"
-            tick={{ fill: "#6e6c65", fontSize: 11, fontFamily: "var(--font-geist)" }}
-            axisLine={{ stroke: "#d4d1c8" }}
+            tick={{
+              fill: isLight ? "#706e66" : "#7c7c86",
+              fontSize: 11,
+              fontFamily: "var(--font-geist)",
+            }}
+            axisLine={{ stroke: isLight ? "#d4d1c8" : "rgba(255,255,255,0.1)" }}
             tickLine={false}
           />
           <YAxis
             domain={[0, 100]}
             unit="%"
-            tick={{ fill: "#6e6c65", fontSize: 11, fontFamily: "var(--font-geist-mono)" }}
+            tick={{
+              fill: isLight ? "#706e66" : "#7c7c86",
+              fontSize: 11,
+              fontFamily: "var(--font-geist-mono)",
+            }}
             axisLine={false}
             tickLine={false}
           />
           <Tooltip
-            cursor={{ fill: "rgba(20,20,19,0.04)" }}
+            cursor={{ fill: isLight ? "rgba(20,20,19,0.04)" : "rgba(255,255,255,0.04)" }}
             contentStyle={{
-              backgroundColor: "#ffffff",
-              border: "1px solid #d4d1c8",
+              backgroundColor: isLight ? "#ffffff" : "#111113",
+              border: isLight ? "1px solid #d4d1c8" : "1px solid rgba(255,255,255,0.16)",
               borderRadius: "4px",
               fontSize: "12px",
               fontFamily: "var(--font-geist)",
-              color: "#141413",
+              color: isLight ? "#141413" : "#f4f4f5",
               boxShadow: "none",
             }}
             formatter={(value, name) => [`${value}%`, String(name)]}
@@ -53,7 +69,7 @@ export function AnycastGapChart({ data }: AnycastGapChartProps) {
               fontSize: "11px",
               fontFamily: "var(--font-geist)",
               paddingTop: "10px",
-              color: "#353430",
+              color: isLight ? "#3d3c37" : "#c4c4cc",
             }}
             iconType="square"
             iconSize={8}
@@ -61,14 +77,14 @@ export function AnycastGapChart({ data }: AnycastGapChartProps) {
           <Bar
             dataKey="physicalEuPct"
             name="Physical EU edge (RIPEstat)"
-            fill="#1d4ed8"
+            fill={isLight ? "#1d4ed8" : "#60a5fa"}
             radius={[0, 0, 0, 0]}
             maxBarSize={24}
           />
           <Bar
             dataKey="legalEuPct"
             name="Legal EU parent (GLEIF)"
-            fill="#15803d"
+            fill={isLight ? "#15803d" : "#4ade80"}
             radius={[0, 0, 0, 0]}
             maxBarSize={24}
           />

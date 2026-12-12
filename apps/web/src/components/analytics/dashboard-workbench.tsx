@@ -22,7 +22,7 @@ import type { RejectOutcome, ScanPhase, SovereigntyCategory } from "@/lib/types"
 import { cn } from "@/lib/utils";
 
 const CATEGORY_SHORT: Record<SovereigntyCategory, { label: string; className: string }> = {
-  EU_SOVEREIGN: { label: "EU Sovereign", className: "text-eu-ink" },
+  EU_SOVEREIGN: { label: "EU", className: "text-eu-ink" },
   EU_EDGE_US_PARENT: { label: "CLOUD Act", className: "text-amber-ink" },
   NON_EU_DIRECT: { label: "Non-EU", className: "text-crimson-ink" },
 };
@@ -41,7 +41,6 @@ export function DashboardWorkbench() {
     () => (domainsQuery.data ?? []).filter((row) => row.grade !== null),
     [domainsQuery.data],
   );
-  const featured = ranked.slice(0, 6);
   const activeDomain = selectedDomain ?? ranked[0]?.domain ?? null;
   const dossierQuery = useDomainDossier(activeDomain);
   const dossier = dossierQuery.data;
@@ -94,7 +93,7 @@ export function DashboardWorkbench() {
           action={
             <Link
               href="/admin"
-              className="inline-flex rounded-[4px] bg-ink px-3.5 py-1.5 text-xs font-medium text-[#f7f6f2] transition-opacity hover:opacity-85"
+              className="inline-flex rounded-[4px] bg-ink px-3.5 py-1.5 text-xs font-medium text-canvas transition-opacity hover:opacity-85"
             >
               Open admin console
             </Link>
@@ -111,12 +110,12 @@ export function DashboardWorkbench() {
   const gradeMeta = grade ? GRADE_META[grade] : null;
 
   return (
-    <main className="paper-surface min-h-[calc(100dvh-48px)]">
-      <div className="mx-auto max-w-[1080px] space-y-14 px-6 pt-10 pb-24">
-        {/* Editorial Summary Header — Directly on Paper */}
-        <section className="space-y-7 border-b border-border pb-9">
-          <div className="flex flex-wrap items-end justify-between gap-8">
-            <div className="max-w-3xl space-y-2.5">
+    <main className="min-h-[calc(100dvh-48px)] bg-canvas">
+      <div className="mx-auto max-w-[1440px]">
+        {/* Compact Top Masthead Strip */}
+        <section className="border-b border-border px-5 py-6">
+          <div className="flex flex-wrap items-end justify-between gap-6">
+            <div className="max-w-2xl space-y-1.5">
               <div className="flex flex-wrap items-center gap-3 text-xs text-muted">
                 <span>
                   Watchlist ·{" "}
@@ -127,15 +126,15 @@ export function DashboardWorkbench() {
                 <FreshnessNotice meta={summary} />
               </div>
 
-              <h1 className="text-[clamp(1.75rem,3.4vw,2.45rem)] leading-[1.12] font-semibold tracking-[-0.035em] text-ink">
+              <h1 className="text-[clamp(1.45rem,2.5vw,1.95rem)] leading-[1.15] font-semibold tracking-[-0.03em] text-ink">
                 {summary.anycastIllusionPct !== null ? (
                   <>
-                    Across <span className="font-mono tabular-nums">{summary.scannedDomains}</span>{" "}
-                    European sites,{" "}
                     <span className="font-mono text-amber-ink tabular-nums">
                       {summary.anycastIllusionPct}%
                     </span>{" "}
-                    of flows hide US control behind EU servers.
+                    of flows across{" "}
+                    <span className="font-mono tabular-nums">{summary.scannedDomains}</span>{" "}
+                    European sites hide US control behind EU edges.
                   </>
                 ) : (
                   <>
@@ -146,111 +145,112 @@ export function DashboardWorkbench() {
               </h1>
             </div>
 
-            {grade && gradeMeta ? (
-              <div className="flex items-end gap-4">
-                <div className="pb-1 text-right">
-                  <p className={cn("text-xs font-semibold", gradeMeta.textClass)}>
-                    {gradeMeta.label}
-                  </p>
-                  <p className="mt-0.5 text-xs text-muted">
-                    Avg{" "}
-                    <span className="font-mono font-semibold text-ink tabular-nums">
-                      {summary.avgScore}
-                    </span>
-                    <span className="font-mono text-muted tabular-nums"> / 100</span>
-                  </p>
+            <div className="flex flex-wrap items-end gap-8">
+              <div className="w-64 space-y-2">
+                <div className="flex h-1 w-full overflow-hidden bg-border">
+                  <div
+                    style={{ width: `${summary.euSovereignPct ?? 0}%` }}
+                    className="h-full bg-eu-ink"
+                  />
+                  <div
+                    style={{ width: `${summary.anycastIllusionPct ?? 0}%` }}
+                    className="h-full bg-amber-ink"
+                  />
+                  <div
+                    style={{ width: `${summary.nonEuDirectPct ?? 0}%` }}
+                    className="h-full bg-crimson-ink"
+                  />
                 </div>
-                <span
-                  className={cn(
-                    "select-none font-grade text-[4.5rem] leading-[0.78] font-extrabold tracking-[-0.04em]",
-                    gradeMeta.textClass,
-                  )}
-                >
-                  {grade}
-                </span>
-              </div>
-            ) : null}
-          </div>
-
-          {/* Flat 4px Proportional Sovereignty Rule */}
-          <div className="space-y-3">
-            <div className="flex h-1 w-full overflow-hidden bg-border">
-              <div
-                style={{ width: `${summary.euSovereignPct ?? 0}%` }}
-                className="h-full bg-eu-ink"
-              />
-              <div
-                style={{ width: `${summary.anycastIllusionPct ?? 0}%` }}
-                className="h-full bg-amber-ink"
-              />
-              <div
-                style={{ width: `${summary.nonEuDirectPct ?? 0}%` }}
-                className="h-full bg-crimson-ink"
-              />
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-4 text-xs">
-              <div className="flex flex-wrap items-center gap-x-6 gap-y-1.5">
-                <span className="inline-flex items-center gap-2 text-body">
-                  <span aria-hidden="true" className="size-1.5 rounded-full bg-eu-ink" />
-                  <strong className="font-mono font-semibold text-ink tabular-nums">
-                    {summary.euSovereignPct ?? "—"}%
-                  </strong>{" "}
-                  EU sovereign
-                </span>
-                <span className="inline-flex items-center gap-2 text-body">
-                  <span aria-hidden="true" className="size-1.5 rounded-full bg-amber-ink" />
-                  <strong className="font-mono font-semibold text-ink tabular-nums">
-                    {summary.anycastIllusionPct ?? "—"}%
-                  </strong>{" "}
-                  Anycast illusion (EU edge, US parent)
-                </span>
-                <span className="inline-flex items-center gap-2 text-body">
-                  <span aria-hidden="true" className="size-1.5 rounded-full bg-crimson-ink" />
-                  <strong className="font-mono font-semibold text-ink tabular-nums">
-                    {summary.nonEuDirectPct ?? "—"}%
-                  </strong>{" "}
-                  Non-EU direct
-                </span>
+                <div className="flex items-center justify-between font-mono text-[11px] tabular-nums">
+                  <span className="text-eu-ink">{summary.euSovereignPct ?? "—"}% EU</span>
+                  <span className="text-amber-ink">{summary.anycastIllusionPct ?? "—"}% Edge</span>
+                  <span className="text-crimson-ink">{summary.nonEuDirectPct ?? "—"}% Non-EU</span>
+                </div>
               </div>
 
-              <span className="text-muted">Playwright · RIPEstat · GLEIF</span>
+              {grade && gradeMeta ? (
+                <div className="flex items-end gap-3 border-l border-border pl-6">
+                  <div className="pb-0.5 text-right">
+                    <p className={cn("text-xs font-semibold", gradeMeta.textClass)}>
+                      {gradeMeta.label}
+                    </p>
+                    <p className="font-mono text-[11px] text-muted tabular-nums">
+                      Avg <strong className="text-ink">{summary.avgScore}</strong>/100
+                    </p>
+                  </div>
+                  <span
+                    className={cn(
+                      "select-none font-grade text-[3.1rem] leading-[0.8] font-extrabold tracking-[-0.04em]",
+                      gradeMeta.textClass,
+                    )}
+                  >
+                    {grade}
+                  </span>
+                </div>
+              ) : null}
             </div>
           </div>
         </section>
 
-        {/* Flow Explorer — Editorial Figure + Rule-Separated Endpoint List */}
-        <section className="space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-3">
-            <div className="flex flex-wrap items-center gap-5">
-              {featured.map((item) => {
-                const isActive = activeDomain === item.domain;
-                return (
-                  <button
-                    key={item.domain}
-                    type="button"
-                    onClick={() => {
-                      setSelectedDomain(item.domain);
-                      setSelectedArcId(null);
-                    }}
-                    className={cn(
-                      "-mb-[13px] inline-flex cursor-pointer items-baseline gap-1.5 border-b-2 pb-3 font-mono text-xs transition-colors",
-                      isActive
-                        ? "border-ink font-semibold text-ink"
-                        : "border-transparent text-muted hover:text-ink",
-                    )}
-                  >
-                    {item.grade ? <GradeBadge grade={item.grade} className="text-xs" /> : null}
-                    {item.domain}
-                  </button>
-                );
-              })}
+        {/* PRIMARY SPLIT WORKSPACE: Rankings Table (Left) + Live Globe Inspector (Right) */}
+        <section className="grid border-b border-border lg:grid-cols-[1.22fr_0.78fr]">
+          {/* Left: Watchlist Rankings Front & Center */}
+          <div className="min-w-0 border-b border-border px-5 py-6 lg:border-r lg:border-b-0">
+            <DomainsTable
+              rows={domainsQuery.data ?? []}
+              activeDomain={activeDomain}
+              onSelectDomain={(domain) => {
+                setSelectedDomain(domain);
+                setSelectedArcId(null);
+              }}
+            />
+          </div>
+
+          {/* Right: Synchronized Live Preview Pane */}
+          <aside className="flex flex-col px-5 py-6">
+            <div className="flex items-baseline justify-between gap-3 border-b border-border pb-3">
+              <div className="flex min-w-0 items-baseline gap-2.5">
+                {dossier?.grade ? <GradeBadge grade={dossier.grade} className="text-sm" /> : null}
+                <h2 className="truncate font-mono text-sm font-semibold text-ink">
+                  {activeDomain ?? "Select a site"}
+                </h2>
+                {dossier?.score != null ? (
+                  <span className="font-mono text-xs text-muted tabular-nums">
+                    {dossier.score}/100
+                  </span>
+                ) : null}
+              </div>
+
+              {activeDomain ? (
+                <Link
+                  href={`/domains/${encodeURIComponent(activeDomain)}`}
+                  className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-cobalt-ink hover:underline"
+                >
+                  Full report
+                  <ArrowUpRight className="size-3.5" />
+                </Link>
+              ) : null}
             </div>
 
-            <div className="flex items-center gap-4 text-xs">
+            <div className="mt-4 h-[265px] overflow-hidden border border-border">
+              <OrbitalGlobeDynamic
+                arcs={visibleArcs}
+                initialCenter={[-18, 41]}
+                initialZoom={1.45}
+                focusCenter={selectedArc ? selectedArc.targetCoords : null}
+                autoRotate={false}
+                showControls
+                showAttribution={false}
+                selectedArcId={selectedArcId}
+                onSelectArc={(arc) => setSelectedArcId(arc.id)}
+                className="size-full"
+              />
+            </div>
+
+            <div className="mt-4 flex items-center justify-between border-b border-border pb-2.5 text-xs">
               <div
                 role="tablist"
-                aria-label="Scan consent phase"
+                aria-label="Preview consent phase"
                 className="flex items-center gap-4"
               >
                 <button
@@ -290,126 +290,64 @@ export function DashboardWorkbench() {
                   <span className="font-mono text-[11px] tabular-nums">{postRejectCount}</span>
                 </button>
               </div>
+              <span className="text-[11px] text-muted">Click to focus</span>
+            </div>
 
-              {activeDomain ? (
-                <Link
-                  href={`/domains/${encodeURIComponent(activeDomain)}`}
-                  className="inline-flex items-center gap-1 border-l border-border pl-4 font-medium text-cobalt-ink hover:underline"
-                >
-                  Full report
-                  <ArrowUpRight className="size-3.5" />
-                </Link>
+            <div className="max-h-[260px] flex-1 divide-y divide-border overflow-y-auto">
+              {dossierQuery.isLoading ? (
+                <p className="py-5 text-xs text-muted">Loading connections…</p>
               ) : null}
-            </div>
-          </div>
-
-          <div className="grid gap-8 lg:grid-cols-[1.35fr_0.95fr]">
-            {/* Dark Earth Figure Printed Cleanly on Paper */}
-            <div className="h-[420px] overflow-hidden border border-border-strong bg-[#05070c]">
-              <OrbitalGlobeDynamic
-                arcs={visibleArcs}
-                initialCenter={[-18, 41]}
-                initialZoom={1.7}
-                focusCenter={selectedArc ? selectedArc.targetCoords : null}
-                autoRotate={false}
-                showControls
-                selectedArcId={selectedArcId}
-                onSelectArc={(arc) => setSelectedArcId(arc.id)}
-                className="size-full"
-              />
-            </div>
-
-            {/* Open Hairline Endpoint List Directly on Paper */}
-            <div className="flex h-[420px] flex-col">
-              <div className="flex items-baseline justify-between border-b border-border pb-2.5 text-xs">
-                <span className="font-semibold text-ink">
-                  Third-party connections{" "}
-                  <span className="ml-1 font-mono font-normal text-muted tabular-nums">
-                    ({visibleArcs.length})
-                  </span>
-                </span>
-                <span className="text-muted">Click to focus map</span>
-              </div>
-
-              <div className="flex-1 divide-y divide-border overflow-y-auto pr-1">
-                {dossierQuery.isLoading ? (
-                  <p className="py-6 text-xs text-muted">Loading connections…</p>
-                ) : null}
-                {!dossierQuery.isLoading && visibleArcs.length === 0 ? (
-                  <p className="py-6 text-xs leading-relaxed text-muted">
-                    {phase === "post_reject"
-                      ? rejectExplanation(dossier?.rejectOutcome)
-                      : "No located connections for this site."}
-                  </p>
-                ) : null}
-                {visibleArcs.map((arc) => {
-                  const isSelected = selectedArcId === arc.id;
-                  const shortVerdict = CATEGORY_SHORT[arc.category];
-
-                  return (
-                    <div key={arc.id} className={cn(isSelected && "bg-subtle")}>
-                      <button
-                        type="button"
-                        onClick={() => setSelectedArcId(isSelected ? null : arc.id)}
-                        className="flex w-full cursor-pointer items-start justify-between gap-3 px-2 py-2.5 text-left transition-colors hover:bg-subtle/70"
-                      >
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span
-                              aria-hidden="true"
-                              className={cn(
-                                "size-1.5 shrink-0 rounded-full",
-                                DOT_COLOR[arc.category],
-                              )}
-                            />
-                            <span className="truncate font-mono text-xs font-medium text-ink">
-                              {arc.targetDomain}
-                            </span>
-                          </div>
-                          <p className="mt-0.5 pl-3.5 text-[11px] text-muted">
-                            {arc.physicalCity ? `${arc.physicalCity}, ` : ""}
-                            {arc.physicalCountry} →{" "}
-                            {arc.legalParent
-                              ? `${arc.legalParent} (${arc.legalJurisdiction})`
-                              : "Unresolved"}
-                          </p>
-                        </div>
-
-                        <span
-                          className={cn("shrink-0 text-[11px] font-medium", shortVerdict.className)}
-                        >
-                          {shortVerdict.label}
-                        </span>
-                      </button>
-
-                      {isSelected ? (
-                        <div className="px-5 pb-3 text-[11px] text-muted">
-                          <p className="font-mono tabular-nums">
-                            {arc.ip} · {arc.asn ?? "ASN n/a"} · {arc.requests} req ·{" "}
-                            {arc.cookiesSet} cookies
-                          </p>
-                          {arc.advice ? (
-                            <p className="mt-1 leading-relaxed text-body">{arc.advice}</p>
-                          ) : null}
-                        </div>
-                      ) : null}
+              {!dossierQuery.isLoading && visibleArcs.length === 0 ? (
+                <p className="py-5 text-xs leading-relaxed text-muted">
+                  {phase === "post_reject"
+                    ? rejectExplanation(dossier?.rejectOutcome)
+                    : "No located connections for this site."}
+                </p>
+              ) : null}
+              {visibleArcs.map((arc) => {
+                const isSelected = selectedArcId === arc.id;
+                const shortVerdict = CATEGORY_SHORT[arc.category];
+                return (
+                  <button
+                    key={arc.id}
+                    type="button"
+                    onClick={() => setSelectedArcId(isSelected ? null : arc.id)}
+                    className={cn(
+                      "flex w-full cursor-pointer items-center justify-between gap-3 py-2 text-left text-xs transition-colors hover:bg-subtle/70",
+                      isSelected && "bg-subtle px-2",
+                    )}
+                  >
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span
+                        aria-hidden="true"
+                        className={cn("size-1.5 shrink-0 rounded-full", DOT_COLOR[arc.category])}
+                      />
+                      <span className="truncate font-mono text-ink">{arc.targetDomain}</span>
                     </div>
-                  );
-                })}
-              </div>
+                    <div className="flex shrink-0 items-center gap-3">
+                      <span className="hidden font-mono text-[11px] text-muted sm:inline">
+                        {arc.physicalCountry}
+                        {arc.legalJurisdiction ? `→${arc.legalJurisdiction}` : ""}
+                      </span>
+                      <span className={cn("text-[11px] font-medium", shortVerdict.className)}>
+                        {shortVerdict.label}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
-          </div>
+          </aside>
         </section>
 
-        {/* Cross-Source Comparison Charts — Directly on Paper, Zero Boxes */}
-        <section className="grid gap-12 border-t border-border pt-10 lg:grid-cols-2">
-          <article>
-            <h2 className="text-base font-semibold tracking-[-0.02em] text-ink">
+        {/* LOWER 2-COLUMN ANALYTICAL STRIP */}
+        <section className="grid divide-y divide-border lg:grid-cols-2 lg:divide-x lg:divide-y-0">
+          <article className="px-5 py-7">
+            <h2 className="text-sm font-semibold text-ink">
               Physical EU edge vs. legal EU control
             </h2>
-            <p className="mt-1 mb-5 text-xs text-muted">
-              Share of connections served from EEA datacenters (RIPEstat) compared with operators
-              owned by an EEA parent (GLEIF).
+            <p className="mt-0.5 mb-5 text-xs text-muted">
+              EEA datacenters (RIPEstat) compared with EEA ultimate corporate parents (GLEIF).
             </p>
             {gapQuery.data && gapQuery.data.points.length > 0 ? (
               <AnycastGapChart data={gapQuery.data.points} />
@@ -418,11 +356,11 @@ export function DashboardWorkbench() {
             )}
           </article>
 
-          <article>
-            <h2 className="text-base font-semibold tracking-[-0.02em] text-ink">
+          <article className="px-5 py-7">
+            <h2 className="text-sm font-semibold text-ink">
               Sovereignty score &amp; pre-consent third parties
             </h2>
-            <p className="mt-1 mb-5 text-xs text-muted">Daily averages across scheduled scans.</p>
+            <p className="mt-0.5 mb-5 text-xs text-muted">Daily averages across scheduled scans.</p>
             {trendsQuery.data && trendsQuery.data.points.length > 1 ? (
               <TrendsChart data={trendsQuery.data.points} />
             ) : (
@@ -433,9 +371,6 @@ export function DashboardWorkbench() {
             )}
           </article>
         </section>
-
-        {/* Rankings Table Directly on Paper */}
-        <DomainsTable rows={domainsQuery.data ?? []} />
       </div>
     </main>
   );
@@ -443,7 +378,7 @@ export function DashboardWorkbench() {
 
 function DashboardShell({ children }: { children: React.ReactNode }) {
   return (
-    <main className="paper-surface min-h-[calc(100dvh-48px)]">
+    <main className="min-h-[calc(100dvh-48px)] bg-canvas">
       <div className="mx-auto max-w-[1080px] px-6 pt-16 pb-24">{children}</div>
     </main>
   );
@@ -472,7 +407,7 @@ function ChartEmpty({ loading, message }: { loading: boolean; message?: string }
 function rejectExplanation(outcome: RejectOutcome | undefined): string {
   switch (outcome) {
     case "no_banner":
-      return "No cookie banner was recognised, so the reject flow was not evaluated. The site may use a custom banner or a pay-or-consent wall.";
+      return "No cookie banner was recognised, so the reject flow was not evaluated.";
     case "failed":
       return "A cookie banner was found but rejecting it did not succeed.";
     case "not_attempted":

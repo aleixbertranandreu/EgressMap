@@ -39,6 +39,7 @@ const columns = columnHelper.columns([
     cell: (info) => (
       <Link
         href={`/domains/${encodeURIComponent(info.getValue())}`}
+        onClick={(e) => e.stopPropagation()}
         className="font-mono font-medium text-ink transition-colors hover:text-cobalt-ink hover:underline"
       >
         {info.getValue()}
@@ -64,11 +65,11 @@ const columns = columnHelper.columns([
     },
   }),
   columnHelper.accessor("preConsentThirdParties", {
-    header: "Before consent",
+    header: "Pre-3P",
     cell: (info) => <span className="font-mono text-body tabular-nums">{info.getValue()}</span>,
   }),
   columnHelper.accessor("postRejectPersisting", {
-    header: "After reject",
+    header: "Post-rej",
     cell: (info) => {
       const value = info.getValue();
       if (value === null) {
@@ -91,7 +92,7 @@ const columns = columnHelper.columns([
     },
   }),
   columnHelper.accessor("physicalEuPct", {
-    header: "Physical EU",
+    header: "Phys EU",
     cell: (info) => {
       const value = info.getValue();
       return value === null ? (
@@ -119,7 +120,7 @@ const columns = columnHelper.columns([
       return (
         <SovereigntyBadge
           category={exposed ? "EU_EDGE_US_PARENT" : "EU_SOVEREIGN"}
-          label={exposed ? "US CLOUD Act" : "EU Sovereign"}
+          label={exposed ? "CLOUD Act" : "EU Sovereign"}
         />
       );
     },
@@ -128,9 +129,11 @@ const columns = columnHelper.columns([
 
 interface DomainsTableProps {
   rows: DomainSummaryRow[];
+  activeDomain?: string | null;
+  onSelectDomain?: (domain: string) => void;
 }
 
-export function DomainsTable({ rows }: DomainsTableProps) {
+export function DomainsTable({ rows, activeDomain, onSelectDomain }: DomainsTableProps) {
   const [searchFilter, setSearchFilter] = useState("");
   const [sectorFilter, setSectorFilter] = useState("ALL");
   const [cloudActOnly, setCloudActOnly] = useState(false);
@@ -198,18 +201,16 @@ export function DomainsTable({ rows }: DomainsTableProps) {
   }
 
   return (
-    <section className="border-t border-border pt-10">
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
-        <div className="flex items-baseline gap-2.5">
-          <h2 className="text-base font-semibold tracking-[-0.02em] text-ink">
-            Domain sovereignty rankings
-          </h2>
+    <section>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-baseline gap-2">
+          <h2 className="text-sm font-semibold text-ink">Domain sovereignty rankings</h2>
           <span className="font-mono text-xs text-muted tabular-nums">
             {filteredData.length}/{rows.length}
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-4 text-xs">
+        <div className="flex flex-wrap items-center gap-3 text-xs">
           <div className="relative">
             <Search className="pointer-events-none absolute top-1/2 left-0 size-3.5 -translate-y-1/2 text-muted" />
             <input
@@ -218,7 +219,7 @@ export function DomainsTable({ rows }: DomainsTableProps) {
               onChange={(e) => setSearchFilter(e.target.value)}
               placeholder="Filter domain…"
               aria-label="Filter domain"
-              className="w-40 border-b border-border bg-transparent py-0.5 pl-5 font-mono text-xs text-ink placeholder:font-sans placeholder:text-muted/80 focus:border-ink focus:outline-none"
+              className="w-36 border-b border-border bg-transparent py-0.5 pl-5 font-mono text-xs text-ink placeholder:font-sans placeholder:text-muted/80 focus:border-ink focus:outline-none"
             />
           </div>
 
@@ -229,7 +230,7 @@ export function DomainsTable({ rows }: DomainsTableProps) {
             className="border-b border-border bg-transparent py-0.5 text-xs text-ink focus:border-ink focus:outline-none"
           >
             {sectors.map((sector) => (
-              <option key={sector} value={sector}>
+              <option key={sector} value={sector} className="bg-surface-solid text-ink">
                 {sector === "ALL" ? "All sectors" : sector}
               </option>
             ))}
@@ -242,15 +243,15 @@ export function DomainsTable({ rows }: DomainsTableProps) {
               onChange={(e) => setCloudActOnly(e.target.checked)}
               className="accent-ink"
             />
-            CLOUD Act only
+            CLOUD Act
           </label>
 
           <button
             type="button"
             onClick={exportCsv}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] border border-border-strong px-2.5 py-1 text-xs font-medium text-ink transition-colors hover:border-ink"
+            className="inline-flex cursor-pointer items-center gap-1 rounded-[4px] border border-border-strong px-2 py-0.5 text-xs font-medium text-ink transition-colors hover:border-ink"
           >
-            <Download className="size-3.5" />
+            <Download className="size-3" />
             CSV
           </button>
         </div>
@@ -267,7 +268,7 @@ export function DomainsTable({ rows }: DomainsTableProps) {
                     <th
                       key={header.id}
                       className={cn(
-                        "px-3 py-2.5 font-medium first:pl-0 last:pr-0",
+                        "px-2.5 py-2 font-medium first:pl-0 last:pr-0",
                         isNumeric && "text-right",
                       )}
                     >
@@ -296,21 +297,35 @@ export function DomainsTable({ rows }: DomainsTableProps) {
                 </td>
               </tr>
             ) : (
-              table.getRowModel().rows.map((row) => (
-                <tr key={row.id} className="transition-colors hover:bg-subtle/70">
-                  {row.getAllCells().map((cell) => {
-                    const isNumeric = NUMERIC_COLUMNS.has(cell.column.id);
-                    return (
-                      <td
-                        key={cell.id}
-                        className={cn("px-3 py-3 first:pl-0 last:pr-0", isNumeric && "text-right")}
-                      >
-                        <table.FlexRender cell={cell} />
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))
+              table.getRowModel().rows.map((row) => {
+                const isSelected = activeDomain === row.original.domain;
+                return (
+                  <tr
+                    key={row.id}
+                    onClick={() => onSelectDomain?.(row.original.domain)}
+                    className={cn(
+                      "transition-colors",
+                      onSelectDomain && "cursor-pointer",
+                      isSelected ? "bg-subtle" : "hover:bg-subtle/60",
+                    )}
+                  >
+                    {row.getAllCells().map((cell) => {
+                      const isNumeric = NUMERIC_COLUMNS.has(cell.column.id);
+                      return (
+                        <td
+                          key={cell.id}
+                          className={cn(
+                            "px-2.5 py-2.5 first:pl-1.5 last:pr-1.5",
+                            isNumeric && "text-right",
+                          )}
+                        >
+                          <table.FlexRender cell={cell} />
+                        </td>
+                      );
+                    })}
+                  </tr>
+                );
+              })
             )}
           </tbody>
         </table>
