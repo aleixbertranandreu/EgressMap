@@ -3,6 +3,7 @@
 import { LogOut } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { BrandMark } from "@/components/ui/brand-logo";
 import { logoutSession } from "@/lib/api/client";
 import { useAuthSession } from "@/lib/api/use-auth";
 import { cn } from "@/lib/utils";
@@ -38,12 +39,7 @@ export function TopNav() {
           href="/"
           className="flex items-center gap-2.5 text-ink transition-opacity hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
         >
-          <span
-            aria-hidden="true"
-            className="grid size-6 place-items-center rounded-full border border-border-strong bg-white/10 font-mono text-[10px] font-semibold tracking-tight text-ink"
-          >
-            EM
-          </span>
+          <BrandMark className="size-6" />
           <span className="text-[15px] font-medium tracking-[-0.015em]">EgressMap</span>
         </Link>
 

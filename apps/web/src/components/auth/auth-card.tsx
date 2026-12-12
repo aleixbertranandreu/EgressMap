@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
 import { OrbitalGlobeDynamic } from "@/components/globe/orbital-globe-dynamic";
+import { BrandMark } from "@/components/ui/brand-logo";
 import {
   AuthError,
   enterPreviewSession,
@@ -166,10 +167,13 @@ export function AuthCard() {
         ) : (
           <>
             <header className="space-y-5">
-              <div className="space-y-1.5">
-                <p className="font-mono text-[10.5px] tracking-[0.16em] text-muted uppercase">
-                  EgressMap Access
-                </p>
+              <div className="space-y-2">
+                <div className="flex items-center gap-2">
+                  <BrandMark className="size-5" />
+                  <p className="font-mono text-[10.5px] tracking-[0.16em] text-muted uppercase">
+                    EgressMap Access
+                  </p>
+                </div>
                 <h1 className="text-[1.75rem] leading-tight font-medium tracking-[-0.03em] text-ink">
                   {mode === "login" ? "Welcome back" : "Create account"}
                 </h1>
