@@ -18,21 +18,27 @@ export function TopNav() {
   const pathname = usePathname();
   const session = useAuthSession();
   const { theme, toggleTheme } = useTheme();
-  const isFloatingHero = pathname === "/" || pathname === "/login";
+  const isHome = pathname === "/";
+  const isFloatingHero = isHome || pathname === "/login";
 
   return (
     <header
       className={cn(
         "z-40 w-full transition-colors",
         isFloatingHero
-          ? "fixed top-0 right-0 left-0 bg-transparent"
-          : "sticky top-0 border-b border-border bg-canvas/95 backdrop-blur-sm",
+          ? "fixed top-0 right-0 left-0 bg-transparent text-white"
+          : "sticky top-0 border-b border-border bg-canvas/95 text-ink backdrop-blur-sm",
       )}
     >
       <div className="mx-auto flex h-12 max-w-[1440px] items-center justify-between px-5">
         <Link
           href="/"
-          className="inline-flex items-center gap-2 py-1 text-ink transition-opacity hover:opacity-75 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+          className={cn(
+            "inline-flex items-center gap-2 py-1 transition-opacity hover:opacity-75 focus-visible:outline-2 focus-visible:outline-offset-2",
+            isFloatingHero
+              ? "text-white focus-visible:outline-white"
+              : "text-ink focus-visible:outline-ink",
+          )}
         >
           <BrandMark className="size-[18px]" />
           <span className="text-[14px] font-semibold tracking-[-0.025em]">EgressMap</span>
@@ -47,8 +53,14 @@ export function TopNav() {
                 key={item.href}
                 href={item.href}
                 className={cn(
-                  "py-1 text-[13px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
-                  isActive ? "font-medium text-ink" : "text-muted hover:text-ink",
+                  "py-1 text-[13px] transition-colors",
+                  isFloatingHero
+                    ? isActive
+                      ? "font-medium text-white"
+                      : "text-white/65 hover:text-white"
+                    : isActive
+                      ? "font-medium text-ink"
+                      : "text-muted hover:text-ink",
                 )}
               >
                 {item.label}
@@ -56,25 +68,40 @@ export function TopNav() {
             );
           })}
 
-          <span aria-hidden="true" className="h-3.5 w-px bg-border" />
+          <span
+            aria-hidden="true"
+            className={cn("h-3.5 w-px", isFloatingHero ? "bg-white/20" : "bg-border")}
+          />
 
-          <button
-            type="button"
-            onClick={toggleTheme}
-            aria-label={theme === "dark" ? "Switch to day mode" : "Switch to night mode"}
-            title={theme === "dark" ? "Day mode (Sun)" : "Night mode (Moon)"}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] px-2 py-1 text-xs text-muted transition-colors hover:bg-subtle hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-          >
-            {theme === "dark" ? <Sun className="size-3.5" /> : <Moon className="size-3.5" />}
-            <span className="hidden sm:inline">{theme === "dark" ? "Day" : "Night"}</span>
-          </button>
+          {/* On `/` you click the Sun or Moon directly in space; subpages keep the navbar toggle */}
+          {!isHome ? (
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={theme === "dark" ? "Switch to day mode" : "Switch to night mode"}
+              title={theme === "dark" ? "Day mode (Sun)" : "Night mode (Moon)"}
+              className={cn(
+                "inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] px-2 py-1 text-xs transition-colors",
+                isFloatingHero
+                  ? "text-white/75 hover:bg-white/10 hover:text-white"
+                  : "text-muted hover:bg-subtle hover:text-ink",
+              )}
+            >
+              {theme === "dark" ? <Sun className="size-3.5" /> : <Moon className="size-3.5" />}
+              <span className="hidden sm:inline">{theme === "dark" ? "Day" : "Night"}</span>
+            </button>
+          ) : null}
 
           {session ? (
             <Link
               href="/account"
               className={cn(
-                "inline-flex items-center gap-2 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
-                pathname === "/account" ? "font-medium text-ink" : "text-body hover:text-ink",
+                "inline-flex items-center gap-2 text-xs transition-colors",
+                isFloatingHero
+                  ? "text-white/85 hover:text-white"
+                  : pathname === "/account"
+                    ? "font-medium text-ink"
+                    : "text-body hover:text-ink",
               )}
             >
               <span
@@ -90,8 +117,12 @@ export function TopNav() {
             <Link
               href="/login"
               className={cn(
-                "text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
-                pathname === "/login" ? "text-ink" : "text-body hover:text-ink",
+                "text-xs font-medium transition-colors",
+                isFloatingHero
+                  ? "text-white/85 hover:text-white"
+                  : pathname === "/login"
+                    ? "text-ink"
+                    : "text-body hover:text-ink",
               )}
             >
               Sign in

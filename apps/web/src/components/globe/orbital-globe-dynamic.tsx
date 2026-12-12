@@ -12,18 +12,13 @@ function GlobePlaceholder({ className }: { className?: string }) {
     <div
       className={cn(
         "relative flex items-center justify-center overflow-hidden",
-        theme === "light" ? "bg-[#dde8f4]" : "bg-[#05070c]",
+        theme === "light" ? "bg-[#091529]" : "bg-[#04060b]",
         className,
       )}
     >
-      {theme === "dark" ? <Starfield /> : null}
+      <Starfield density={theme === "light" ? 90 : 220} />
       <div className="relative z-10 text-center">
-        <div
-          className={cn(
-            "mx-auto size-16 animate-pulse rounded-full border",
-            theme === "light" ? "border-[#141413]/15" : "border-white/15",
-          )}
-        />
+        <div className="mx-auto size-16 animate-pulse rounded-full border border-white/15" />
       </div>
     </div>
   );
