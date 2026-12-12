@@ -42,12 +42,17 @@ const columns = columnHelper.columns([
   }),
   columnHelper.accessor("score", {
     header: "Grade",
-    cell: (info) => (
-      <span className="inline-flex items-center gap-2 text-ink tabular-nums">
-        <GradeBadge grade={info.row.original.grade} />
-        <span>{info.getValue()}</span>
-      </span>
-    ),
+    cell: (info) => {
+      const { grade } = info.row.original;
+      const score = info.getValue();
+      if (grade === null || score === null) return <span className="text-muted">—</span>;
+      return (
+        <span className="inline-flex items-center gap-2 text-ink tabular-nums">
+          <GradeBadge grade={grade} />
+          <span>{score}</span>
+        </span>
+      );
+    },
   }),
   columnHelper.accessor("preConsentThirdParties", {
     header: "Pre-Consent 3P",
@@ -57,6 +62,17 @@ const columns = columnHelper.columns([
     header: "Post-Reject",
     cell: (info) => {
       const value = info.getValue();
+      // null = the reject flow was not evaluated (no banner / click failed): never shown as 0.
+      if (value === null) {
+        return (
+          <span
+            title="No recognised cookie banner: reject flow not evaluated"
+            className="text-muted"
+          >
+            n/a
+          </span>
+        );
+      }
       return (
         <span className={value > 0 ? "text-crimson-ink tabular-nums" : "text-eu-ink tabular-nums"}>
           {value}
@@ -66,11 +82,25 @@ const columns = columnHelper.columns([
   }),
   columnHelper.accessor("physicalEuPct", {
     header: "Physical EU",
-    cell: (info) => <span className="text-cobalt-ink tabular-nums">{info.getValue()}%</span>,
+    cell: (info) => {
+      const value = info.getValue();
+      return value === null ? (
+        <span className="text-muted">—</span>
+      ) : (
+        <span className="text-cobalt-ink tabular-nums">{value}%</span>
+      );
+    },
   }),
   columnHelper.accessor("legalEuPct", {
     header: "Legal EU",
-    cell: (info) => <span className="text-eu-ink tabular-nums">{info.getValue()}%</span>,
+    cell: (info) => {
+      const value = info.getValue();
+      return value === null ? (
+        <span className="text-muted">—</span>
+      ) : (
+        <span className="text-eu-ink tabular-nums">{value}%</span>
+      );
+    },
   }),
   columnHelper.accessor("cloudActExposed", {
     header: "Exposure",
@@ -162,7 +192,7 @@ export function DomainsTable({ rows }: DomainsTableProps) {
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="font-mono text-[10.5px] tracking-[0.12em] text-muted uppercase">
-            Monitored European Watchlist
+            Scanned sites
           </p>
           <h2 className="mt-0.5 font-serif text-2xl font-normal text-ink">
             Domain Sovereignty Rankings

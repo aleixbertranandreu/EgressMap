@@ -85,8 +85,13 @@ export interface OrbitalGlobeProps {
   className?: string;
 }
 
+/** An arc can only be drawn when both ends are located. */
+type DrawableArc = EgressArc & { sourceCoords: [number, number] };
+
+const EMPTY_ARCS: EgressArc[] = [];
+
 export function OrbitalGlobe({
-  arcs = [],
+  arcs: allArcs = EMPTY_ARCS,
   initialCenter = [6, 36],
   initialZoom = 1.65,
   focusCenter = null,
@@ -100,6 +105,10 @@ export function OrbitalGlobe({
   showAttribution = true,
   className,
 }: OrbitalGlobeProps) {
+  const arcs = useMemo(
+    () => allArcs.filter((arc): arc is DrawableArc => arc.sourceCoords !== null),
+    [allArcs],
+  );
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const overlayRef = useRef<MapLibreOverlay | null>(null);
@@ -290,7 +299,7 @@ export function OrbitalGlobe({
       },
     });
 
-    const arcLayer = new ArcLayer<EgressArc>({
+    const arcLayer = new ArcLayer<DrawableArc>({
       id: "egressmap-orbital-arcs",
       data: arcs,
       greatCircle: true,

@@ -7,12 +7,7 @@ import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
 import { OrbitalGlobeDynamic } from "@/components/globe/orbital-globe-dynamic";
 import { BrandMark } from "@/components/ui/brand-logo";
-import {
-  AuthError,
-  enterPreviewSession,
-  loginWithPassword,
-  registerWithPassword,
-} from "@/lib/api/auth";
+import { AuthError, loginWithPassword, registerWithPassword } from "@/lib/api/auth";
 import { logoutSession } from "@/lib/api/client";
 import { useAuthSession } from "@/lib/api/use-auth";
 import { cn } from "@/lib/utils";
@@ -28,7 +23,6 @@ export function AuthCard() {
   const [showPassword, setShowPassword] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [isError, setIsError] = useState(false);
-  const [apiOffline, setApiOffline] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   const hasMinLength = password.length >= 8;
@@ -39,14 +33,12 @@ export function AuthCard() {
     setMode(nextMode);
     setStatusMessage(null);
     setIsError(false);
-    setApiOffline(false);
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setStatusMessage(null);
     setIsError(false);
-    setApiOffline(false);
 
     if (mode === "register") {
       if (!hasMinLength) {
@@ -84,17 +76,11 @@ export function AuthCard() {
       if (err instanceof AuthError) {
         setStatusMessage(err.message);
       } else {
-        setApiOffline(true);
-        setStatusMessage("Backend API is currently unreachable on port 8000.");
+        setStatusMessage("The EgressMap API is unreachable. Try again in a moment.");
       }
     } finally {
       setSubmitting(false);
     }
-  }
-
-  function handlePreviewEntry(role: "user" | "admin") {
-    enterPreviewSession(role);
-    router.push(role === "admin" ? "/admin" : "/dashboard");
   }
 
   return (
@@ -135,7 +121,6 @@ export function AuthCard() {
                 <span className={session.role === "admin" ? "text-cobalt-ink" : "text-eu-ink"}>
                   {session.role}
                 </span>
-                {session.isPreview ? " · preview mode" : ""}
               </p>
             </div>
 
@@ -337,32 +322,6 @@ export function AuthCard() {
                 {!submitting ? <ArrowRight className="size-3.5" /> : null}
               </button>
             </form>
-
-            {/* Quiet preview entry for testing auth/RBAC before FastAPI is running */}
-            <div className="mt-6 border-t border-white/8 pt-4 text-center">
-              <p className="font-mono text-[10.5px] text-muted/80">
-                {apiOffline ? "Try offline preview session:" : "Preview without backend:"}
-              </p>
-              <div className="mt-2 flex items-center justify-center gap-4 font-mono text-xs">
-                <button
-                  type="button"
-                  onClick={() => handlePreviewEntry("user")}
-                  className="cursor-pointer text-body transition-colors hover:text-ink"
-                >
-                  Enter as User
-                </button>
-                <span aria-hidden="true" className="text-white/15">
-                  ·
-                </span>
-                <button
-                  type="button"
-                  onClick={() => handlePreviewEntry("admin")}
-                  className="cursor-pointer text-cobalt-ink transition-opacity hover:opacity-80"
-                >
-                  Enter as Admin
-                </button>
-              </div>
-            </div>
           </>
         )}
       </motion.section>

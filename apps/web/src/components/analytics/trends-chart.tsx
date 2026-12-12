@@ -67,8 +67,8 @@ export function TrendsChart({ data }: TrendsChartProps) {
           <Line
             yAxisId="leaks"
             type="monotone"
-            dataKey="preConsentLeaks"
-            name="Avg Pre-Consent Leaks"
+            dataKey="preConsentThirdParties"
+            name="Third parties before consent"
             stroke="#f2be5c"
             strokeWidth={2}
             dot={{ r: 3, fill: "#f2be5c" }}
