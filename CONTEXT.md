@@ -17,7 +17,7 @@
 
 Quan s'escaneja una web (programadament via ETL o sota demanda):
 1. Un worker **Playwright** aïllat carrega la URL amb perfil net (**Fase 1: `pre_consent`**, 0 clics) i intercepta peticions de tercers, IPs reals, cookies i iniciadors JS.
-2. Executa **`@duckduckgo/autoconsent`** (Apache 2.0) per clicar **«Rebutjar tot»** (**Fase 2: `post_reject`**) i detectar fugues que persisteixen malgrat el rebuig.
+2. Executa **`@duckduckgo/autoconsent`** (MPL-2.0) per clicar **«Rebutjar tot»** (**Fase 2: `post_reject`**) i detectar fugues que persisteixen malgrat el rebuig.
 3. Creua cada connexió amb **2 APIs públiques oficials gratuïtes i comercials** (**RIPEstat** + **GLEIF LEI**) per separar:
    - **Ubicació física del servidor (Anycast Edge IP)** — ex. Frankfurt (`DE`).
    - **Jurisdicció legal real de la matriu última (*Ultimate Parent*)** — ex. EUA (`US` → **US CLOUD Act**).
@@ -65,7 +65,7 @@ Totes dues APIs són de dominis i estructures diferents, gratuïtes, sense clau 
 
 ### Restriccions de llicència (PROHIBITS)
 - No usar datasets amb clàusula Non-Commercial (`-NC`) com DuckDuckGo Tracker Radar data o Ghostery TrackerDB.
-- Sí permesos: Playwright (Apache 2.0), `@duckduckgo/autoconsent` (codi Apache 2.0), MapLibre GL (BSD-3), Deck.gl (MIT), Qiskit 2.x (Apache 2.0).
+- Sí permesos: Playwright (Apache 2.0), `@duckduckgo/autoconsent` (codi MPL-2.0, sense modificar), MapLibre GL (BSD-3), Deck.gl (MIT), Qiskit 2.x (Apache 2.0).
 
 ---
 
