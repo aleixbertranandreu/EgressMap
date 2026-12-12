@@ -79,14 +79,14 @@ export function OrbitalLanding() {
         className="absolute inset-0 size-full"
       />
 
-      {/* Calm bottom orbital fade — deep stratospheric indigo in Day, deep space in Night */}
+      {/* Calm bottom horizon fade — soft luminous indigo in Day, deep night blue in Night */}
       <div
         aria-hidden="true"
         className={cn(
           "pointer-events-none absolute inset-x-0 bottom-0 z-10 h-[40vh] transition-colors duration-700",
           isDay
-            ? "bg-gradient-to-t from-[#081326]/92 via-[#09172e]/48 to-transparent"
-            : "bg-gradient-to-t from-[#04060b]/92 via-[#04060b]/42 to-transparent",
+            ? "bg-gradient-to-t from-[#193152]/90 via-[#1f3d66]/42 to-transparent"
+            : "bg-gradient-to-t from-[#0a101d]/90 via-[#0a101d]/40 to-transparent",
         )}
       />
 
@@ -145,7 +145,14 @@ export function OrbitalLanding() {
           className="pointer-events-auto mt-5 w-full max-w-[490px]"
           noValidate
         >
-          <div className="flex items-center gap-2 rounded-full border border-white/20 bg-[#08101e]/78 p-1.5 pl-4 backdrop-blur-md transition-colors focus-within:border-white/40">
+          <div
+            className={cn(
+              "flex items-center gap-2 rounded-full border p-1.5 pl-4 backdrop-blur-md transition-colors",
+              isDay
+                ? "border-white/28 bg-[#183152]/72 focus-within:border-white/50"
+                : "border-white/20 bg-[#0d1526]/78 focus-within:border-white/40",
+            )}
+          >
             <label htmlFor="orbital-domain-input" className="sr-only">
               Domain to inspect
             </label>

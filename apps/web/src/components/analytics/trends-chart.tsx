@@ -64,12 +64,12 @@ export function TrendsChart({ data }: TrendsChartProps) {
           />
           <Tooltip
             contentStyle={{
-              backgroundColor: isLight ? "#ffffff" : "#111113",
-              border: isLight ? "1px solid #d4d1c8" : "1px solid rgba(255,255,255,0.16)",
+              backgroundColor: isLight ? "#fbfaf6" : "#1b1d22",
+              border: isLight ? "1px solid #d4d1c8" : "1px solid rgba(255,255,255,0.18)",
               borderRadius: "4px",
               fontSize: "12px",
               fontFamily: "var(--font-geist)",
-              color: isLight ? "#141413" : "#f4f4f5",
+              color: isLight ? "#141413" : "#f4f5f7",
               boxShadow: "none",
             }}
           />

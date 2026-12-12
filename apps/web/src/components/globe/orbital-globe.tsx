@@ -23,35 +23,55 @@ const NIGHT_EARTH_STYLE: StyleSpecification = {
     type: "globe",
   },
   sky: {
-    "sky-color": "rgba(4, 6, 11, 0)",
-    "horizon-color": "#3a6bb3",
-    "fog-color": "#081224",
-    "sky-horizon-blend": 0.42,
-    "horizon-fog-blend": 0.65,
-    "fog-ground-blend": 0.35,
-    "atmosphere-blend": 0.85,
+    "sky-color": "rgba(10, 16, 29, 0)",
+    "horizon-color": "#4f84cc",
+    "fog-color": "#122442",
+    "sky-horizon-blend": 0.45,
+    "horizon-fog-blend": 0.62,
+    "fog-ground-blend": 0.32,
+    "atmosphere-blend": 0.88,
   },
   sources: {
-    "earth-night": {
+    "earth-night-terrain": {
+      type: "raster",
+      tiles: [
+        "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+      ],
+      tileSize: 256,
+      maxzoom: 12,
+      attribution: "Imagery © Esri · Night lights © NASA Earth Observatory",
+    },
+    "earth-night-lights": {
       type: "raster",
       tiles: [
         "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_Black_Marble/default/2016-01-01/GoogleMapsCompatible_Level8/{z}/{y}/{x}.png",
       ],
       tileSize: 256,
       maxzoom: 8,
-      attribution: "Night lights © NASA Earth Observatory · Sovereignty © EgressMap",
     },
   },
   layers: [
     {
-      id: "earth-night-layer",
+      id: "earth-night-terrain-layer",
       type: "raster",
-      source: "earth-night",
+      source: "earth-night-terrain",
       paint: {
-        "raster-saturation": 0.08,
+        "raster-saturation": -0.32,
         "raster-contrast": 0.14,
-        "raster-brightness-min": 0.04,
-        "raster-brightness-max": 1,
+        "raster-brightness-min": 0.08,
+        "raster-brightness-max": 0.48,
+      },
+    },
+    {
+      id: "earth-night-lights-layer",
+      type: "raster",
+      source: "earth-night-lights",
+      paint: {
+        "raster-opacity": 0.64,
+        "raster-saturation": 0.25,
+        "raster-contrast": 0.35,
+        "raster-brightness-min": 0.0,
+        "raster-brightness-max": 1.0,
       },
     },
   ],
@@ -63,13 +83,13 @@ const DAY_EARTH_STYLE: StyleSpecification = {
     type: "globe",
   },
   sky: {
-    "sky-color": "rgba(10, 22, 44, 0)",
-    "horizon-color": "#5d9ee6",
-    "fog-color": "#16355e",
-    "sky-horizon-blend": 0.44,
-    "horizon-fog-blend": 0.6,
+    "sky-color": "rgba(31, 60, 102, 0)",
+    "horizon-color": "#7bbcff",
+    "fog-color": "#2f5d96",
+    "sky-horizon-blend": 0.48,
+    "horizon-fog-blend": 0.58,
     "fog-ground-blend": 0.32,
-    "atmosphere-blend": 0.88,
+    "atmosphere-blend": 0.9,
   },
   sources: {
     "earth-day": {
@@ -88,10 +108,10 @@ const DAY_EARTH_STYLE: StyleSpecification = {
       type: "raster",
       source: "earth-day",
       paint: {
-        "raster-saturation": 0.06,
-        "raster-contrast": 0.08,
-        "raster-brightness-min": 0.05,
-        "raster-brightness-max": 0.96,
+        "raster-saturation": 0.08,
+        "raster-contrast": 0.06,
+        "raster-brightness-min": 0.1,
+        "raster-brightness-max": 1,
       },
     },
   ],
@@ -424,22 +444,22 @@ export function OrbitalGlobe({
     <div
       className={cn(
         "relative overflow-hidden transition-colors duration-700",
-        isDay ? "bg-[#091529]" : "bg-[#04060b]",
+        isDay ? "bg-[#21416e]" : "bg-[#0a101d]",
         className,
       )}
     >
-      {/* Orbital space backdrop: deep stratospheric sapphire-twilight by Day, deep starfield by Night */}
-      <Starfield density={isDay ? 90 : 250} className={isDay ? "opacity-35" : "opacity-100"} />
+      {/* Orbital space backdrop: luminous soft sapphire with fewer stars in Day, clear starry night in Night */}
+      <Starfield density={isDay ? 68 : 240} className={isDay ? "opacity-42" : "opacity-95"} />
 
       {isDay ? (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_84%_16%,rgba(255,214,138,0.22)_0%,rgba(44,98,168,0.34)_28%,rgba(14,34,66,0.52)_58%,rgba(8,18,36,0.88)_100%)]"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_86%_16%,rgba(255,232,175,0.36)_0%,rgba(88,146,214,0.44)_30%,rgba(44,88,146,0.52)_62%,rgba(26,51,88,0.84)_100%)]"
         />
       ) : (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,rgba(58,107,179,0.14)_0%,rgba(10,20,40,0.06)_38%,rgba(4,6,11,0.55)_82%)]"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,rgba(78,130,206,0.18)_0%,rgba(16,32,58,0.12)_42%,rgba(10,16,29,0.52)_84%)]"
         />
       )}
 

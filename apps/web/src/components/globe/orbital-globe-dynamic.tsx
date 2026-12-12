@@ -12,7 +12,7 @@ function GlobePlaceholder({ className }: { className?: string }) {
     <div
       className={cn(
         "relative flex items-center justify-center overflow-hidden",
-        theme === "light" ? "bg-[#091529]" : "bg-[#04060b]",
+        theme === "light" ? "bg-[#21416e]" : "bg-[#0a101d]",
         className,
       )}
     >

@@ -41,36 +41,36 @@
   --font-grade: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
 }
 
-/* Night Mode (Default) — Neutral Obsidian, Zero Blue Cast, Zero Gradients */
+/* Night Mode (Default) — Balanced Comfortable Dark Slate-Charcoal (Never Pitch-Black) */
 :root,
 [data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0b0b0c;
-  --surface: #111113;
-  --surface-solid: #111113;
-  --subtle: #18181b;
-  --border: rgba(255, 255, 255, 0.09);
-  --border-strong: rgba(255, 255, 255, 0.18);
+  --bg: #141518;
+  --surface: #1b1d22;
+  --surface-solid: #1b1d22;
+  --subtle: #23262d;
+  --border: rgba(255, 255, 255, 0.1);
+  --border-strong: rgba(255, 255, 255, 0.2);
 
-  --ink: #f4f4f5;
-  --body: #c4c4cc;
-  --muted: #7c7c86;
+  --ink: #f4f5f7;
+  --body: #cfd2da;
+  --muted: #8c919e;
 
   --eu-ink: #4ade80;
-  --eu-bg: rgba(74, 222, 128, 0.1);
-  --eu-border: rgba(74, 222, 128, 0.28);
+  --eu-bg: rgba(74, 222, 128, 0.12);
+  --eu-border: rgba(74, 222, 128, 0.3);
 
   --amber-ink: #f59e0b;
-  --amber-bg: rgba(245, 158, 11, 0.1);
-  --amber-border: rgba(245, 158, 11, 0.28);
+  --amber-bg: rgba(245, 158, 11, 0.12);
+  --amber-border: rgba(245, 158, 11, 0.3);
 
   --crimson-ink: #f87171;
-  --crimson-bg: rgba(248, 113, 113, 0.1);
-  --crimson-border: rgba(248, 113, 113, 0.28);
+  --crimson-bg: rgba(248, 113, 113, 0.12);
+  --crimson-border: rgba(248, 113, 113, 0.3);
 
   --cobalt-ink: #60a5fa;
-  --cobalt-bg: rgba(96, 165, 250, 0.1);
-  --cobalt-border: rgba(96, 165, 250, 0.28);
+  --cobalt-bg: rgba(96, 165, 250, 0.12);
+  --cobalt-border: rgba(96, 165, 250, 0.3);
 
   --grade-s: #4ade80;
   --grade-a: #34d399;
@@ -79,21 +79,21 @@
   --grade-d: #fb923c;
   --grade-f: #f87171;
 
-  --chart-grid: rgba(255, 255, 255, 0.07);
-  --chart-axis: #7c7c86;
-  --chart-tooltip-bg: #111113;
-  --chart-tooltip-border: rgba(255, 255, 255, 0.16);
+  --chart-grid: rgba(255, 255, 255, 0.08);
+  --chart-axis: #8c919e;
+  --chart-tooltip-bg: #1b1d22;
+  --chart-tooltip-border: rgba(255, 255, 255, 0.18);
 }
 
-/* Day Mode — Crisp Warm Architectural Paper, Deep Archival Ink */
+/* Day Mode — Soft Warm Eye-Friendly Paper */
 [data-theme="light"] {
   color-scheme: light;
-  --bg: #f6f5f0;
-  --surface: #ffffff;
-  --surface-solid: #ffffff;
-  --subtle: #eceae2;
-  --border: #dfddd4;
-  --border-strong: #c2bfb4;
+  --bg: #f3f2ec;
+  --surface: #fbfaf6;
+  --surface-solid: #fbfaf6;
+  --subtle: #e9e7de;
+  --border: #dcdad0;
+  --border-strong: #bebbb0;
 
   --ink: #141413;
   --body: #3d3c37;

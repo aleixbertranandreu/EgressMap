@@ -54,12 +54,12 @@ export function AnycastGapChart({ data }: AnycastGapChartProps) {
           <Tooltip
             cursor={{ fill: isLight ? "rgba(20,20,19,0.04)" : "rgba(255,255,255,0.04)" }}
             contentStyle={{
-              backgroundColor: isLight ? "#ffffff" : "#111113",
-              border: isLight ? "1px solid #d4d1c8" : "1px solid rgba(255,255,255,0.16)",
+              backgroundColor: isLight ? "#fbfaf6" : "#1b1d22",
+              border: isLight ? "1px solid #d4d1c8" : "1px solid rgba(255,255,255,0.18)",
               borderRadius: "4px",
               fontSize: "12px",
               fontFamily: "var(--font-geist)",
-              color: isLight ? "#141413" : "#f4f4f5",
+              color: isLight ? "#141413" : "#f4f5f7",
               boxShadow: "none",
             }}
             formatter={(value, name) => [`${value}%`, String(name)]}
