@@ -142,6 +142,7 @@ export interface OrbitalGlobeProps {
   showControls?: boolean;
   showCelestialBody?: boolean;
   interactiveCelestial?: boolean;
+  viewportPaddingBottom?: number;
   selectedArcId?: string | null;
   onSelectArc?: (arc: EgressArc) => void;
   onCenterChange?: (center: [number, number]) => void;
@@ -164,6 +165,7 @@ export function OrbitalGlobe({
   showControls = false,
   showCelestialBody = false,
   interactiveCelestial = false,
+  viewportPaddingBottom = 0,
   selectedArcId = null,
   onSelectArc,
   onCenterChange,
@@ -245,6 +247,10 @@ export function OrbitalGlobe({
       },
     });
 
+    if (viewportPaddingBottom > 0) {
+      map.setPadding({ top: 16, bottom: viewportPaddingBottom, left: 0, right: 0 });
+    }
+
     const overlay = new MapLibreOverlay({
       interleaved: true,
       layers: [],
@@ -254,6 +260,9 @@ export function OrbitalGlobe({
 
     map.on("load", () => {
       map.setProjection({ type: "globe" });
+      if (viewportPaddingBottom > 0) {
+        map.setPadding({ top: 16, bottom: viewportPaddingBottom, left: 0, right: 0 });
+      }
       setMapReady(true);
     });
 
@@ -302,7 +311,7 @@ export function OrbitalGlobe({
       mapRef.current = null;
       overlayRef.current = null;
     };
-  }, [initialCenter, initialZoom, interactive, showAttribution]);
+  }, [initialCenter, initialZoom, interactive, showAttribution, viewportPaddingBottom]);
 
   // Seamlessly switch Earth imagery between NASA Night Lights and Esri Sunlit Day
   useEffect(() => {
@@ -316,9 +325,12 @@ export function OrbitalGlobe({
     map.setStyle(nextMode === "day" ? DAY_EARTH_STYLE : NIGHT_EARTH_STYLE);
     map.once("style.load", () => {
       map.setProjection({ type: "globe" });
+      if (viewportPaddingBottom > 0) {
+        map.setPadding({ top: 16, bottom: viewportPaddingBottom, left: 0, right: 0 });
+      }
       setStyleRevision((r) => r + 1);
     });
-  }, [isDay]);
+  }, [isDay, viewportPaddingBottom]);
 
   // Smooth orbital glide when focusCenter changes
   useEffect(() => {

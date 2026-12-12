@@ -70,7 +70,8 @@ export function OrbitalLanding() {
       <OrbitalGlobeDynamic
         arcs={sampleArcs}
         initialCenter={[8, 34]}
-        initialZoom={1.5}
+        initialZoom={2.05}
+        viewportPaddingBottom={215}
         autoRotate={orbiting}
         orbitSpeedDegPerSec={0.8}
         showCelestialBody
