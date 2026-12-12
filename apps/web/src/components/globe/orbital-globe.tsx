@@ -3,7 +3,7 @@
 import { ArcLayer, ScatterplotLayer } from "@deck.gl/layers";
 import { MapLibreOverlay } from "@deck.gl/maplibre";
 import { Compass, Minus, Plus } from "lucide-react";
-import { Map as MapLibreMap, type StyleSpecification } from "maplibre-gl";
+import { Map as MapLibreMap, type StyleSpecification, setWorkerUrl } from "maplibre-gl";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Starfield } from "@/components/globe/starfield";
 import type { EgressArc, SovereigntyCategory } from "@/lib/types";
@@ -155,6 +155,9 @@ export function OrbitalGlobe({
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
+
+    // MapLibre GL JS v6 resolves its worker via import.meta.url, which breaks under Turbopack chunks.
+    setWorkerUrl("/maplibre-gl-worker.mjs");
 
     const map = new MapLibreMap({
       container,
