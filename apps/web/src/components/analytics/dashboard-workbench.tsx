@@ -37,12 +37,11 @@ export function DashboardWorkbench() {
   const gapQuery = useAnycastGap();
   const trendsQuery = useAnalyticsTrends();
 
-  // The globe follows the user's pick, defaulting to the best-ranked scanned site.
   const ranked = useMemo(
     () => (domainsQuery.data ?? []).filter((row) => row.grade !== null),
     [domainsQuery.data],
   );
-  const featured = ranked.slice(0, 5);
+  const featured = ranked.slice(0, 6);
   const activeDomain = selectedDomain ?? ranked[0]?.domain ?? null;
   const dossierQuery = useDomainDossier(activeDomain);
   const dossier = dossierQuery.data;
@@ -95,14 +94,14 @@ export function DashboardWorkbench() {
           action={
             <Link
               href="/admin"
-              className="text-xs font-medium text-cobalt-ink transition-colors hover:underline"
+              className="rounded-md bg-ink px-3.5 py-1.5 text-xs font-medium text-[#09090b] transition-opacity hover:opacity-90"
             >
-              Run the first scan from the admin console
+              Open admin console
             </Link>
           }
         >
           {summary.totalDomains} sites are on the watchlist. Every figure here is measured from a
-          real browser scan, so the dashboard fills in as soon as the first ETL run completes.
+          real browser scan, so the dashboard fills in as soon as the first scan completes.
         </DataNotice>
       </DashboardShell>
     );
@@ -112,15 +111,15 @@ export function DashboardWorkbench() {
   const gradeMeta = grade ? GRADE_META[grade] : null;
 
   return (
-    <main className="min-h-[calc(100dvh-56px)] bg-canvas">
-      <div className="mx-auto max-w-[1160px] space-y-12 px-6 pt-10 pb-24">
-        {/* Top Overview Band — Proportional Summary, Zero KPI Box Grid */}
-        <section className="space-y-6 border-b border-white/10 pb-8">
+    <main className="min-h-[calc(100dvh-48px)] bg-canvas">
+      {/* Top Overview Band */}
+      <section className="border-b border-border bg-[#0d0d10]">
+        <div className="mx-auto max-w-[1200px] space-y-5 px-5 py-7">
           <div className="flex flex-wrap items-end justify-between gap-6">
-            <div className="max-w-3xl space-y-2.5">
-              <div className="flex flex-wrap items-center gap-3">
-                <span className="text-xs font-medium text-muted">
-                  European Watchlist ·{" "}
+            <div className="max-w-3xl space-y-2">
+              <div className="flex flex-wrap items-center gap-3 text-xs text-muted">
+                <span>
+                  Watchlist ·{" "}
                   <span className="font-mono text-body tabular-nums">{summary.scannedDomains}</span>{" "}
                   of{" "}
                   <span className="font-mono text-body tabular-nums">{summary.totalDomains}</span>{" "}
@@ -129,7 +128,7 @@ export function DashboardWorkbench() {
                 <FreshnessNotice meta={summary} />
               </div>
 
-              <h1 className="font-sans text-[clamp(1.75rem,3.2vw,2.45rem)] leading-[1.15] font-medium tracking-[-0.03em] text-ink">
+              <h1 className="text-[clamp(1.6rem,3vw,2.2rem)] leading-[1.16] font-semibold tracking-[-0.03em] text-ink">
                 {summary.anycastIllusionPct !== null ? (
                   <>
                     Across <span className="font-mono tabular-nums">{summary.scannedDomains}</span>{" "}
@@ -151,12 +150,12 @@ export function DashboardWorkbench() {
             {grade && gradeMeta ? (
               <div className="flex items-end gap-4">
                 <div className="pb-1 text-right">
-                  <p className={cn("text-sm font-medium", gradeMeta.textClass)}>
+                  <p className={cn("text-xs font-semibold", gradeMeta.textClass)}>
                     {gradeMeta.label}
                   </p>
-                  <p className="text-xs text-muted">
-                    Average{" "}
-                    <span className="font-mono font-medium text-ink tabular-nums">
+                  <p className="mt-0.5 text-xs text-muted">
+                    Avg{" "}
+                    <span className="font-mono font-semibold text-ink tabular-nums">
                       {summary.avgScore}
                     </span>
                     <span className="font-mono text-muted/70 tabular-nums"> / 100</span>
@@ -164,7 +163,7 @@ export function DashboardWorkbench() {
                 </div>
                 <span
                   className={cn(
-                    "select-none font-grade text-[4.25rem] leading-[0.82] font-extrabold tracking-[-0.04em]",
+                    "select-none font-grade text-[4rem] leading-[0.8] font-extrabold tracking-[-0.04em]",
                     gradeMeta.textClass,
                   )}
                 >
@@ -175,56 +174,59 @@ export function DashboardWorkbench() {
           </div>
 
           {/* Straight-Edge Proportional Sovereignty Bar */}
-          <div className="space-y-3">
-            <div className="flex h-2 w-full overflow-hidden rounded-[2px] bg-white/8">
+          <div className="space-y-2.5">
+            <div className="flex h-1.5 w-full overflow-hidden rounded-[1px] bg-white/[0.08]">
               <div
                 style={{ width: `${summary.euSovereignPct ?? 0}%` }}
-                className="h-full bg-[#34d399]"
+                className="h-full bg-eu-ink"
               />
               <div
                 style={{ width: `${summary.anycastIllusionPct ?? 0}%` }}
-                className="h-full bg-[#f2be5c]"
+                className="h-full bg-amber-ink"
               />
               <div
                 style={{ width: `${summary.nonEuDirectPct ?? 0}%` }}
-                className="h-full bg-[#e85a5a]"
+                className="h-full bg-crimson-ink"
               />
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-4 text-xs">
-              <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-1.5">
                 <span className="inline-flex items-center gap-2 text-body">
-                  <span aria-hidden="true" className="size-1.5 rounded-full bg-[#34d399]" />
+                  <span aria-hidden="true" className="size-1.5 rounded-full bg-eu-ink" />
                   <strong className="font-mono font-semibold text-ink tabular-nums">
                     {summary.euSovereignPct ?? "—"}%
                   </strong>{" "}
-                  EU Sovereign
+                  EU sovereign
                 </span>
                 <span className="inline-flex items-center gap-2 text-body">
-                  <span aria-hidden="true" className="size-1.5 rounded-full bg-[#f2be5c]" />
+                  <span aria-hidden="true" className="size-1.5 rounded-full bg-amber-ink" />
                   <strong className="font-mono font-semibold text-ink tabular-nums">
                     {summary.anycastIllusionPct ?? "—"}%
                   </strong>{" "}
-                  Anycast Illusion (EU edge, US parent)
+                  Anycast illusion (EU edge, US parent)
                 </span>
                 <span className="inline-flex items-center gap-2 text-body">
-                  <span aria-hidden="true" className="size-1.5 rounded-full bg-[#e85a5a]" />
+                  <span aria-hidden="true" className="size-1.5 rounded-full bg-crimson-ink" />
                   <strong className="font-mono font-semibold text-ink tabular-nums">
                     {summary.nonEuDirectPct ?? "—"}%
                   </strong>{" "}
-                  Non-EU Direct
+                  Non-EU direct
                 </span>
               </div>
 
-              <span className="text-muted">Measured via Playwright, RIPEstat, and GLEIF</span>
+              <span className="text-muted">Playwright · RIPEstat · GLEIF</span>
             </div>
           </div>
-        </section>
+        </div>
+      </section>
 
-        {/* Flow Explorer + Hairline Connection Inspector */}
-        <section className="space-y-4">
-          <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/10 pb-3">
-            <div className="flex flex-wrap items-center gap-1.5">
+      <div className="mx-auto max-w-[1200px] space-y-8 px-5 pt-6 pb-20">
+        {/* Split-Pane Flow Explorer */}
+        <section className="overflow-hidden rounded-md border border-border bg-surface-solid">
+          {/* Flush Top Selector Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-[#141418] px-3.5 py-2">
+            <div className="flex flex-wrap items-center gap-1">
               {featured.map((item) => {
                 const isActive = activeDomain === item.domain;
                 return (
@@ -236,10 +238,10 @@ export function DashboardWorkbench() {
                       setSelectedArcId(null);
                     }}
                     className={cn(
-                      "inline-flex cursor-pointer items-center gap-2 rounded-md border px-2.5 py-1.5 font-mono text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
+                      "inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1 font-mono text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
                       isActive
-                        ? "border-white/25 bg-white/10 text-ink"
-                        : "border-white/10 bg-transparent text-muted hover:border-white/20 hover:text-ink",
+                        ? "bg-white/[0.09] font-medium text-ink"
+                        : "text-muted hover:bg-white/[0.04] hover:text-body",
                     )}
                   >
                     {item.grade ? <GradeBadge grade={item.grade} className="text-xs" /> : null}
@@ -249,108 +251,100 @@ export function DashboardWorkbench() {
               })}
             </div>
 
-            <div role="tablist" aria-label="Scan consent phase" className="-mb-3 flex gap-5">
-              <button
-                role="tab"
-                type="button"
-                aria-selected={phase === "pre_consent"}
-                onClick={() => {
-                  setPhase("pre_consent");
-                  setSelectedArcId(null);
-                }}
-                className={cn(
-                  "-mb-px cursor-pointer border-b-2 pb-3 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
-                  phase === "pre_consent"
-                    ? "border-ink text-ink"
-                    : "border-transparent text-muted hover:text-body",
-                )}
+            <div className="flex items-center gap-3">
+              <div
+                role="tablist"
+                aria-label="Scan consent phase"
+                className="flex items-center gap-1"
               >
-                Before consent{" "}
-                <span className="ml-1 font-mono text-[11px] text-muted tabular-nums">
-                  {preConsentCount}
-                </span>
-              </button>
-              <button
-                role="tab"
-                type="button"
-                aria-selected={phase === "post_reject"}
-                onClick={() => {
-                  setPhase("post_reject");
-                  setSelectedArcId(null);
-                }}
-                className={cn(
-                  "-mb-px cursor-pointer border-b-2 pb-3 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
-                  phase === "post_reject"
-                    ? "border-ink text-ink"
-                    : "border-transparent text-muted hover:text-body",
-                )}
-              >
-                After reject{" "}
-                <span className="ml-1 font-mono text-[11px] text-muted tabular-nums">
-                  {postRejectCount}
-                </span>
-              </button>
+                <button
+                  role="tab"
+                  type="button"
+                  aria-selected={phase === "pre_consent"}
+                  onClick={() => {
+                    setPhase("pre_consent");
+                    setSelectedArcId(null);
+                  }}
+                  className={cn(
+                    "cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
+                    phase === "pre_consent"
+                      ? "bg-white/[0.09] text-ink"
+                      : "text-muted hover:text-body",
+                  )}
+                >
+                  Before consent{" "}
+                  <span className="ml-1 font-mono text-[11px] text-muted tabular-nums">
+                    {preConsentCount}
+                  </span>
+                </button>
+                <button
+                  role="tab"
+                  type="button"
+                  aria-selected={phase === "post_reject"}
+                  onClick={() => {
+                    setPhase("post_reject");
+                    setSelectedArcId(null);
+                  }}
+                  className={cn(
+                    "cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
+                    phase === "post_reject"
+                      ? "bg-white/[0.09] text-ink"
+                      : "text-muted hover:text-body",
+                  )}
+                >
+                  After reject{" "}
+                  <span className="ml-1 font-mono text-[11px] text-muted tabular-nums">
+                    {postRejectCount}
+                  </span>
+                </button>
+              </div>
+
+              {activeDomain ? (
+                <Link
+                  href={`/domains/${encodeURIComponent(activeDomain)}`}
+                  className="inline-flex items-center gap-1 border-l border-border pl-3 text-xs font-medium text-cobalt-ink transition-colors hover:underline"
+                >
+                  Open report
+                  <ArrowUpRight className="size-3.5" />
+                </Link>
+              ) : null}
             </div>
           </div>
 
-          <div className="grid gap-7 lg:grid-cols-[1.45fr_0.95fr]">
-            {/* Globe Panel with Flush Header Bar (no floating pill over the globe) */}
-            <div className="flex h-[450px] flex-col overflow-hidden rounded-lg border border-white/10 bg-surface-solid">
-              <div className="flex items-center justify-between gap-3 border-b border-white/10 bg-[#080c14] px-4 py-2.5 text-xs">
-                <div className="flex min-w-0 items-center gap-2.5">
-                  {dossier?.grade ? <GradeBadge grade={dossier.grade} className="text-sm" /> : null}
-                  <span className="truncate font-mono font-medium text-ink">
-                    {activeDomain ?? "No site selected"}
-                  </span>
-                  {dossier?.score != null ? (
-                    <span className="font-mono text-muted tabular-nums">{dossier.score}/100</span>
-                  ) : null}
-                </div>
-
-                {activeDomain ? (
-                  <Link
-                    href={`/domains/${encodeURIComponent(activeDomain)}`}
-                    className="inline-flex shrink-0 items-center gap-1 font-medium text-cobalt-ink transition-colors hover:underline"
-                  >
-                    Open dossier
-                    <ArrowUpRight className="size-3.5" />
-                  </Link>
-                ) : null}
-              </div>
-
-              <div className="relative flex-1">
-                <OrbitalGlobeDynamic
-                  arcs={visibleArcs}
-                  initialCenter={[-18, 41]}
-                  initialZoom={1.7}
-                  focusCenter={selectedArc ? selectedArc.targetCoords : null}
-                  autoRotate={false}
-                  showControls
-                  selectedArcId={selectedArcId}
-                  onSelectArc={(arc) => setSelectedArcId(arc.id)}
-                  className="size-full"
-                />
-              </div>
+          <div className="grid lg:grid-cols-[1.45fr_0.95fr]">
+            {/* Globe Pane */}
+            <div className="relative h-[420px] border-b border-border lg:border-r lg:border-b-0">
+              <OrbitalGlobeDynamic
+                arcs={visibleArcs}
+                initialCenter={[-18, 41]}
+                initialZoom={1.7}
+                focusCenter={selectedArc ? selectedArc.targetCoords : null}
+                autoRotate={false}
+                showControls
+                selectedArcId={selectedArcId}
+                onSelectArc={(arc) => setSelectedArcId(arc.id)}
+                className="size-full"
+              />
             </div>
 
-            {/* Clean Hairline Endpoint List */}
-            <div className="flex h-[450px] flex-col">
-              <div className="flex items-baseline justify-between border-b border-white/10 pb-2.5">
-                <h2 className="text-sm font-medium text-ink">
+            {/* Synchronized Dense Endpoint Inspector */}
+            <div className="flex h-[420px] flex-col bg-surface-solid">
+              <div className="flex items-center justify-between border-b border-border bg-[#0e0e11] px-4 py-2 text-[11px] text-muted">
+                <span className="font-medium text-body">
                   Third-party connections{" "}
-                  <span className="ml-1 font-mono text-xs font-normal text-muted tabular-nums">
-                    {visibleArcs.length}
+                  <span className="ml-1 font-mono text-muted tabular-nums">
+                    ({visibleArcs.length})
                   </span>
-                </h2>
-                <span className="text-xs text-muted">Select row to focus map</span>
+                </span>
+                <span>Click row to focus map</span>
               </div>
 
-              <div className="flex-1 divide-y divide-white/8 overflow-y-auto pr-1">
+              <div className="flex-1 divide-y divide-border overflow-y-auto">
                 {dossierQuery.isLoading ? (
-                  <p className="py-6 text-xs text-muted">Loading connections…</p>
+                  <p className="px-4 py-6 text-xs text-muted">Loading connections…</p>
                 ) : null}
                 {!dossierQuery.isLoading && visibleArcs.length === 0 ? (
-                  <p className="py-6 text-xs leading-relaxed text-muted">
+                  <p className="px-4 py-6 text-xs leading-relaxed text-muted">
                     {phase === "post_reject"
                       ? rejectExplanation(dossier?.rejectOutcome)
                       : "No located connections for this site."}
@@ -361,17 +355,11 @@ export function DashboardWorkbench() {
                   const shortVerdict = CATEGORY_SHORT[arc.category];
 
                   return (
-                    <div
-                      key={arc.id}
-                      className={cn(
-                        "py-3 transition-colors",
-                        isSelected && "-mx-2.5 rounded-md bg-white/[0.035] px-2.5",
-                      )}
-                    >
+                    <div key={arc.id} className={cn(isSelected && "bg-[#15151a]")}>
                       <button
                         type="button"
                         onClick={() => setSelectedArcId(isSelected ? null : arc.id)}
-                        className="flex w-full cursor-pointer items-start justify-between gap-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                        className="flex w-full cursor-pointer items-start justify-between gap-3 px-4 py-2.5 text-left transition-colors hover:bg-subtle"
                       >
                         <div className="min-w-0">
                           <div className="flex items-center gap-2">
@@ -386,31 +374,30 @@ export function DashboardWorkbench() {
                               {arc.targetDomain}
                             </span>
                           </div>
-                          <p className="mt-1 pl-3.5 text-xs text-muted">
+                          <p className="mt-0.5 pl-3.5 text-[11px] text-muted">
                             {arc.physicalCity ? `${arc.physicalCity}, ` : ""}
                             {arc.physicalCountry} →{" "}
                             {arc.legalParent
                               ? `${arc.legalParent} (${arc.legalJurisdiction})`
-                              : "Parent unresolved"}
+                              : "Unresolved"}
                           </p>
                         </div>
 
                         <span
-                          className={cn("shrink-0 text-xs font-medium", shortVerdict.className)}
+                          className={cn("shrink-0 text-[11px] font-medium", shortVerdict.className)}
                         >
                           {shortVerdict.label}
                         </span>
                       </button>
 
                       {isSelected ? (
-                        <div className="mt-2 space-y-1.5 pl-3.5 text-xs text-muted">
-                          <p className="font-mono text-[11px] tabular-nums">
+                        <div className="border-t border-border bg-[#0c0c0f] px-4 py-2.5 text-[11px] text-muted">
+                          <p className="font-mono tabular-nums">
                             {arc.ip} · {arc.asn ?? "ASN n/a"} · {arc.requests} req ·{" "}
                             {arc.cookiesSet} cookies
-                            {arc.jsInitiator ? ` · ${arc.jsInitiator}` : ""}
                           </p>
                           {arc.advice ? (
-                            <p className="leading-relaxed text-body">{arc.advice}</p>
+                            <p className="mt-1.5 leading-relaxed text-body">{arc.advice}</p>
                           ) : null}
                         </div>
                       ) : null}
@@ -423,14 +410,12 @@ export function DashboardWorkbench() {
         </section>
 
         {/* Cross-Source Comparison Charts */}
-        <section className="grid gap-10 border-t border-white/10 pt-10 lg:grid-cols-2">
-          <article>
-            <h2 className="text-lg font-medium tracking-[-0.02em] text-ink">
-              Physical EU edge vs. legal EU control
-            </h2>
-            <p className="mt-1 mb-5 text-xs leading-relaxed text-muted">
+        <section className="grid gap-5 lg:grid-cols-2">
+          <article className="rounded-md border border-border bg-surface-solid p-5">
+            <h2 className="text-sm font-medium text-ink">Physical EU edge vs. legal EU control</h2>
+            <p className="mt-0.5 mb-4 text-xs text-muted">
               Share of connections served from EEA datacenters (RIPEstat) compared with operators
-              whose ultimate corporate parent is in the EEA (GLEIF).
+              owned by an EEA parent (GLEIF).
             </p>
             {gapQuery.data && gapQuery.data.points.length > 0 ? (
               <AnycastGapChart data={gapQuery.data.points} />
@@ -439,13 +424,11 @@ export function DashboardWorkbench() {
             )}
           </article>
 
-          <article>
-            <h2 className="text-lg font-medium tracking-[-0.02em] text-ink">
+          <article className="rounded-md border border-border bg-surface-solid p-5">
+            <h2 className="text-sm font-medium text-ink">
               Sovereignty score &amp; pre-consent third parties
             </h2>
-            <p className="mt-1 mb-5 text-xs leading-relaxed text-muted">
-              Daily averages across scheduled scans.
-            </p>
+            <p className="mt-0.5 mb-4 text-xs text-muted">Daily averages across scheduled scans.</p>
             {trendsQuery.data && trendsQuery.data.points.length > 1 ? (
               <TrendsChart data={trendsQuery.data.points} />
             ) : (
@@ -457,7 +440,7 @@ export function DashboardWorkbench() {
           </article>
         </section>
 
-        {/* Sortable Watchlist Table */}
+        {/* Dense Watchlist Rankings Table */}
         <DomainsTable rows={domainsQuery.data ?? []} />
       </div>
     </main>
@@ -466,8 +449,8 @@ export function DashboardWorkbench() {
 
 function DashboardShell({ children }: { children: React.ReactNode }) {
   return (
-    <main className="min-h-[calc(100dvh-56px)] bg-canvas">
-      <div className="mx-auto max-w-[1160px] px-6 pt-20 pb-24">{children}</div>
+    <main className="min-h-[calc(100dvh-48px)] bg-canvas">
+      <div className="mx-auto max-w-[1200px] px-5 pt-16 pb-24">{children}</div>
     </main>
   );
 }
@@ -477,7 +460,7 @@ function RetryButton({ onClick }: { onClick: () => void }) {
     <button
       type="button"
       onClick={onClick}
-      className="cursor-pointer text-xs font-medium text-cobalt-ink hover:underline"
+      className="cursor-pointer rounded-md border border-border-strong px-3.5 py-1.5 text-xs font-medium text-ink transition-colors hover:bg-subtle"
     >
       Try again
     </button>
@@ -486,7 +469,7 @@ function RetryButton({ onClick }: { onClick: () => void }) {
 
 function ChartEmpty({ loading, message }: { loading: boolean; message?: string }) {
   return (
-    <p className="flex h-[260px] items-center justify-center rounded-lg border border-white/8 bg-surface-solid/60 px-6 text-center text-xs text-muted">
+    <p className="flex h-[240px] items-center justify-center rounded-md border border-border bg-canvas/60 px-6 text-center text-xs text-muted">
       {loading ? "Loading chart data…" : (message ?? "Not enough data yet.")}
     </p>
   );

@@ -84,7 +84,7 @@ export function AuthCard() {
   }
 
   return (
-    <main className="relative flex min-h-dvh w-full items-center justify-center overflow-hidden bg-canvas px-6 pt-20 pb-12">
+    <main className="relative flex min-h-dvh w-full items-center justify-center overflow-hidden bg-canvas px-5 pt-16 pb-12">
       {/* Hypnotic slowly orbiting Earth in deep space */}
       <OrbitalGlobeDynamic
         initialCenter={[14, 28]}
@@ -96,27 +96,27 @@ export function AuthCard() {
         className="pointer-events-none absolute inset-0 size-full"
       />
 
-      {/* Atmospheric vignette keeping contrast crisp over Earth */}
+      {/* Neutral dark atmospheric vignette keeping foreground crisp */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 z-10 bg-[radial-gradient(circle_at_50%_48%,rgba(5,7,12,0.52)_0%,rgba(5,7,12,0.8)_62%,rgba(5,7,12,0.94)_100%)]"
+        className="pointer-events-none absolute inset-0 z-10 bg-[radial-gradient(circle_at_50%_48%,rgba(9,9,11,0.55)_0%,rgba(9,9,11,0.82)_62%,rgba(9,9,11,0.95)_100%)]"
       />
 
-      {/* Architectural Auth Panel */}
+      {/* Architectural Auth Surface */}
       <motion.section
         initial={{ opacity: 0, y: 6 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.22, ease: "easeOut" }}
-        className="relative z-20 w-full max-w-[392px] rounded-lg border border-white/12 bg-[#060911]/86 px-7 py-7 backdrop-blur-md"
+        transition={{ duration: 0.2, ease: "easeOut" }}
+        className="relative z-20 w-full max-w-[380px] rounded-md border border-border-strong bg-[#0d0d10]/90 p-6 backdrop-blur-md"
       >
         {session ? (
-          <div className="space-y-6">
-            <div className="space-y-1.5">
+          <div className="space-y-5">
+            <div className="space-y-1">
               <div className="flex items-center gap-2 text-xs text-muted">
                 <BrandMark className="size-4" />
                 <span>Signed in</span>
               </div>
-              <h1 className="truncate font-mono text-base font-medium text-ink">{session.email}</h1>
+              <h1 className="truncate font-mono text-sm font-medium text-ink">{session.email}</h1>
               <p className="text-xs text-muted">
                 Role{" "}
                 <span
@@ -133,14 +133,14 @@ export function AuthCard() {
             <div className="flex flex-col gap-2">
               <Link
                 href={session.role === "admin" ? "/admin" : "/dashboard"}
-                className="inline-flex items-center justify-center gap-2 rounded-md bg-ink py-2.5 text-xs font-medium text-[#05070c] transition-opacity hover:opacity-90"
+                className="inline-flex items-center justify-center gap-2 rounded-md bg-ink py-2 text-xs font-medium text-[#09090b] transition-opacity hover:opacity-90"
               >
                 Continue to {session.role === "admin" ? "Admin" : "Analytics"}
                 <ArrowRight className="size-3.5" />
               </Link>
               <Link
                 href="/account"
-                className="inline-flex items-center justify-center rounded-md border border-white/14 py-2.5 text-xs font-medium text-ink transition-colors hover:border-white/30"
+                className="inline-flex items-center justify-center rounded-md border border-border-strong py-2 text-xs font-medium text-ink transition-colors hover:bg-subtle"
               >
                 Account settings
               </Link>
@@ -157,10 +157,10 @@ export function AuthCard() {
           </div>
         ) : (
           <>
-            <header className="space-y-5">
+            <header className="space-y-4">
               <div className="space-y-2">
                 <BrandMark className="size-5" />
-                <h1 className="text-[1.6rem] leading-tight font-medium tracking-[-0.03em] text-ink">
+                <h1 className="text-xl leading-tight font-semibold tracking-[-0.03em] text-ink">
                   {mode === "login" ? "Sign in to EgressMap" : "Create your account"}
                 </h1>
               </div>
@@ -168,7 +168,7 @@ export function AuthCard() {
               <div
                 role="tablist"
                 aria-label="Authentication mode"
-                className="flex gap-6 border-b border-white/10"
+                className="flex gap-5 border-b border-border"
               >
                 <button
                   role="tab"
@@ -176,7 +176,7 @@ export function AuthCard() {
                   aria-selected={mode === "login"}
                   onClick={() => switchMode("login")}
                   className={cn(
-                    "-mb-px cursor-pointer border-b-2 pb-2.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
+                    "-mb-px cursor-pointer border-b-2 pb-2 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
                     mode === "login"
                       ? "border-ink text-ink"
                       : "border-transparent text-muted hover:text-body",
@@ -190,7 +190,7 @@ export function AuthCard() {
                   aria-selected={mode === "register"}
                   onClick={() => switchMode("register")}
                   className={cn(
-                    "-mb-px cursor-pointer border-b-2 pb-2.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
+                    "-mb-px cursor-pointer border-b-2 pb-2 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
                     mode === "register"
                       ? "border-ink text-ink"
                       : "border-transparent text-muted hover:text-body",
@@ -201,7 +201,7 @@ export function AuthCard() {
               </div>
             </header>
 
-            <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+            <form onSubmit={handleSubmit} className="mt-5 space-y-3.5">
               <div className="space-y-1.5">
                 <label htmlFor="auth-email" className="block text-xs font-medium text-body">
                   Email
@@ -214,7 +214,7 @@ export function AuthCard() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="name@domain.eu"
-                  className="w-full rounded-md border border-white/12 bg-[#05070c]/85 px-3 py-2 text-sm text-ink placeholder:text-muted/60 transition-colors focus:border-white/35 focus:outline-none"
+                  className="w-full rounded-md border border-border bg-canvas px-3 py-2 text-xs text-ink placeholder:text-muted/60 transition-colors focus:border-border-strong focus:outline-none"
                 />
               </div>
 
@@ -232,15 +232,15 @@ export function AuthCard() {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••••••"
-                    className="w-full rounded-md border border-white/12 bg-[#05070c]/85 py-2 pr-10 pl-3 text-sm text-ink placeholder:text-muted/60 transition-colors focus:border-white/35 focus:outline-none"
+                    className="w-full rounded-md border border-border bg-canvas py-2 pr-9 pl-3 text-xs text-ink placeholder:text-muted/60 transition-colors focus:border-border-strong focus:outline-none"
                   />
                   <button
                     type="button"
                     aria-label={showPassword ? "Hide password" : "Show password"}
                     onClick={() => setShowPassword((prev) => !prev)}
-                    className="absolute top-1/2 right-3 -translate-y-1/2 cursor-pointer text-muted transition-colors hover:text-ink"
+                    className="absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer text-muted transition-colors hover:text-ink"
                   >
-                    {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                    {showPassword ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
                   </button>
                 </div>
               </div>
@@ -263,7 +263,7 @@ export function AuthCard() {
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       placeholder="••••••••••••"
-                      className="w-full rounded-md border border-white/12 bg-[#05070c]/85 px-3 py-2 text-sm text-ink placeholder:text-muted/60 transition-colors focus:border-white/35 focus:outline-none"
+                      className="w-full rounded-md border border-border bg-canvas px-3 py-2 text-xs text-ink placeholder:text-muted/60 transition-colors focus:border-border-strong focus:outline-none"
                     />
                   </div>
 
@@ -314,7 +314,7 @@ export function AuthCard() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="mt-2 inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-md bg-ink py-2.5 text-xs font-medium text-[#05070c] transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-50"
+                className="mt-1 inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-md bg-ink py-2 text-xs font-medium text-[#09090b] transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {submitting ? "Authenticating…" : mode === "login" ? "Sign in" : "Create account"}
                 {!submitting ? <ArrowRight className="size-3.5" /> : null}

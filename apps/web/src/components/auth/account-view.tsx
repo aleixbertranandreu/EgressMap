@@ -84,8 +84,8 @@ export function AccountView() {
   }
 
   return (
-    <main className="min-h-[calc(100dvh-56px)] bg-canvas">
-      <div className="mx-auto max-w-[620px] px-6 pt-10 pb-24">
+    <main className="min-h-[calc(100dvh-48px)] bg-canvas">
+      <div className="mx-auto max-w-[820px] px-5 pt-8 pb-20">
         <Link
           href="/dashboard"
           className="inline-flex items-center gap-1.5 text-xs text-muted transition-colors hover:text-ink"
@@ -95,31 +95,29 @@ export function AccountView() {
         </Link>
 
         {!session ? (
-          <section className="mt-8 space-y-4 border-t border-white/10 pt-8">
-            <h1 className="text-2xl font-medium tracking-[-0.03em] text-ink">No active session</h1>
-            <p className="text-sm leading-relaxed text-muted">
+          <section className="mt-6 space-y-4 rounded-md border border-border bg-surface-solid p-6">
+            <h1 className="text-lg font-medium tracking-[-0.02em] text-ink">No active session</h1>
+            <p className="text-xs leading-relaxed text-muted">
               Sign in to manage your profile, rotate JWT session tokens, or access role-protected
               controls.
             </p>
-            <div className="pt-2">
+            <div>
               <Link
                 href="/login"
-                className="inline-flex rounded-md bg-ink px-4 py-2 text-xs font-medium text-[#05070c] transition-opacity hover:opacity-90"
+                className="inline-flex rounded-md bg-ink px-3.5 py-1.5 text-xs font-medium text-[#09090b] transition-opacity hover:opacity-90"
               >
                 Go to sign in
               </Link>
             </div>
           </section>
         ) : (
-          <div className="mt-6 space-y-10">
-            {/* Identity Header */}
-            <header className="flex flex-wrap items-end justify-between gap-4 border-b border-white/10 pb-6">
-              <div className="space-y-1.5">
-                <h1 className="text-[1.75rem] leading-tight font-medium tracking-[-0.03em] text-ink">
-                  Account
-                </h1>
-                <p className="font-mono text-xs text-body">{session.email}</p>
+          <div className="mt-5 space-y-6">
+            {/* Identity Band */}
+            <header className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-5">
+              <div className="space-y-1">
+                <h1 className="text-2xl font-semibold tracking-[-0.03em] text-ink">Account</h1>
                 <p className="text-xs text-muted">
+                  <span className="font-mono text-body">{session.email}</span> ·{" "}
                   <span
                     className={cn(
                       "font-medium capitalize",
@@ -140,7 +138,7 @@ export function AccountView() {
                   type="button"
                   disabled={refreshing}
                   onClick={handleRefreshToken}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-white/12 px-3 py-1.5 text-xs text-body transition-colors hover:border-white/25 hover:text-ink disabled:opacity-40"
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-border bg-surface-solid px-2.5 py-1.5 text-xs text-body transition-colors hover:border-border-strong hover:text-ink disabled:opacity-40"
                 >
                   <RefreshCw className={cn("size-3.5", refreshing && "animate-spin")} />
                   Rotate token
@@ -148,7 +146,7 @@ export function AccountView() {
                 <button
                   type="button"
                   onClick={handleSignOut}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-white/12 px-3 py-1.5 text-xs text-muted transition-colors hover:border-white/25 hover:text-ink"
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-border bg-surface-solid px-2.5 py-1.5 text-xs text-muted transition-colors hover:border-border-strong hover:text-ink"
                 >
                   <LogOut className="size-3.5" />
                   Sign out
@@ -156,11 +154,11 @@ export function AccountView() {
               </div>
             </header>
 
-            {/* Update Profile Form */}
-            <section className="space-y-5">
+            {/* Linear-Style 2-Column Settings Sections */}
+            <section className="grid gap-6 border-b border-border pb-8 md:grid-cols-[240px_1fr]">
               <div>
-                <h2 className="text-base font-medium text-ink">Profile &amp; credentials</h2>
-                <p className="mt-0.5 text-xs text-muted">
+                <h2 className="text-sm font-medium text-ink">Profile &amp; credentials</h2>
+                <p className="mt-1 text-xs leading-relaxed text-muted">
                   Update your email or change your password via{" "}
                   <code className="font-mono text-[11px] text-body">
                     PUT /users/{session.userId}
@@ -169,7 +167,10 @@ export function AccountView() {
                 </p>
               </div>
 
-              <form onSubmit={handleUpdate} className="space-y-4">
+              <form
+                onSubmit={handleUpdate}
+                className="space-y-4 rounded-md border border-border bg-surface-solid p-5"
+              >
                 <div className="space-y-1.5">
                   <label htmlFor="profile-email" className="block text-xs font-medium text-body">
                     Email address
@@ -180,7 +181,7 @@ export function AccountView() {
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="w-full rounded-md border border-white/12 bg-surface-solid px-3 py-2 text-sm text-ink focus:border-white/35 focus:outline-none"
+                    className="w-full rounded-md border border-border bg-canvas px-3 py-2 text-xs text-ink focus:border-border-strong focus:outline-none"
                   />
                 </div>
 
@@ -195,7 +196,7 @@ export function AccountView() {
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     placeholder="Leave blank to keep current password"
-                    className="w-full rounded-md border border-white/12 bg-surface-solid px-3 py-2 text-sm text-ink placeholder:text-muted/60 focus:border-white/35 focus:outline-none"
+                    className="w-full rounded-md border border-border bg-canvas px-3 py-2 text-xs text-ink placeholder:text-muted/60 focus:border-border-strong focus:outline-none"
                   />
                 </div>
 
@@ -211,53 +212,57 @@ export function AccountView() {
                 <button
                   type="submit"
                   disabled={saving}
-                  className="cursor-pointer rounded-md bg-ink px-4 py-2 text-xs font-medium text-[#05070c] transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:opacity-50"
+                  className="cursor-pointer rounded-md bg-ink px-3.5 py-1.5 text-xs font-medium text-[#09090b] transition-opacity hover:opacity-90 disabled:opacity-50"
                 >
                   {saving ? "Saving…" : "Save changes"}
                 </button>
               </form>
             </section>
 
-            {/* Soft Delete Account */}
-            <section className="space-y-3 border-t border-white/10 pt-8">
-              <h2 className="text-base font-medium text-ink">Deactivate account</h2>
-              <p className="text-xs leading-relaxed text-muted">
-                Soft-deletes your user record (
-                <code className="font-mono text-[11px] text-body">
-                  DELETE /users/{session.userId}
-                </code>
-                ) and revokes active sessions.
-              </p>
+            {/* Danger Section */}
+            <section className="grid gap-6 md:grid-cols-[240px_1fr]">
+              <div>
+                <h2 className="text-sm font-medium text-ink">Deactivate account</h2>
+                <p className="mt-1 text-xs leading-relaxed text-muted">
+                  Soft-deletes your user record (
+                  <code className="font-mono text-[11px] text-body">
+                    DELETE /users/{session.userId}
+                  </code>
+                  ) and revokes active sessions.
+                </p>
+              </div>
 
-              {confirmDelete ? (
-                <div className="flex flex-wrap items-center gap-3 pt-1 text-xs">
-                  <span className="text-crimson-ink">Confirm account deactivation?</span>
+              <div className="rounded-md border border-border bg-surface-solid p-5">
+                {confirmDelete ? (
+                  <div className="flex flex-wrap items-center gap-3 text-xs">
+                    <span className="text-crimson-ink">Confirm account deactivation?</span>
+                    <button
+                      type="button"
+                      disabled={deleting}
+                      onClick={handleDelete}
+                      className="cursor-pointer rounded-md border border-crimson-border px-3 py-1.5 font-medium text-crimson-ink transition-colors hover:border-crimson-ink disabled:opacity-50"
+                    >
+                      {deleting ? "Deactivating…" : "Yes, deactivate"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDelete(false)}
+                      className="cursor-pointer px-2 py-1.5 text-muted transition-colors hover:text-ink"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                ) : (
                   <button
                     type="button"
-                    disabled={deleting}
-                    onClick={handleDelete}
-                    className="cursor-pointer rounded-md border border-crimson-ink/40 px-3 py-1.5 font-medium text-crimson-ink transition-colors hover:border-crimson-ink disabled:opacity-50"
+                    onClick={() => setConfirmDelete(true)}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-crimson-border px-3 py-1.5 text-xs font-medium text-crimson-ink transition-colors hover:border-crimson-ink"
                   >
-                    {deleting ? "Deactivating…" : "Yes, deactivate"}
+                    <Trash2 className="size-3.5" />
+                    Deactivate account
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => setConfirmDelete(false)}
-                    className="cursor-pointer px-2 py-1.5 text-muted transition-colors hover:text-ink"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setConfirmDelete(true)}
-                  className="inline-flex cursor-pointer items-center gap-1.5 pt-1 text-xs font-medium text-crimson-ink transition-opacity hover:opacity-80"
-                >
-                  <Trash2 className="size-3.5" />
-                  Deactivate account
-                </button>
-              )}
+                )}
+              </div>
             </section>
           </div>
         )}

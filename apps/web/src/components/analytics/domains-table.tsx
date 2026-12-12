@@ -71,7 +71,6 @@ const columns = columnHelper.columns([
     header: "After reject",
     cell: (info) => {
       const value = info.getValue();
-      // null = the reject flow was not evaluated (no banner / click failed): never shown as 0.
       if (value === null) {
         return (
           <span
@@ -199,29 +198,26 @@ export function DomainsTable({ rows }: DomainsTableProps) {
   }
 
   return (
-    <section className="border-t border-white/10 pt-10">
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h2 className="text-lg font-medium tracking-[-0.02em] text-ink">
-            Domain sovereignty rankings
-          </h2>
-          <p className="mt-0.5 text-xs text-muted">
-            Showing <span className="font-mono text-body tabular-nums">{filteredData.length}</span>{" "}
-            of <span className="font-mono text-body tabular-nums">{rows.length}</span> monitored
-            sites.
-          </p>
+    <section className="overflow-hidden rounded-md border border-border bg-surface-solid">
+      {/* Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-[#141418] px-4 py-2.5">
+        <div className="flex items-baseline gap-2.5">
+          <h2 className="text-sm font-medium text-ink">Domain sovereignty rankings</h2>
+          <span className="font-mono text-[11px] text-muted tabular-nums">
+            {filteredData.length}/{rows.length}
+          </span>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative">
-            <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted" />
+            <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted" />
             <input
               type="search"
               value={searchFilter}
               onChange={(e) => setSearchFilter(e.target.value)}
-              placeholder="Filter domain..."
+              placeholder="Filter domain…"
               aria-label="Filter domain"
-              className="rounded-md border border-white/12 bg-surface-solid py-1.5 pr-3 pl-8 font-mono text-xs text-ink placeholder:font-sans placeholder:text-muted/70 focus:border-white/35 focus:outline-none"
+              className="w-44 rounded-md border border-border bg-canvas py-1 pr-3 pl-8 font-mono text-xs text-ink placeholder:font-sans placeholder:text-muted/75 focus:border-border-strong focus:outline-none"
             />
           </div>
 
@@ -229,7 +225,7 @@ export function DomainsTable({ rows }: DomainsTableProps) {
             aria-label="Filter by sector"
             value={sectorFilter}
             onChange={(e) => setSectorFilter(e.target.value)}
-            className="rounded-md border border-white/12 bg-surface-solid px-3 py-1.5 text-xs text-ink focus:border-white/35 focus:outline-none"
+            className="rounded-md border border-border bg-canvas px-2.5 py-1 text-xs text-ink focus:border-border-strong focus:outline-none"
           >
             {sectors.map((sector) => (
               <option key={sector} value={sector}>
@@ -238,7 +234,7 @@ export function DomainsTable({ rows }: DomainsTableProps) {
             ))}
           </select>
 
-          <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-white/12 bg-surface-solid px-3 py-1.5 text-xs text-body">
+          <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-border bg-canvas px-2.5 py-1 text-xs text-body">
             <input
               type="checkbox"
               checked={cloudActOnly}
@@ -251,10 +247,10 @@ export function DomainsTable({ rows }: DomainsTableProps) {
           <button
             type="button"
             onClick={exportCsv}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-white/12 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:border-white/25 hover:bg-white/[0.08] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-border bg-canvas px-2.5 py-1 text-xs font-medium text-ink transition-colors hover:border-border-strong hover:bg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
           >
             <Download className="size-3.5" />
-            Export CSV
+            CSV
           </button>
         </div>
       </div>
@@ -263,16 +259,16 @@ export function DomainsTable({ rows }: DomainsTableProps) {
         <table className="w-full border-collapse text-left text-xs">
           <thead>
             {table.getHeaderGroups().map((headerGroup) => (
-              <tr key={headerGroup.id} className="border-b border-white/12 text-xs text-muted">
+              <tr
+                key={headerGroup.id}
+                className="border-b border-border bg-[#0e0e11] text-[11px] text-muted"
+              >
                 {headerGroup.headers.map((header) => {
                   const isNumeric = NUMERIC_COLUMNS.has(header.column.id);
                   return (
                     <th
                       key={header.id}
-                      className={cn(
-                        "px-3 py-2.5 font-medium first:pl-0 last:pr-0",
-                        isNumeric && "text-right",
-                      )}
+                      className={cn("px-4 py-2 font-medium", isNumeric && "text-right")}
                     >
                       <button
                         type="button"
@@ -291,23 +287,20 @@ export function DomainsTable({ rows }: DomainsTableProps) {
               </tr>
             ))}
           </thead>
-          <tbody className="divide-y divide-white/8">
+          <tbody className="divide-y divide-border">
             {table.getRowModel().rows.length === 0 ? (
               <tr>
-                <td colSpan={columns.length} className="py-10 text-center text-xs text-muted">
+                <td colSpan={columns.length} className="px-4 py-10 text-center text-xs text-muted">
                   No domains match the current filter criteria.
                 </td>
               </tr>
             ) : (
               table.getRowModel().rows.map((row) => (
-                <tr key={row.id} className="transition-colors hover:bg-white/[0.03]">
+                <tr key={row.id} className="transition-colors hover:bg-subtle">
                   {row.getAllCells().map((cell) => {
                     const isNumeric = NUMERIC_COLUMNS.has(cell.column.id);
                     return (
-                      <td
-                        key={cell.id}
-                        className={cn("px-3 py-3 first:pl-0 last:pr-0", isNumeric && "text-right")}
-                      >
+                      <td key={cell.id} className={cn("px-4 py-2.5", isNumeric && "text-right")}>
                         <table.FlexRender cell={cell} />
                       </td>
                     );
