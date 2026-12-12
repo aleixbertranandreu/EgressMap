@@ -1,13 +1,12 @@
 "use client";
 
-import { ExternalLink } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { AnycastGapChart } from "@/components/analytics/anycast-gap-chart";
 import { DomainsTable } from "@/components/analytics/domains-table";
 import { TrendsChart } from "@/components/analytics/trends-chart";
 import { OrbitalGlobeDynamic } from "@/components/globe/orbital-globe-dynamic";
-import { Starfield } from "@/components/globe/starfield";
 import { DataNotice, FreshnessNotice } from "@/components/ui/data-state";
 import { GradeBadge } from "@/components/ui/grade-scale";
 import { DOT_COLOR } from "@/components/ui/sovereignty-category";
@@ -43,7 +42,7 @@ export function DashboardWorkbench() {
     () => (domainsQuery.data ?? []).filter((row) => row.grade !== null),
     [domainsQuery.data],
   );
-  const featured = ranked.slice(0, 4);
+  const featured = ranked.slice(0, 5);
   const activeDomain = selectedDomain ?? ranked[0]?.domain ?? null;
   const dossierQuery = useDomainDossier(activeDomain);
   const dossier = dossierQuery.data;
@@ -94,7 +93,10 @@ export function DashboardWorkbench() {
           kind="empty"
           title="No sites scanned yet"
           action={
-            <Link href="/admin" className="font-mono text-xs text-cobalt-ink hover:underline">
+            <Link
+              href="/admin"
+              className="text-xs font-medium text-cobalt-ink transition-colors hover:underline"
+            >
               Run the first scan from the admin console
             </Link>
           }
@@ -110,30 +112,38 @@ export function DashboardWorkbench() {
   const gradeMeta = grade ? GRADE_META[grade] : null;
 
   return (
-    <main className="relative min-h-[calc(100dvh-68px)] overflow-hidden bg-canvas">
-      <Starfield density={120} className="opacity-45" />
-
-      <div className="relative z-10 mx-auto max-w-[1140px] space-y-12 px-6 pt-8 pb-24">
-        {/* Top Overview Band — Zero 5-box KPI grid */}
+    <main className="min-h-[calc(100dvh-56px)] bg-canvas">
+      <div className="mx-auto max-w-[1160px] space-y-12 px-6 pt-10 pb-24">
+        {/* Top Overview Band — Proportional Summary, Zero KPI Box Grid */}
         <section className="space-y-6 border-b border-white/10 pb-8">
           <div className="flex flex-wrap items-end justify-between gap-6">
-            <div className="space-y-2">
+            <div className="max-w-3xl space-y-2.5">
               <div className="flex flex-wrap items-center gap-3">
-                <p className="font-mono text-[11px] tracking-[0.14em] text-muted uppercase">
-                  European Sovereignty Analytics
-                </p>
+                <span className="text-xs font-medium text-muted">
+                  European Watchlist ·{" "}
+                  <span className="font-mono text-body tabular-nums">{summary.scannedDomains}</span>{" "}
+                  of{" "}
+                  <span className="font-mono text-body tabular-nums">{summary.totalDomains}</span>{" "}
+                  scanned
+                </span>
                 <FreshnessNotice meta={summary} />
               </div>
 
-              <h1 className="font-sans text-[clamp(1.85rem,3.6vw,2.65rem)] leading-[1.12] font-medium tracking-[-0.03em] text-ink">
+              <h1 className="font-sans text-[clamp(1.75rem,3.2vw,2.45rem)] leading-[1.15] font-medium tracking-[-0.03em] text-ink">
                 {summary.anycastIllusionPct !== null ? (
                   <>
-                    Across {summary.scannedDomains} European sites,{" "}
-                    <span className="text-amber-ink">{summary.anycastIllusionPct}%</span> of flows
-                    hide US control behind EU servers.
+                    Across <span className="font-mono tabular-nums">{summary.scannedDomains}</span>{" "}
+                    European sites,{" "}
+                    <span className="font-mono text-amber-ink tabular-nums">
+                      {summary.anycastIllusionPct}%
+                    </span>{" "}
+                    of flows hide US control behind EU servers.
                   </>
                 ) : (
-                  <>{summary.scannedDomains} sites scanned. No server locations resolved yet.</>
+                  <>
+                    <span className="font-mono tabular-nums">{summary.scannedDomains}</span> sites
+                    scanned. No server locations resolved yet.
+                  </>
                 )}
               </h1>
             </div>
@@ -141,16 +151,20 @@ export function DashboardWorkbench() {
             {grade && gradeMeta ? (
               <div className="flex items-end gap-4">
                 <div className="pb-1 text-right">
-                  <p className={cn("text-lg font-semibold tracking-tight", gradeMeta.textClass)}>
+                  <p className={cn("text-sm font-medium", gradeMeta.textClass)}>
                     {gradeMeta.label}
                   </p>
-                  <p className="font-mono text-xs text-muted tabular-nums">
-                    Avg <span className="font-semibold text-ink">{summary.avgScore}</span> / 100
+                  <p className="text-xs text-muted">
+                    Average{" "}
+                    <span className="font-mono font-medium text-ink tabular-nums">
+                      {summary.avgScore}
+                    </span>
+                    <span className="font-mono text-muted/70 tabular-nums"> / 100</span>
                   </p>
                 </div>
                 <span
                   className={cn(
-                    "select-none font-grade text-[4.75rem] leading-[0.82] font-extrabold tracking-[-0.04em]",
+                    "select-none font-grade text-[4.25rem] leading-[0.82] font-extrabold tracking-[-0.04em]",
                     gradeMeta.textClass,
                   )}
                 >
@@ -160,9 +174,9 @@ export function DashboardWorkbench() {
             ) : null}
           </div>
 
-          {/* Single Proportional Sovereignty Spectrum Bar */}
-          <div className="space-y-2.5">
-            <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-white/8">
+          {/* Straight-Edge Proportional Sovereignty Bar */}
+          <div className="space-y-3">
+            <div className="flex h-2 w-full overflow-hidden rounded-[2px] bg-white/8">
               <div
                 style={{ width: `${summary.euSovereignPct ?? 0}%` }}
                 className="h-full bg-[#34d399]"
@@ -177,40 +191,40 @@ export function DashboardWorkbench() {
               />
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-4 font-mono text-xs">
-              <div className="flex flex-wrap items-center gap-5">
+            <div className="flex flex-wrap items-center justify-between gap-4 text-xs">
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
                 <span className="inline-flex items-center gap-2 text-body">
-                  <span aria-hidden="true" className="size-2 rounded-full bg-[#34d399]" />
-                  <strong className="font-semibold text-ink tabular-nums">
+                  <span aria-hidden="true" className="size-1.5 rounded-full bg-[#34d399]" />
+                  <strong className="font-mono font-semibold text-ink tabular-nums">
                     {summary.euSovereignPct ?? "—"}%
                   </strong>{" "}
                   EU Sovereign
                 </span>
                 <span className="inline-flex items-center gap-2 text-body">
-                  <span aria-hidden="true" className="size-2 rounded-full bg-[#f2be5c]" />
-                  <strong className="font-semibold text-ink tabular-nums">
+                  <span aria-hidden="true" className="size-1.5 rounded-full bg-[#f2be5c]" />
+                  <strong className="font-mono font-semibold text-ink tabular-nums">
                     {summary.anycastIllusionPct ?? "—"}%
                   </strong>{" "}
-                  Anycast Illusion (EU Edge · US Parent)
+                  Anycast Illusion (EU edge, US parent)
                 </span>
                 <span className="inline-flex items-center gap-2 text-body">
-                  <span aria-hidden="true" className="size-2 rounded-full bg-[#e85a5a]" />
-                  <strong className="font-semibold text-ink tabular-nums">
+                  <span aria-hidden="true" className="size-1.5 rounded-full bg-[#e85a5a]" />
+                  <strong className="font-mono font-semibold text-ink tabular-nums">
                     {summary.nonEuDirectPct ?? "—"}%
                   </strong>{" "}
                   Non-EU Direct
                 </span>
               </div>
 
-              <span className="text-[11px] text-muted">Browser probe × RIPEstat × GLEIF</span>
+              <span className="text-muted">Measured via Playwright, RIPEstat, and GLEIF</span>
             </div>
           </div>
         </section>
 
-        {/* Orbital Flow Explorer + Clean Hairline Inspector */}
-        <section className="space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="flex flex-wrap items-center gap-2">
+        {/* Flow Explorer + Hairline Connection Inspector */}
+        <section className="space-y-4">
+          <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/10 pb-3">
+            <div className="flex flex-wrap items-center gap-1.5">
               {featured.map((item) => {
                 const isActive = activeDomain === item.domain;
                 return (
@@ -222,10 +236,10 @@ export function DashboardWorkbench() {
                       setSelectedArcId(null);
                     }}
                     className={cn(
-                      "inline-flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1 font-mono text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
+                      "inline-flex cursor-pointer items-center gap-2 rounded-md border px-2.5 py-1.5 font-mono text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
                       isActive
-                        ? "border-white/35 bg-white/12 text-ink"
-                        : "border-white/10 bg-transparent text-muted hover:border-white/25 hover:text-ink",
+                        ? "border-white/25 bg-white/10 text-ink"
+                        : "border-white/10 bg-transparent text-muted hover:border-white/20 hover:text-ink",
                     )}
                   >
                     {item.grade ? <GradeBadge grade={item.grade} className="text-xs" /> : null}
@@ -233,96 +247,110 @@ export function DashboardWorkbench() {
                   </button>
                 );
               })}
-
-              {activeDomain ? (
-                <Link
-                  href={`/domains/${encodeURIComponent(activeDomain)}`}
-                  className="ml-2 inline-flex items-center gap-1 font-mono text-xs text-cobalt-ink hover:underline"
-                >
-                  Full report
-                  <ExternalLink className="size-3" />
-                </Link>
-              ) : null}
             </div>
 
-            <fieldset
-              aria-label="Scan consent phase"
-              className="inline-flex rounded-full border border-white/12 bg-[#060b16]/80 p-1"
-            >
+            <div role="tablist" aria-label="Scan consent phase" className="-mb-3 flex gap-5">
               <button
+                role="tab"
                 type="button"
+                aria-selected={phase === "pre_consent"}
                 onClick={() => {
                   setPhase("pre_consent");
                   setSelectedArcId(null);
                 }}
                 className={cn(
-                  "cursor-pointer rounded-full px-3.5 py-1 font-mono text-[11px] transition-colors",
+                  "-mb-px cursor-pointer border-b-2 pb-3 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
                   phase === "pre_consent"
-                    ? "bg-white/14 font-medium text-ink"
-                    : "text-muted hover:text-ink",
+                    ? "border-ink text-ink"
+                    : "border-transparent text-muted hover:text-body",
                 )}
               >
-                Before consent ({preConsentCount})
+                Before consent{" "}
+                <span className="ml-1 font-mono text-[11px] text-muted tabular-nums">
+                  {preConsentCount}
+                </span>
               </button>
               <button
+                role="tab"
                 type="button"
+                aria-selected={phase === "post_reject"}
                 onClick={() => {
                   setPhase("post_reject");
                   setSelectedArcId(null);
                 }}
                 className={cn(
-                  "cursor-pointer rounded-full px-3.5 py-1 font-mono text-[11px] transition-colors",
+                  "-mb-px cursor-pointer border-b-2 pb-3 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
                   phase === "post_reject"
-                    ? "bg-white/14 font-medium text-ink"
-                    : "text-muted hover:text-ink",
+                    ? "border-ink text-ink"
+                    : "border-transparent text-muted hover:text-body",
                 )}
               >
-                After reject ({postRejectCount})
+                After reject{" "}
+                <span className="ml-1 font-mono text-[11px] text-muted tabular-nums">
+                  {postRejectCount}
+                </span>
               </button>
-            </fieldset>
+            </div>
           </div>
 
           <div className="grid gap-7 lg:grid-cols-[1.45fr_0.95fr]">
-            {/* Orbital Globe */}
-            <div className="relative h-[430px] overflow-hidden rounded-2xl border border-white/10">
-              <OrbitalGlobeDynamic
-                arcs={visibleArcs}
-                initialCenter={[-18, 41]}
-                initialZoom={1.7}
-                focusCenter={selectedArc ? selectedArc.targetCoords : null}
-                autoRotate={false}
-                showControls
-                selectedArcId={selectedArcId}
-                onSelectArc={(arc) => setSelectedArcId(arc.id)}
-                className="size-full"
-              />
-              <div className="pointer-events-none absolute top-3.5 left-3.5 z-20 flex items-center gap-2.5 rounded-full border border-white/12 bg-[#03060c]/80 px-3.5 py-1.5 text-xs text-body backdrop-blur-md">
-                {dossier?.grade ? <GradeBadge grade={dossier.grade} className="text-sm" /> : null}
-                <span className="font-medium text-ink">{activeDomain}</span>
-                {dossier?.score != null ? (
-                  <>
-                    <span className="text-muted">·</span>
-                    <span className="font-mono tabular-nums">{dossier.score}/100</span>
-                  </>
+            {/* Globe Panel with Flush Header Bar (no floating pill over the globe) */}
+            <div className="flex h-[450px] flex-col overflow-hidden rounded-lg border border-white/10 bg-surface-solid">
+              <div className="flex items-center justify-between gap-3 border-b border-white/10 bg-[#080c14] px-4 py-2.5 text-xs">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  {dossier?.grade ? <GradeBadge grade={dossier.grade} className="text-sm" /> : null}
+                  <span className="truncate font-mono font-medium text-ink">
+                    {activeDomain ?? "No site selected"}
+                  </span>
+                  {dossier?.score != null ? (
+                    <span className="font-mono text-muted tabular-nums">{dossier.score}/100</span>
+                  ) : null}
+                </div>
+
+                {activeDomain ? (
+                  <Link
+                    href={`/domains/${encodeURIComponent(activeDomain)}`}
+                    className="inline-flex shrink-0 items-center gap-1 font-medium text-cobalt-ink transition-colors hover:underline"
+                  >
+                    Open dossier
+                    <ArrowUpRight className="size-3.5" />
+                  </Link>
                 ) : null}
+              </div>
+
+              <div className="relative flex-1">
+                <OrbitalGlobeDynamic
+                  arcs={visibleArcs}
+                  initialCenter={[-18, 41]}
+                  initialZoom={1.7}
+                  focusCenter={selectedArc ? selectedArc.targetCoords : null}
+                  autoRotate={false}
+                  showControls
+                  selectedArcId={selectedArcId}
+                  onSelectArc={(arc) => setSelectedArcId(arc.id)}
+                  className="size-full"
+                />
               </div>
             </div>
 
-            {/* Clean Hairline Endpoint List (zero nested card boxes) */}
-            <div className="flex h-[430px] flex-col">
-              <div className="flex items-center justify-between border-b border-white/10 pb-3">
-                <h2 className="font-mono text-[11px] tracking-[0.1em] text-muted uppercase">
-                  Third-Party Connections ({visibleArcs.length})
+            {/* Clean Hairline Endpoint List */}
+            <div className="flex h-[450px] flex-col">
+              <div className="flex items-baseline justify-between border-b border-white/10 pb-2.5">
+                <h2 className="text-sm font-medium text-ink">
+                  Third-party connections{" "}
+                  <span className="ml-1 font-mono text-xs font-normal text-muted tabular-nums">
+                    {visibleArcs.length}
+                  </span>
                 </h2>
-                <span className="font-mono text-[10.5px] text-muted/75">Click to focus map</span>
+                <span className="text-xs text-muted">Select row to focus map</span>
               </div>
 
               <div className="flex-1 divide-y divide-white/8 overflow-y-auto pr-1">
                 {dossierQuery.isLoading ? (
-                  <p className="py-6 font-mono text-xs text-muted">Loading connections…</p>
+                  <p className="py-6 text-xs text-muted">Loading connections…</p>
                 ) : null}
                 {!dossierQuery.isLoading && visibleArcs.length === 0 ? (
-                  <p className="py-6 font-mono text-xs text-muted">
+                  <p className="py-6 text-xs leading-relaxed text-muted">
                     {phase === "post_reject"
                       ? rejectExplanation(dossier?.rejectOutcome)
                       : "No located connections for this site."}
@@ -336,21 +364,21 @@ export function DashboardWorkbench() {
                     <div
                       key={arc.id}
                       className={cn(
-                        "py-3.5 transition-colors",
-                        isSelected && "bg-white/[0.03] -mx-3 px-3 rounded-lg",
+                        "py-3 transition-colors",
+                        isSelected && "-mx-2.5 rounded-md bg-white/[0.035] px-2.5",
                       )}
                     >
                       <button
                         type="button"
                         onClick={() => setSelectedArcId(isSelected ? null : arc.id)}
-                        className="flex w-full cursor-pointer items-start justify-between gap-3 text-left"
+                        className="flex w-full cursor-pointer items-start justify-between gap-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                       >
                         <div className="min-w-0">
                           <div className="flex items-center gap-2">
                             <span
                               aria-hidden="true"
                               className={cn(
-                                "size-2 shrink-0 rounded-full",
+                                "size-1.5 shrink-0 rounded-full",
                                 DOT_COLOR[arc.category],
                               )}
                             />
@@ -358,31 +386,31 @@ export function DashboardWorkbench() {
                               {arc.targetDomain}
                             </span>
                           </div>
-                          <p className="mt-1 pl-4 font-mono text-[11px] text-muted">
+                          <p className="mt-1 pl-3.5 text-xs text-muted">
                             {arc.physicalCity ? `${arc.physicalCity}, ` : ""}
                             {arc.physicalCountry} →{" "}
                             {arc.legalParent
                               ? `${arc.legalParent} (${arc.legalJurisdiction})`
-                              : "parent not resolved"}
+                              : "Parent unresolved"}
                           </p>
                         </div>
 
                         <span
-                          className={cn("shrink-0 font-mono text-[11px]", shortVerdict.className)}
+                          className={cn("shrink-0 text-xs font-medium", shortVerdict.className)}
                         >
                           {shortVerdict.label}
                         </span>
                       </button>
 
                       {isSelected ? (
-                        <div className="mt-2 space-y-1 pl-4 font-mono text-[11px] text-muted">
-                          <p>
-                            {arc.ip} · {arc.asn ?? "ASN n/a"} · {arc.requests} req · Cookies:{" "}
-                            {arc.cookiesSet}
+                        <div className="mt-2 space-y-1.5 pl-3.5 text-xs text-muted">
+                          <p className="font-mono text-[11px] tabular-nums">
+                            {arc.ip} · {arc.asn ?? "ASN n/a"} · {arc.requests} req ·{" "}
+                            {arc.cookiesSet} cookies
                             {arc.jsInitiator ? ` · ${arc.jsInitiator}` : ""}
                           </p>
                           {arc.advice ? (
-                            <p className="font-sans text-xs text-body/90">{arc.advice}</p>
+                            <p className="leading-relaxed text-body">{arc.advice}</p>
                           ) : null}
                         </div>
                       ) : null}
@@ -394,18 +422,15 @@ export function DashboardWorkbench() {
           </div>
         </section>
 
-        {/* Overlay Comparison Charts (Recharts v3) — Airy editorial divider, no heavy card soup */}
+        {/* Cross-Source Comparison Charts */}
         <section className="grid gap-10 border-t border-white/10 pt-10 lg:grid-cols-2">
           <article>
-            <p className="font-mono text-[10.5px] tracking-[0.12em] text-muted uppercase">
-              Anycast Gap · RIPEstat vs. GLEIF
-            </p>
-            <h2 className="mt-1 font-serif text-2xl font-normal text-ink">
-              Physical EU Edge vs. True Legal Control
+            <h2 className="text-lg font-medium tracking-[-0.02em] text-ink">
+              Physical EU edge vs. legal EU control
             </h2>
-            <p className="mt-1 mb-5 text-xs text-muted">
-              Share of connections served from EEA datacenters, compared with those operated by
-              entities whose ultimate parent is in the EEA (GLEIF).
+            <p className="mt-1 mb-5 text-xs leading-relaxed text-muted">
+              Share of connections served from EEA datacenters (RIPEstat) compared with operators
+              whose ultimate corporate parent is in the EEA (GLEIF).
             </p>
             {gapQuery.data && gapQuery.data.points.length > 0 ? (
               <AnycastGapChart data={gapQuery.data.points} />
@@ -415,13 +440,12 @@ export function DashboardWorkbench() {
           </article>
 
           <article>
-            <p className="font-mono text-[10.5px] tracking-[0.12em] text-muted uppercase">
-              Historical Evolution · Scheduled ETLs
-            </p>
-            <h2 className="mt-1 font-serif text-2xl font-normal text-ink">
-              Sovereignty Score &amp; Pre-Consent Leaks
+            <h2 className="text-lg font-medium tracking-[-0.02em] text-ink">
+              Sovereignty score &amp; pre-consent third parties
             </h2>
-            <p className="mt-1 mb-5 text-xs text-muted">Daily averages over stored scans.</p>
+            <p className="mt-1 mb-5 text-xs leading-relaxed text-muted">
+              Daily averages across scheduled scans.
+            </p>
             {trendsQuery.data && trendsQuery.data.points.length > 1 ? (
               <TrendsChart data={trendsQuery.data.points} />
             ) : (
@@ -442,9 +466,8 @@ export function DashboardWorkbench() {
 
 function DashboardShell({ children }: { children: React.ReactNode }) {
   return (
-    <main className="relative min-h-[calc(100dvh-68px)] overflow-hidden bg-canvas">
-      <Starfield density={120} className="opacity-45" />
-      <div className="relative z-10 mx-auto max-w-[1140px] px-6 pt-24 pb-24">{children}</div>
+    <main className="min-h-[calc(100dvh-56px)] bg-canvas">
+      <div className="mx-auto max-w-[1160px] px-6 pt-20 pb-24">{children}</div>
     </main>
   );
 }
@@ -454,7 +477,7 @@ function RetryButton({ onClick }: { onClick: () => void }) {
     <button
       type="button"
       onClick={onClick}
-      className="cursor-pointer font-mono text-xs text-cobalt-ink hover:underline"
+      className="cursor-pointer text-xs font-medium text-cobalt-ink hover:underline"
     >
       Try again
     </button>
@@ -463,8 +486,8 @@ function RetryButton({ onClick }: { onClick: () => void }) {
 
 function ChartEmpty({ loading, message }: { loading: boolean; message?: string }) {
   return (
-    <p className="flex h-[260px] items-center justify-center text-center font-mono text-xs text-muted">
-      {loading ? "Loading…" : (message ?? "Not enough data yet.")}
+    <p className="flex h-[260px] items-center justify-center rounded-lg border border-white/8 bg-surface-solid/60 px-6 text-center text-xs text-muted">
+      {loading ? "Loading chart data…" : (message ?? "Not enough data yet.")}
     </p>
   );
 }

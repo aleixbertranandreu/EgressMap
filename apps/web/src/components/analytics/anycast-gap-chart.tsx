@@ -20,49 +20,56 @@ export function AnycastGapChart({ data }: AnycastGapChartProps) {
   return (
     <div className="h-[260px] w-full">
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={data} margin={{ top: 10, right: 12, left: -16, bottom: 0 }} barGap={4}>
-          <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
+        <BarChart data={data} margin={{ top: 8, right: 8, left: -18, bottom: 0 }} barGap={3}>
+          <CartesianGrid stroke="rgba(255,255,255,0.05)" strokeDasharray="3 3" vertical={false} />
           <XAxis
             dataKey="sector"
-            tick={{ fill: "#8494aa", fontSize: 11 }}
+            tick={{ fill: "#8b98ad", fontSize: 11, fontFamily: "var(--font-geist)" }}
             axisLine={{ stroke: "rgba(255,255,255,0.1)" }}
             tickLine={false}
           />
           <YAxis
             domain={[0, 100]}
             unit="%"
-            tick={{ fill: "#8494aa", fontSize: 11, fontFamily: "var(--font-geist-mono)" }}
+            tick={{ fill: "#8b98ad", fontSize: 11, fontFamily: "var(--font-geist-mono)" }}
             axisLine={false}
             tickLine={false}
           />
           <Tooltip
-            cursor={{ fill: "rgba(255,255,255,0.04)" }}
+            cursor={{ fill: "rgba(255,255,255,0.035)" }}
             contentStyle={{
-              backgroundColor: "#0a0f1a",
-              border: "1px solid rgba(255,255,255,0.16)",
-              borderRadius: "8px",
+              backgroundColor: "#0b0f17",
+              border: "1px solid rgba(255,255,255,0.14)",
+              borderRadius: "6px",
               fontSize: "12px",
-              color: "#f1f5f9",
+              fontFamily: "var(--font-geist)",
+              color: "#eef2f8",
             }}
             formatter={(value, name) => [`${value}%`, String(name)]}
           />
           <Legend
-            wrapperStyle={{ fontSize: "11px", paddingTop: "8px", color: "#cbd5e1" }}
-            iconType="circle"
+            wrapperStyle={{
+              fontSize: "11px",
+              fontFamily: "var(--font-geist)",
+              paddingTop: "10px",
+              color: "#b7c2d2",
+            }}
+            iconType="square"
+            iconSize={8}
           />
           <Bar
             dataKey="physicalEuPct"
-            name="Physical EU Edge (RIPEstat)"
-            fill="#58a6dc"
-            radius={[4, 4, 0, 0]}
-            maxBarSize={26}
+            name="Physical EU edge (RIPEstat)"
+            fill="#60a5fa"
+            radius={[2, 2, 0, 0]}
+            maxBarSize={24}
           />
           <Bar
             dataKey="legalEuPct"
-            name="Legal EU Parent (GLEIF)"
-            fill="#6ee096"
-            radius={[4, 4, 0, 0]}
-            maxBarSize={26}
+            name="Legal EU parent (GLEIF)"
+            fill="#34d399"
+            radius={[2, 2, 0, 0]}
+            maxBarSize={24}
           />
         </BarChart>
       </ResponsiveContainer>
