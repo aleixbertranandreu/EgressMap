@@ -2,29 +2,29 @@
 @import "maplibre-gl/dist/maplibre-gl.css";
 
 /*
- * EgressMap — Orbital Calm Design System
- * Deep astronomical night, crisp translucent HUD surfaces, and restrained semantic telemetry.
+ * EgressMap — Swiss Observatory Design Tokens
+ * Matte deep-obsidian surfaces for reading & telemetry; pure space canvas for orbital views.
  */
 :root {
-  --bg: #03060c;
-  --surface: rgba(10, 15, 26, 0.76);
-  --surface-solid: #0a0f1a;
-  --subtle: rgba(15, 22, 36, 0.62);
-  --ink: #f1f5f9;
-  --body: #cbd5e1;
-  --muted: #8494aa;
+  --bg: #05070c;
+  --surface: #0a0e16;
+  --surface-solid: #0a0e16;
+  --subtle: #0e131e;
+  --ink: #f3f5f8;
+  --body: #c5cedb;
+  --muted: #7c899e;
   --border: rgba(255, 255, 255, 0.08);
   --border-strong: rgba(255, 255, 255, 0.16);
 
   /* Semantic Sovereignty & Telemetry Tokens */
-  --sovereign-eu-bg: rgba(82, 196, 122, 0.14);
-  --sovereign-eu-ink: #6ee096;
-  --anycast-gap-bg: rgba(229, 169, 60, 0.15);
-  --anycast-gap-ink: #f2be5c;
-  --non-eu-bg: rgba(224, 90, 90, 0.15);
-  --non-eu-ink: #f38484;
-  --quantum-info-bg: rgba(88, 166, 220, 0.15);
-  --quantum-info-ink: #7ec4f2;
+  --sovereign-eu-bg: rgba(52, 211, 153, 0.12);
+  --sovereign-eu-ink: #4ade80;
+  --anycast-gap-bg: rgba(242, 190, 92, 0.12);
+  --anycast-gap-ink: #f0b84d;
+  --non-eu-bg: rgba(232, 90, 90, 0.12);
+  --non-eu-ink: #f06c6c;
+  --quantum-info-bg: rgba(94, 194, 230, 0.12);
+  --quantum-info-ink: #64b5e5;
 }
 
 @theme inline {
@@ -47,7 +47,6 @@
   --color-cobalt-bg: var(--quantum-info-bg);
   --color-cobalt-ink: var(--quantum-info-ink);
 
-  --font-serif: var(--font-geist), "Helvetica Neue", sans-serif;
   --font-sans: var(--font-geist), "Helvetica Neue", sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
   --font-grade: var(--font-archivo), "Helvetica Neue", sans-serif;
@@ -66,7 +65,7 @@
   }
 }
 
-/* Keep MapLibre canvas transparent so the deep-space starfield shines naturally behind Earth */
+/* Keep MapLibre canvas transparent so space/starfield renders cleanly behind Earth */
 .maplibregl-map,
 .maplibregl-map .maplibregl-canvas-container,
 .maplibregl-map .maplibregl-canvas {
@@ -74,10 +73,9 @@
 }
 
 .maplibregl-map .maplibregl-ctrl-attrib {
-  background: rgba(3, 6, 12, 0.55);
+  background: rgba(5, 7, 12, 0.65);
   color: rgba(148, 163, 184, 0.65);
   font-size: 10px;
-  backdrop-filter: blur(6px);
 }
 
 .maplibregl-map .maplibregl-ctrl-attrib a {
