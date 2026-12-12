@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "EgressMap Internal gRPC Ingestion Service (Module E: Playwright + autoconsent + RIPEstat + GLEIF + APScheduler)"
 requires-python = ">=3.14"
 dependencies = [
+    "egressmap-db",
     "apscheduler>=3.11.3",
     "grpcio>=1.86.0",
     "grpcio-tools>=1.86.0",
@@ -17,6 +18,9 @@ dependencies = [
     "structlog>=26.1.0",
     "valkey>=6.2.0",
 ]
+
+[tool.uv.sources]
+egressmap-db = { path = "../../libs/db" }
 
 [dependency-groups]
 dev = [
@@ -36,6 +40,9 @@ exclude = ["app/grpc/generated"]
 select = ["E", "F", "I", "UP", "B", "SIM", "ASYNC", "S"]
 ignore = ["S101"]
 
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["E501", "S104", "S105", "S106"]
+
 [tool.ty.environment]
 python-version = "3.14"
 
@@ -44,4 +51,5 @@ exclude = ["app/grpc/generated"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]

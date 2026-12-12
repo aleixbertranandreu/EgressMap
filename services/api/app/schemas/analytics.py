@@ -1,0 +1,110 @@
+from datetime import datetime
+
+from app.domain.analysis import Phase, RejectOutcome
+from app.domain.scoring import Category, Grade
+from app.schemas.base import ApiModel
+
+
+class DataMeta(ApiModel):
+    """Freshness and completeness of whatever the response was computed from."""
+
+    stale: bool
+    data_age_seconds: int | None
+    incomplete_sources: list[str]
+    sources: list[str]
+
+
+class AnalyticsSummary(DataMeta):
+    total_domains: int
+    scanned_domains: int
+    avg_score: int | None
+    eu_sovereign_pct: int | None
+    anycast_illusion_pct: int | None
+    non_eu_direct_pct: int | None
+
+
+class DomainSummaryRow(ApiModel):
+    domain: str
+    sector: str
+    score: int | None
+    grade: Grade | None
+    pre_consent_third_parties: int
+    post_reject_persisting: int | None
+    physical_eu_pct: int | None
+    legal_eu_pct: int | None
+    cloud_act_exposed: bool
+    cmp_name: str | None
+    reject_outcome: RejectOutcome
+    last_scanned_at: datetime | None
+
+
+class ScoreBreakdown(ApiModel):
+    """How the score was computed, so the number is never a black box."""
+
+    located_endpoints: int
+    eu_sovereign: int
+    eu_edge_us_parent: int
+    non_eu_direct: int
+    unlocated_endpoints: int
+    formula: str
+
+
+class EgressArc(ApiModel):
+    id: str
+    source_domain: str
+    target_domain: str
+    phase: Phase
+    source_coords: tuple[float, float] | None
+    target_coords: tuple[float, float]
+    ip: str
+    asn: str | None
+    asn_holder: str | None
+    physical_city: str | None
+    physical_country: str
+    legal_parent: str | None
+    legal_jurisdiction: str | None
+    lei: str | None
+    category: Category
+    requests: int
+    cookies_set: int
+    js_initiator: str | None
+    advice: str | None
+
+
+class DomainDossier(DataMeta):
+    domain: str
+    sector: str
+    origin_city: str | None
+    origin_country: str | None
+    origin_coords: tuple[float, float] | None
+    score: int | None
+    grade: Grade | None
+    breakdown: ScoreBreakdown
+    cmp_name: str | None
+    reject_outcome: RejectOutcome
+    last_scanned_at: datetime | None
+    arcs: list[EgressArc]
+
+
+class AnycastGapPoint(ApiModel):
+    sector: str
+    domains: int
+    physical_eu_pct: int
+    legal_eu_pct: int
+    gap_pct: int
+
+
+class AnycastGap(DataMeta):
+    points: list[AnycastGapPoint]
+
+
+class TrendPoint(ApiModel):
+    date: str
+    avg_score: int
+    domains: int
+    pre_consent_third_parties: int
+    unique_asns: int
+
+
+class Trends(DataMeta):
+    points: list[TrendPoint]

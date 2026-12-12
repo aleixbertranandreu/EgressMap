@@ -1,0 +1,5 @@
+{
+  "_comment": "ASN-holder organisation (normalised) -> legal name to search in GLEIF. Only entries verified against api.gleif.org (exact legal-name record, ACTIVE + ISSUED) belong here; unknown operators stay unresolved on purpose.",
+  "ovh sas": "OVH",
+  "facebook inc": "Meta Platforms, Inc."
+}

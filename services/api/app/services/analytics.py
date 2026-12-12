@@ -1,0 +1,249 @@
+"""Analytics use-cases: compute every number from stored observations, never from constants."""
+
+from collections import defaultdict
+from collections.abc import Iterable
+from datetime import UTC, date, datetime, timedelta
+from typing import cast
+
+from egressmap_db.models import Scan
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.config import Settings
+from app.domain.advice import advice_for
+from app.domain.analysis import (
+    Connection,
+    DomainAnalysis,
+    RejectOutcome,
+    analyse,
+    group_by_sector,
+    origin_of,
+)
+from app.domain.scoring import classify, grade, sovereignty_score
+from app.repositories import analytics as repo
+from app.schemas.analytics import (
+    AnalyticsSummary,
+    AnycastGap,
+    AnycastGapPoint,
+    DataMeta,
+    DomainDossier,
+    DomainSummaryRow,
+    EgressArc,
+    ScoreBreakdown,
+    TrendPoint,
+    Trends,
+)
+
+SOURCES = ["probe", "ripestat", "gleif"]
+FORMULA = (
+    "100 × Σ weight / located endpoints; "
+    "weight: EU_SOVEREIGN 1, EU_EDGE_US_PARENT 0.5, NON_EU_DIRECT 0"
+)
+
+
+def _mean(values: Iterable[int | None]) -> int | None:
+    present = [v for v in values if v is not None]
+    return round(sum(present) / len(present)) if present else None
+
+
+class AnalyticsService:
+    def __init__(self, db: AsyncSession, settings: Settings) -> None:
+        self._db, self._settings = db, settings
+
+    # ---- shared ----------------------------------------------------------------------------
+    async def _load(
+        self, only: str | None = None
+    ) -> tuple[list[DomainAnalysis], dict[str, list[Connection]], dict[str, Scan]]:
+        sectors = await repo.watched_domains(self._db)
+        scans = await repo.latest_scans(self._db, only)
+        conns = await repo.connections_for(self._db, scans)
+        analyses = [
+            analyse(
+                d,
+                sectors.get(d, "Other"),
+                conns.get(d, []),
+                cmp_name=s.cmp_name,
+                reject_outcome=cast(RejectOutcome, s.reject_outcome),
+            )
+            for d, s in scans.items()
+        ]
+        return analyses, conns, scans
+
+    def _meta(self, analyses: list[DomainAnalysis]) -> DataMeta:
+        scanned = [a.scanned_at for a in analyses if a.scanned_at]
+        age = int((datetime.now(UTC) - max(scanned)).total_seconds()) if scanned else None
+        incomplete = sorted({src for a in analyses for src in a.incomplete})
+        return DataMeta(
+            stale=age is None or age > self._settings.stale_after_seconds,
+            data_age_seconds=age,
+            incomplete_sources=incomplete,
+            sources=SOURCES,
+        )
+
+    # ---- endpoints -------------------------------------------------------------------------
+    async def summary(self) -> AnalyticsSummary:
+        analyses, _, _ = await self._load()
+        total = len(await repo.watched_domains(self._db))
+        return AnalyticsSummary(
+            **self._meta(analyses).model_dump(),
+            total_domains=total,
+            scanned_domains=len(analyses),
+            avg_score=_mean(a.score for a in analyses),
+            eu_sovereign_pct=_mean(a.eu_sovereign_pct for a in analyses),
+            anycast_illusion_pct=_mean(a.anycast_illusion_pct for a in analyses),
+            non_eu_direct_pct=_mean(a.non_eu_direct_pct for a in analyses),
+        )
+
+    async def ranking(
+        self,
+        *,
+        sector: str | None,
+        grade_filter: str | None,
+        q: str | None,
+        sort: str,
+        page: int,
+        limit: int,
+    ) -> tuple[list[DomainSummaryRow], int]:
+        analyses, _, _ = await self._load()
+        rows = [
+            a
+            for a in analyses
+            if (not sector or a.sector == sector)
+            and (not grade_filter or a.grade == grade_filter)
+            and (not q or q.lower() in a.domain)
+        ]
+        keys = {
+            "score": lambda a: (a.score is None, -(a.score or 0), a.domain),
+            "-score": lambda a: (a.score is None, a.score or 0, a.domain),
+            "domain": lambda a: (a.domain,),
+        }
+        rows.sort(key=keys.get(sort, keys["score"]))
+        total = len(rows)
+        window = rows[(page - 1) * limit : page * limit]
+        return [self._row(a) for a in window], total
+
+    @staticmethod
+    def _row(a: DomainAnalysis) -> DomainSummaryRow:
+        return DomainSummaryRow(
+            domain=a.domain,
+            sector=a.sector,
+            score=a.score,
+            grade=a.grade,
+            pre_consent_third_parties=a.pre_consent_third_parties,
+            post_reject_persisting=a.post_reject_persisting,
+            physical_eu_pct=a.physical_eu_pct,
+            legal_eu_pct=a.legal_eu_pct,
+            cloud_act_exposed=a.cloud_act_exposed,
+            cmp_name=a.cmp_name,
+            reject_outcome=a.reject_outcome,
+            last_scanned_at=a.scanned_at,
+        )
+
+    async def dossier(self, domain: str) -> DomainDossier | None:
+        analyses, conns, _ = await self._load(only=domain)
+        if not analyses:
+            return None
+        a, connections = analyses[0], conns.get(domain, [])
+        origin = origin_of(domain, connections)
+        src = (
+            (origin.lon, origin.lat)
+            if origin and origin.lat is not None and origin.lon is not None
+            else None
+        )
+        arcs = [
+            EgressArc(
+                id=f"{c.phase}:{c.host}:{c.ip}",
+                source_domain=domain,
+                target_domain=c.host,
+                phase=c.phase,
+                source_coords=src,
+                target_coords=(c.lon, c.lat),  # type: ignore[arg-type]
+                ip=c.ip,
+                asn=f"AS{c.asn}" if c.asn else None,
+                asn_holder=c.holder,
+                physical_city=c.city,
+                physical_country=c.country,  # type: ignore[arg-type]
+                legal_parent=c.parent_name if c.parent_known else None,
+                legal_jurisdiction=c.parent_country if c.parent_known else None,
+                lei=c.lei if c.parent_known else None,
+                category=category,
+                requests=c.requests,
+                cookies_set=c.cookies,
+                js_initiator=c.initiator,
+                advice=advice_for(domain, c),
+            )
+            for c in sorted(connections, key=lambda c: (c.phase, -c.requests, c.host))
+            if c.country and c.lat is not None and c.lon is not None
+            if (category := c.category) is not None
+        ]
+        pre_cats = [c.category for c in connections if c.phase == "pre_consent" and c.country]
+        return DomainDossier(
+            **self._meta(analyses).model_dump(),
+            domain=domain,
+            sector=a.sector,
+            origin_city=origin.city if origin else None,
+            origin_country=origin.country if origin else None,
+            origin_coords=src,
+            score=a.score,
+            grade=a.grade,
+            breakdown=ScoreBreakdown(
+                located_endpoints=len(pre_cats),
+                eu_sovereign=pre_cats.count("EU_SOVEREIGN"),
+                eu_edge_us_parent=pre_cats.count("EU_EDGE_US_PARENT"),
+                non_eu_direct=pre_cats.count("NON_EU_DIRECT"),
+                unlocated_endpoints=a.unlocated,
+                formula=FORMULA,
+            ),
+            cmp_name=a.cmp_name,
+            reject_outcome=a.reject_outcome,
+            last_scanned_at=a.scanned_at,
+            arcs=arcs,
+        )
+
+    async def anycast_gap(self) -> AnycastGap:
+        analyses, _, _ = await self._load()
+        points = []
+        for sector, items in sorted(group_by_sector(analyses).items()):
+            usable = [
+                a for a in items if a.physical_eu_pct is not None and a.legal_eu_pct is not None
+            ]
+            phys, legal = (
+                _mean(a.physical_eu_pct for a in usable),
+                _mean(a.legal_eu_pct for a in usable),
+            )
+            if phys is None or legal is None:
+                continue
+            points.append(
+                AnycastGapPoint(
+                    sector=sector, domains=len(usable), physical_eu_pct=phys,
+                    legal_eu_pct=legal, gap_pct=phys - legal,
+                )
+            )  # fmt: skip
+        return AnycastGap(**self._meta(analyses).model_dump(), points=points)
+
+    async def trends(self, days: int = 30) -> Trends:
+        analyses, _, _ = await self._load()
+        since = date.today() - timedelta(days=days)
+        by_day: dict[date, list[tuple[int | None, int, set[int]]]] = defaultdict(list)
+        for (domain, bucket), (_, conns) in (await repo.history(self._db, since)).items():
+            pre = [c for c in conns if c.phase == "pre_consent"]
+            value = sovereignty_score(classify(c.country, c.parent_country) for c in pre)
+            third = {c.host for c in pre if c.host != domain and not c.host.endswith("." + domain)}
+            by_day[bucket].append((value, len(third), {c.asn for c in pre if c.asn}))
+        points = []
+        for day in sorted(by_day):
+            scored = [v for v, _, _ in by_day[day] if v is not None]
+            if not scored:
+                continue
+            points.append(
+                TrendPoint(
+                    date=day.isoformat(),
+                    avg_score=round(sum(scored) / len(scored)),
+                    domains=len(by_day[day]),
+                    pre_consent_third_parties=sum(t for _, t, _ in by_day[day]),
+                    unique_asns=len(set().union(*(a for _, _, a in by_day[day]))),
+                )
+            )
+        return Trends(**self._meta(analyses).model_dump(), points=points)
+
+
+__all__ = ["AnalyticsService", "grade"]

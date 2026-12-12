@@ -8,59 +8,55 @@ on:
 
 jobs:
   proto-lint:
-    name: Protobuf Lint (Buf)
+    name: Protobuf lint (Buf)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: bufbuild/buf-setup-action@v1
       - run: buf lint proto
 
-  python-api:
-    name: API Lint, Typecheck & Tests (Python 3.14)
+  python:
+    name: ${{ matrix.service }} (lint, types, tests)
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [api, ingestion]
     defaults:
       run:
-        working-directory: services/api
+        working-directory: services/${{ matrix.service }}
+    services:
+      valkey:
+        image: valkey/valkey:9.2-alpine
+        ports: ["6390:6379"]
+    env:
+      TEST_VALKEY_URL: valkey://localhost:6390/15
     steps:
       - uses: actions/checkout@v4
+      # Real CockroachDB for the integration tests (the suites skip cleanly without it).
+      - name: Start CockroachDB
+        run: |
+          docker run -d --name crdb -p 26257:26257 cockroachdb/cockroach:v26.2.0 start-single-node --insecure
+          for i in $(seq 1 30); do
+            docker exec crdb cockroach sql --insecure -e "SELECT 1" >/dev/null 2>&1 && break
+            sleep 2
+          done
       - uses: astral-sh/setup-uv@v5
         with:
           python-version: "3.14"
       - run: uv sync --dev
+      - name: Generate gRPC stubs
+        run: |
+          mkdir -p app/grpc/generated && touch app/grpc/generated/__init__.py
+          uv run python -m grpc_tools.protoc -I../../proto --python_out=app/grpc/generated \
+            --pyi_out=app/grpc/generated --grpc_python_out=app/grpc/generated ../../proto/ingestion.proto
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run ty check
-      - run: |
-          if ls tests/test_*.py 1>/dev/null 2>&1; then
-            uv run pytest -v
-          else
-            echo "No pytest modules in services/api/tests yet (bootstrap phase)."
-          fi
-
-  python-ingestion:
-    name: Ingestion Lint, Typecheck & Tests (Python 3.14)
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: services/ingestion
-    steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
-        with:
-          python-version: "3.14"
-      - run: uv sync --dev
-      - run: uv run ruff check .
-      - run: uv run ruff format --check .
-      - run: uv run ty check
-      - run: |
-          if ls tests/test_*.py 1>/dev/null 2>&1; then
-            uv run pytest -v
-          else
-            echo "No pytest modules in services/ingestion/tests yet (bootstrap phase)."
-          fi
+      - run: uv run pytest -v
 
   web:
-    name: Web Lint & Typecheck (Next.js 16.5)
+    name: Web (lint, types, build)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -75,11 +71,15 @@ jobs:
           node-version: "22"
           cache: "pnpm"
           cache-dependency-path: apps/web/pnpm-lock.yaml
-      - run: pnpm install
+      - run: pnpm install --frozen-lockfile
       - run: pnpm lint
-      - run: |
-          if [ -f src/app/layout.tsx ]; then
-            pnpm typecheck
-          else
-            echo "No Next.js app pages yet (bootstrap phase)."
-          fi
+      - run: pnpm typecheck
+      - run: pnpm build
+
+  images:
+    name: Docker images build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cp .env.example .env
+      - run: docker compose build
