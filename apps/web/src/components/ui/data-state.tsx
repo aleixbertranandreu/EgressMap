@@ -1,4 +1,4 @@
-import { AlertTriangle, Clock, Inbox, Loader2, WifiOff } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import type { ReactNode } from "react";
 import type { DataMeta } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -13,39 +13,21 @@ interface DataNoticeProps {
   className?: string;
 }
 
-const ICON = {
-  loading: Loader2,
-  empty: Inbox,
-  offline: WifiOff,
-  error: AlertTriangle,
-} as const;
-
-/** Honest, neutral-charcoal empty / loading / error state block. */
+/** Open, unboxed editorial notice separated only by horizontal hairlines. */
 export function DataNotice({ kind, title, children, action, className }: DataNoticeProps) {
-  const Icon = ICON[kind];
-  const color =
-    kind === "offline" || kind === "error"
-      ? "text-amber-ink"
-      : kind === "loading"
-        ? "text-cobalt-ink"
-        : "text-muted";
-
   return (
     <div
       role={kind === "error" || kind === "offline" ? "alert" : "status"}
-      className={cn(
-        "flex flex-col items-center justify-center rounded-md border border-border bg-surface-solid px-6 py-14 text-center",
-        className,
-      )}
+      className={cn("border-y border-border py-14", className)}
     >
-      <div className={cn("inline-flex items-center gap-2 text-sm font-medium text-ink")}>
-        <Icon className={cn("size-4 shrink-0", color, kind === "loading" && "animate-spin")} />
-        <span>{title}</span>
+      <div className="max-w-lg space-y-2.5">
+        <div className="flex items-center gap-2 text-base font-medium text-ink">
+          {kind === "loading" ? <Loader2 className="size-4 animate-spin text-muted" /> : null}
+          <span>{title}</span>
+        </div>
+        {children ? <div className="text-sm leading-relaxed text-muted">{children}</div> : null}
+        {action ? <div className="pt-2">{action}</div> : null}
       </div>
-      {children ? (
-        <div className="mt-2 max-w-md text-xs leading-relaxed text-muted">{children}</div>
-      ) : null}
-      {action ? <div className="mt-5">{action}</div> : null}
     </div>
   );
 }
@@ -55,19 +37,14 @@ export function FreshnessNotice({ meta, className }: { meta: DataMeta; className
   if (!meta.stale && meta.incompleteSources.length === 0) return null;
   const parts: string[] = [];
   if (meta.stale && meta.dataAgeSeconds != null) {
-    parts.push(`Last updated ${formatAge(meta.dataAgeSeconds)} ago`);
+    parts.push(`Updated ${formatAge(meta.dataAgeSeconds)} ago`);
   }
   if (meta.incompleteSources.length > 0) {
-    parts.push(`Partial enrichment (${meta.incompleteSources.join(", ")})`);
+    parts.push(`Partial sources: ${meta.incompleteSources.join(", ")}`);
   }
   if (parts.length === 0) return null;
 
-  return (
-    <p className={cn("inline-flex items-center gap-1.5 text-xs text-amber-ink/90", className)}>
-      <Clock className="size-3 shrink-0" />
-      <span>{parts.join(" · ")}</span>
-    </p>
-  );
+  return <span className={cn("text-xs text-amber-ink", className)}>{parts.join(" · ")}</span>;
 }
 
 function formatAge(seconds: number): string {

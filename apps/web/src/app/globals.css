@@ -2,7 +2,6 @@
 @import "maplibre-gl/dist/maplibre-gl.css";
 
 @theme inline {
-  /* Neutral Obsidian-Charcoal Surface Ladder (Linear / Vercel / Cloudflare Radar calibration) */
   --color-canvas: var(--bg);
   --color-surface: var(--surface);
   --color-surface-solid: var(--surface-solid);
@@ -10,12 +9,10 @@
   --color-border: var(--border);
   --color-border-strong: var(--border-strong);
 
-  /* Neutral High-Contrast Typography Ink */
   --color-ink: var(--ink);
   --color-body: var(--body);
   --color-muted: var(--muted);
 
-  /* Semantic Telemetry Colors (Restrained, High Legibility on Neutral Charcoal) */
   --color-eu-ink: var(--eu-ink);
   --color-eu-bg: var(--eu-bg);
   --color-eu-border: var(--eu-border);
@@ -32,23 +29,30 @@
   --color-cobalt-bg: var(--cobalt-bg);
   --color-cobalt-border: var(--cobalt-border);
 
-  /* Font Stacks */
+  --color-grade-s: var(--grade-s);
+  --color-grade-a: var(--grade-a);
+  --color-grade-b: var(--grade-b);
+  --color-grade-c: var(--grade-c);
+  --color-grade-d: var(--grade-d);
+  --color-grade-f: var(--grade-f);
+
   --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
   --font-grade: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
 }
 
+/* Default Space Surface — keeps `/` (orbital landing) and `/login` intact */
 :root {
-  --bg: #09090b;
-  --surface: rgba(17, 17, 20, 0.94);
-  --surface-solid: #111114;
-  --subtle: #18181c;
-  --border: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(255, 255, 255, 0.16);
+  --bg: #05070c;
+  --surface: rgba(10, 14, 22, 0.92);
+  --surface-solid: #0a0e16;
+  --subtle: #121722;
+  --border: rgba(255, 255, 255, 0.1);
+  --border-strong: rgba(255, 255, 255, 0.2);
 
   --ink: #fafafa;
   --body: #d4d4d8;
-  --muted: #8a8a93;
+  --muted: #8a94a6;
 
   --eu-ink: #4ade80;
   --eu-bg: rgba(74, 222, 128, 0.1);
@@ -65,12 +69,59 @@
   --cobalt-ink: #60a5fa;
   --cobalt-bg: rgba(96, 165, 250, 0.1);
   --cobalt-border: rgba(96, 165, 250, 0.28);
+
+  --grade-s: #4ade80;
+  --grade-a: #34d399;
+  --grade-b: #60a5fa;
+  --grade-c: #f59e0b;
+  --grade-d: #fb923c;
+  --grade-f: #f87171;
+}
+
+/* Swiss Warm-Paper Surface — applied to all data, dossier, admin, and account subpages */
+.paper-surface {
+  color-scheme: light;
+  --bg: #f7f6f2;
+  --surface: #f7f6f2;
+  --surface-solid: #ffffff;
+  --subtle: #efede6;
+  --border: #e3e1da;
+  --border-strong: #c9c6bc;
+
+  --ink: #141413;
+  --body: #353430;
+  --muted: #6e6c65;
+
+  --eu-ink: #15803d;
+  --eu-bg: #eef7f0;
+  --eu-border: #bbf7d0;
+
+  --amber-ink: #b45309;
+  --amber-bg: #fdf6e9;
+  --amber-border: #fde68a;
+
+  --crimson-ink: #b91c1c;
+  --crimson-bg: #fdf2f2;
+  --crimson-border: #fecaca;
+
+  --cobalt-ink: #1d4ed8;
+  --cobalt-bg: #eff6ff;
+  --cobalt-border: #bfdbfe;
+
+  --grade-s: #15803d;
+  --grade-a: #047857;
+  --grade-b: #1d4ed8;
+  --grade-c: #b45309;
+  --grade-d: #c2410c;
+  --grade-f: #b91c1c;
+
+  background-color: var(--bg);
+  color: var(--body);
 }
 
 html {
   background-color: var(--bg);
   color: var(--body);
-  color-scheme: dark;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
 }

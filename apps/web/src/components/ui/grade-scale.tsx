@@ -6,7 +6,7 @@ interface GradeBadgeProps {
   className?: string;
 }
 
-/** Pure typographic grade indicator — zero box, border, or pill behind the letter. */
+/** Pure typographic grade letter — zero box, gradient, or glow. */
 export function GradeBadge({ grade, className }: GradeBadgeProps) {
   const meta = GRADE_META[grade];
   return (
@@ -27,13 +27,13 @@ interface GradeSpectrumBarProps {
   className?: string;
 }
 
-/** Precision 6-step S -> F scale bar with restrained directional highlight on the active tier. */
+/** Completely flat, matte 6-step S -> F architectural scale — zero gradients, zero glow. */
 export function GradeSpectrumBar({ grade, className }: GradeSpectrumBarProps) {
   return (
     <div
       role="img"
       aria-label={`Sovereignty grade ${grade} on a scale from S to F`}
-      className={cn("grid grid-cols-6 gap-1.5", className)}
+      className={cn("grid grid-cols-6 gap-2", className)}
     >
       {GRADES.map((item) => {
         const meta = GRADE_META[item];
@@ -41,18 +41,12 @@ export function GradeSpectrumBar({ grade, className }: GradeSpectrumBarProps) {
 
         return (
           <div key={item} className="space-y-1.5">
-            <div
-              className="h-1 rounded-[1px] transition-all"
-              style={{
-                backgroundColor: isActive ? meta.hex : "rgba(255, 255, 255, 0.08)",
-                boxShadow: isActive ? meta.barGlow : "none",
-              }}
-            />
-            <div className="flex items-center justify-between px-0.5">
+            <div className={cn("h-[3px]", isActive ? meta.barClass : "bg-border")} />
+            <div className="flex items-baseline justify-between">
               <span
                 className={cn(
-                  "font-grade text-[11px] leading-none font-bold",
-                  isActive ? meta.textClass : "text-muted/45",
+                  "font-grade text-xs leading-none font-bold",
+                  isActive ? meta.textClass : "text-muted/55",
                 )}
               >
                 {item}
