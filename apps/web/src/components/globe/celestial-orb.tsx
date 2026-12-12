@@ -39,7 +39,7 @@ export function CelestialOrb({ mode, onToggle, interactive = true, className }: 
               priority
               unoptimized
               draggable={false}
-              className="relative size-full select-none object-contain mix-blend-screen transition-transform duration-300 ease-out group-hover:scale-105"
+              className="relative size-full select-none object-contain transition-transform duration-300 ease-out group-hover:scale-105"
             />
           </motion.div>
         ) : (

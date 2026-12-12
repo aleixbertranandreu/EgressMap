@@ -75,6 +75,7 @@ export function OrbitalLanding() {
         orbitSpeedDegPerSec={0.8}
         showCelestialBody
         interactiveCelestial
+        showAttribution={false}
         onCenterChange={handleCenterChange}
         className="absolute inset-0 size-full"
       />
