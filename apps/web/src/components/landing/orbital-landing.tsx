@@ -70,8 +70,8 @@ export function OrbitalLanding() {
       <OrbitalGlobeDynamic
         arcs={sampleArcs}
         initialCenter={[8, 34]}
-        initialZoom={2.05}
-        viewportPaddingBottom={215}
+        initialZoom={2.35}
+        viewportPaddingBottom={225}
         autoRotate={orbiting}
         orbitSpeedDegPerSec={0.8}
         showCelestialBody
@@ -81,13 +81,13 @@ export function OrbitalLanding() {
         className="absolute inset-0 size-full"
       />
 
-      {/* Calm bottom horizon fade — soft luminous indigo in Day, deep night blue in Night */}
+      {/* Calm bottom horizon fade — soft neutral sunlit slate in Day, deep night in Night */}
       <div
         aria-hidden="true"
         className={cn(
           "pointer-events-none absolute inset-x-0 bottom-0 z-10 h-[40vh] transition-colors duration-700",
           isDay
-            ? "bg-gradient-to-t from-[#193152]/90 via-[#1f3d66]/42 to-transparent"
+            ? "bg-gradient-to-t from-[#22262f]/90 via-[#2a2f3a]/40 to-transparent"
             : "bg-gradient-to-t from-[#0a101d]/90 via-[#0a101d]/40 to-transparent",
         )}
       />
@@ -151,7 +151,7 @@ export function OrbitalLanding() {
             className={cn(
               "flex items-center gap-2 rounded-full border p-1.5 pl-4 backdrop-blur-md transition-colors",
               isDay
-                ? "border-white/28 bg-[#183152]/72 focus-within:border-white/50"
+                ? "border-white/25 bg-[#232730]/74 focus-within:border-white/48"
                 : "border-white/20 bg-[#0d1526]/78 focus-within:border-white/40",
             )}
           >

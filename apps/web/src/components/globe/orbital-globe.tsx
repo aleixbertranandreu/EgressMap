@@ -83,13 +83,13 @@ const DAY_EARTH_STYLE: StyleSpecification = {
     type: "globe",
   },
   sky: {
-    "sky-color": "rgba(31, 60, 102, 0)",
-    "horizon-color": "#7bbcff",
-    "fog-color": "#2f5d96",
-    "sky-horizon-blend": 0.48,
-    "horizon-fog-blend": 0.58,
-    "fog-ground-blend": 0.32,
-    "atmosphere-blend": 0.9,
+    "sky-color": "rgba(42, 47, 58, 0)",
+    "horizon-color": "#9ec4e8",
+    "fog-color": "#3d4c63",
+    "sky-horizon-blend": 0.45,
+    "horizon-fog-blend": 0.56,
+    "fog-ground-blend": 0.3,
+    "atmosphere-blend": 0.86,
   },
   sources: {
     "earth-day": {
@@ -456,17 +456,17 @@ export function OrbitalGlobe({
     <div
       className={cn(
         "relative overflow-hidden transition-colors duration-700",
-        isDay ? "bg-[#21416e]" : "bg-[#0a101d]",
+        isDay ? "bg-[#2b303a]" : "bg-[#0a101d]",
         className,
       )}
     >
-      {/* Orbital space backdrop: luminous soft sapphire with fewer stars in Day, clear starry night in Night */}
+      {/* Orbital space backdrop: calm neutral sunlit twilight with subtle stars in Day, deep starry night in Night */}
       <Starfield density={isDay ? 68 : 240} className={isDay ? "opacity-42" : "opacity-95"} />
 
       {isDay ? (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_86%_16%,rgba(255,232,175,0.36)_0%,rgba(88,146,214,0.44)_30%,rgba(44,88,146,0.52)_62%,rgba(26,51,88,0.84)_100%)]"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_86%_16%,rgba(255,236,192,0.28)_0%,rgba(120,132,150,0.26)_28%,rgba(54,60,72,0.48)_60%,rgba(34,38,46,0.86)_100%)]"
         />
       ) : (
         <div
