@@ -16,5 +16,6 @@ export async function generateMetadata({ params }: DomainPageProps): Promise<Met
 
 export default async function DomainDossierPage({ params }: DomainPageProps) {
   const { domain } = await params;
-  return <DomainDossierView domain={decodeURIComponent(domain)} />;
+  const decoded = decodeURIComponent(domain);
+  return <DomainDossierView key={decoded} domain={decoded} />;
 }

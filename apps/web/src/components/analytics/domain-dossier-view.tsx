@@ -7,10 +7,10 @@ import { useRouter } from "next/navigation";
 import { type FormEvent, useMemo, useState } from "react";
 import { OrbitalGlobeDynamic } from "@/components/globe/orbital-globe-dynamic";
 import { DataNotice, FreshnessNotice } from "@/components/ui/data-state";
-import { GradeSpectrumBar } from "@/components/ui/grade-scale";
+import { GradeBadge, GradeSpectrumBar } from "@/components/ui/grade-scale";
 import { DOT_COLOR } from "@/components/ui/sovereignty-category";
 import { ApiRequestError, getStoredAccessToken } from "@/lib/api/client";
-import { useDomainDossier } from "@/lib/api/hooks";
+import { useAnalyticsDomains, useDomainDossier } from "@/lib/api/hooks";
 import { followRun, startDomainScan } from "@/lib/api/stream";
 import { GRADE_META } from "@/lib/grades";
 import type { EgressArc, RejectOutcome, ScanPhase, SovereigntyCategory } from "@/lib/types";
@@ -49,7 +49,12 @@ export function DomainDossierView({ domain }: DomainDossierViewProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const query = useDomainDossier(domain);
+  const domainsListQuery = useAnalyticsDomains(25);
   const dossier = query.data;
+  const scannedSites = useMemo(
+    () => (domainsListQuery.data ?? []).filter((row) => row.grade !== null),
+    [domainsListQuery.data],
+  );
 
   const [phase, setPhase] = useState<ScanPhase>("pre_consent");
   const [viewMode, setViewMode] = useState<ViewMode>("grouped");
@@ -172,7 +177,16 @@ export function DomainDossierView({ domain }: DomainDossierViewProps) {
     setScan({ running: true, message: "Queuing scan…" });
     try {
       const { runId } = await startDomainScan(`https://${domain}`);
-      await followRun(runId, (event) => setScan({ running: true, message: event.message }));
+      await followRun(runId, (event) => {
+        setScan({ running: true, message: event.message });
+        if (
+          event.stage.startsWith("stored:") ||
+          event.stage.startsWith("gleif:") ||
+          event.finished
+        ) {
+          void queryClient.invalidateQueries({ queryKey: ["analytics"] });
+        }
+      });
       await queryClient.invalidateQueries({ queryKey: ["analytics"] });
       setScan({ running: false, message: null });
     } catch (err) {
@@ -415,6 +429,57 @@ export function DomainDossierView({ domain }: DomainDossierViewProps) {
                 </div>
               </div>
             </div>
+
+            {/* Live Switcher for Previously Scanned Sites */}
+            {scannedSites.length > 1 ? (
+              <div className="space-y-2 border-t border-border pt-5">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="font-medium text-ink">Scanned domains</span>
+                  {query.isFetching ? (
+                    <span className="font-mono text-cobalt-ink">Updating…</span>
+                  ) : (
+                    <span className="font-mono text-muted tabular-nums">{scannedSites.length}</span>
+                  )}
+                </div>
+                <div className="max-h-40 space-y-0.5 overflow-y-auto">
+                  {scannedSites.map((site) => {
+                    const isCurrent = site.domain === dossier.domain;
+                    return (
+                      <button
+                        key={site.domain}
+                        type="button"
+                        onClick={() => {
+                          if (isCurrent) {
+                            query.refetch();
+                            return;
+                          }
+                          void queryClient.invalidateQueries({
+                            queryKey: ["analytics", "domain-map", site.domain],
+                          });
+                          router.push(`/domains/${encodeURIComponent(site.domain)}`);
+                        }}
+                        className={cn(
+                          "flex w-full cursor-pointer items-center justify-between rounded-[4px] px-2 py-1.5 text-left text-xs transition-colors",
+                          isCurrent
+                            ? "bg-subtle font-medium text-ink"
+                            : "text-muted hover:bg-subtle/60 hover:text-ink",
+                        )}
+                      >
+                        <span className="flex min-w-0 items-center gap-2">
+                          {site.grade ? (
+                            <GradeBadge grade={site.grade} className="text-xs" />
+                          ) : null}
+                          <span className="truncate font-mono">{site.domain}</span>
+                        </span>
+                        <span className="font-mono text-[11px] tabular-nums">
+                          {site.score ?? "—"}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : null}
           </div>
 
           {/* Pinned Actions at Bottom of Spine */}

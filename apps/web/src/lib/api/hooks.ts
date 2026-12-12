@@ -1,6 +1,6 @@
 "use client";
 
-import { type UseQueryResult, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, type UseQueryResult, useQuery } from "@tanstack/react-query";
 import { ApiRequestError, fetchApiJson } from "@/lib/api/client";
 import type {
   AnalyticsSummary,
@@ -17,6 +17,7 @@ import type {
 export interface ApiState<T> {
   data: T | undefined;
   isLoading: boolean;
+  isFetching: boolean;
   /** `not_found` for 404s (e.g. a domain never scanned); `offline` when the API is unreachable. */
   error: "not_found" | "offline" | "error" | null;
   refetch: () => void;
@@ -34,17 +35,31 @@ function toState<T>(query: UseQueryResult<T, Error>): ApiState<T> {
   return {
     data: query.data,
     isLoading: query.isLoading,
+    isFetching: query.isFetching,
     error,
     refetch: () => void query.refetch(),
   };
 }
 
-function useApi<T>(queryKey: readonly unknown[], path: string, enabled = true): ApiState<T> {
+interface UseApiOptions {
+  enabled?: boolean;
+  keepPrevious?: boolean;
+}
+
+function useApi<T>(
+  queryKey: readonly unknown[],
+  path: string,
+  options: UseApiOptions = {},
+): ApiState<T> {
+  const { enabled = true, keepPrevious = false } = options;
   return toState(
     useQuery<T, Error>({
       queryKey,
       queryFn: () => fetchApiJson<T>(path),
-      staleTime: 30_000,
+      staleTime: 0,
+      refetchOnMount: "always",
+      refetchOnWindowFocus: true,
+      placeholderData: keepPrevious ? keepPreviousData : undefined,
       retry: (count, err) => !(err instanceof ApiRequestError) && count < 1,
       enabled,
     }),
@@ -60,11 +75,14 @@ export const useAnalyticsDomains = (limit = 100) =>
     `/analytics/domains?page=1&limit=${limit}`,
   );
 
-export const useDomainDossier = (domain: string | null) =>
+export const useDomainDossier = (domain: string | null, options?: { keepPrevious?: boolean }) =>
   useApi<DomainDossier>(
     ["analytics", "domain-map", domain],
     `/analytics/domains/${encodeURIComponent(domain ?? "")}/map`,
-    domain !== null,
+    {
+      enabled: domain !== null,
+      keepPrevious: options?.keepPrevious ?? false,
+    },
   );
 
 export const useAnycastGap = () =>

@@ -42,7 +42,7 @@ export function DashboardWorkbench() {
     [domainsQuery.data],
   );
   const activeDomain = selectedDomain ?? ranked[0]?.domain ?? null;
-  const dossierQuery = useDomainDossier(activeDomain);
+  const dossierQuery = useDomainDossier(activeDomain, { keepPrevious: true });
   const dossier = dossierQuery.data;
   const arcs = dossier?.arcs;
 
@@ -200,7 +200,11 @@ export function DashboardWorkbench() {
               rows={domainsQuery.data ?? []}
               activeDomain={activeDomain}
               onSelectDomain={(domain) => {
-                setSelectedDomain(domain);
+                if (domain === activeDomain) {
+                  dossierQuery.refetch();
+                } else {
+                  setSelectedDomain(domain);
+                }
                 setSelectedArcId(null);
               }}
             />
@@ -222,13 +226,18 @@ export function DashboardWorkbench() {
               </div>
 
               {activeDomain ? (
-                <Link
-                  href={`/domains/${encodeURIComponent(activeDomain)}`}
-                  className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-cobalt-ink hover:underline"
-                >
-                  Full report
-                  <ArrowUpRight className="size-3.5" />
-                </Link>
+                <div className="flex shrink-0 items-center gap-3">
+                  {dossierQuery.isFetching ? (
+                    <span className="font-mono text-[11px] text-cobalt-ink">Updating…</span>
+                  ) : null}
+                  <Link
+                    href={`/domains/${encodeURIComponent(activeDomain)}`}
+                    className="inline-flex items-center gap-1 text-xs font-medium text-cobalt-ink hover:underline"
+                  >
+                    Full report
+                    <ArrowUpRight className="size-3.5" />
+                  </Link>
+                </div>
               ) : null}
             </div>
 
