@@ -3,8 +3,19 @@ import type { paths } from "./schema";
 
 const ACCESS_TOKEN_KEY = "egressmap_access_token";
 const REFRESH_TOKEN_KEY = "egressmap_refresh_token";
-const USER_EMAIL_KEY = "egressmap_user_email";
+const SESSION_KEY = "egressmap_auth_session";
 const AUTH_CHANGE_EVENT = "egressmap:auth-change";
+
+export interface StoredAuthSession {
+  userId: string;
+  email: string;
+  role: "user" | "admin";
+  expiresAt: number;
+  isPreview: boolean;
+}
+
+let cachedSessionRaw: string | null = null;
+let cachedSessionParsed: StoredAuthSession | null = null;
 
 export function getApiBaseUrl(): string {
   if (typeof window === "undefined") {
@@ -29,20 +40,44 @@ export function getStoredRefreshToken(): string | null {
   return window.sessionStorage.getItem(REFRESH_TOKEN_KEY);
 }
 
-export function getStoredUserEmail(): string | null {
+export function getStoredSession(): StoredAuthSession | null {
   if (typeof window === "undefined") return null;
-  return window.sessionStorage.getItem(USER_EMAIL_KEY);
+  const raw = window.sessionStorage.getItem(SESSION_KEY);
+  if (raw === cachedSessionRaw) {
+    return cachedSessionParsed;
+  }
+  cachedSessionRaw = raw;
+  if (!raw) {
+    cachedSessionParsed = null;
+    return null;
+  }
+  try {
+    cachedSessionParsed = JSON.parse(raw) as StoredAuthSession;
+    return cachedSessionParsed;
+  } catch {
+    cachedSessionParsed = null;
+    return null;
+  }
 }
 
-export function setStoredTokens(accessToken: string, refreshToken?: string, email?: string): void {
+export function getStoredUserEmail(): string | null {
+  return getStoredSession()?.email ?? null;
+}
+
+export function setStoredSession(
+  accessToken: string,
+  refreshToken: string | undefined,
+  session: StoredAuthSession,
+): void {
   if (typeof window === "undefined") return;
   window.sessionStorage.setItem(ACCESS_TOKEN_KEY, accessToken);
   if (refreshToken) {
     window.sessionStorage.setItem(REFRESH_TOKEN_KEY, refreshToken);
   }
-  if (email) {
-    window.sessionStorage.setItem(USER_EMAIL_KEY, email);
-  }
+  const serialized = JSON.stringify(session);
+  window.sessionStorage.setItem(SESSION_KEY, serialized);
+  cachedSessionRaw = serialized;
+  cachedSessionParsed = session;
   window.dispatchEvent(new Event(AUTH_CHANGE_EVENT));
 }
 
@@ -50,7 +85,9 @@ export function clearStoredTokens(): void {
   if (typeof window === "undefined") return;
   window.sessionStorage.removeItem(ACCESS_TOKEN_KEY);
   window.sessionStorage.removeItem(REFRESH_TOKEN_KEY);
-  window.sessionStorage.removeItem(USER_EMAIL_KEY);
+  window.sessionStorage.removeItem(SESSION_KEY);
+  cachedSessionRaw = null;
+  cachedSessionParsed = null;
   window.dispatchEvent(new Event(AUTH_CHANGE_EVENT));
 }
 
@@ -65,6 +102,9 @@ export function subscribeAuthChange(listener: () => void): () => void {
 }
 
 async function tryRefreshAccessToken(): Promise<string | null> {
+  const session = getStoredSession();
+  if (session?.isPreview) return null;
+
   const refreshToken = getStoredRefreshToken();
   if (!refreshToken) return null;
 
@@ -83,7 +123,14 @@ async function tryRefreshAccessToken(): Promise<string | null> {
     }
     const payload = (await res.json()) as { access_token?: string; refresh_token?: string };
     if (!payload.access_token) return null;
-    setStoredTokens(payload.access_token, payload.refresh_token ?? refreshToken);
+    if (session) {
+      setStoredSession(payload.access_token, payload.refresh_token ?? refreshToken, {
+        ...session,
+        expiresAt: Date.now() + 15 * 60 * 1000,
+      });
+    } else {
+      window.sessionStorage.setItem(ACCESS_TOKEN_KEY, payload.access_token);
+    }
     return payload.access_token;
   } catch {
     return null;
@@ -91,11 +138,12 @@ async function tryRefreshAccessToken(): Promise<string | null> {
 }
 
 export async function logoutSession(): Promise<void> {
+  const session = getStoredSession();
   const refreshToken = getStoredRefreshToken();
   const accessToken = getStoredAccessToken();
   clearStoredTokens();
 
-  if (!refreshToken && !accessToken) return;
+  if (session?.isPreview || (!refreshToken && !accessToken)) return;
 
   try {
     await fetch(`${getApiBaseUrl()}/auth/logout`, {
@@ -135,9 +183,10 @@ export async function fetchApiJson<T>(path: string, init?: RequestInit): Promise
     }
   };
 
-  let res = await runRequest(getStoredAccessToken());
+  const session = getStoredSession();
+  const activeToken = session?.isPreview ? null : getStoredAccessToken();
+  let res = await runRequest(activeToken);
 
-  // Automatically attempt one refresh rotation on 401 for non-auth endpoints
   if (res.status === 401 && !path.startsWith("/auth/")) {
     const nextToken = await tryRefreshAccessToken();
     if (nextToken) {
