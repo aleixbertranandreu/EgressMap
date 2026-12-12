@@ -96,45 +96,51 @@ export function AuthCard() {
         className="pointer-events-none absolute inset-0 size-full"
       />
 
-      {/* Serene atmospheric vignette so the form floats effortlessly over Earth */}
+      {/* Atmospheric vignette keeping contrast crisp over Earth */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 z-10 bg-[radial-gradient(circle_at_50%_48%,rgba(3,6,12,0.48)_0%,rgba(3,6,12,0.78)_62%,rgba(3,6,12,0.92)_100%)]"
+        className="pointer-events-none absolute inset-0 z-10 bg-[radial-gradient(circle_at_50%_48%,rgba(5,7,12,0.52)_0%,rgba(5,7,12,0.8)_62%,rgba(5,7,12,0.94)_100%)]"
       />
 
-      {/* Minimalist floating auth surface */}
+      {/* Architectural Auth Panel */}
       <motion.section
-        initial={{ opacity: 0, y: 8 }}
+        initial={{ opacity: 0, y: 6 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.35, ease: "easeOut" }}
-        className="relative z-20 w-full max-w-[400px] rounded-2xl border border-white/12 bg-[#040812]/70 px-8 py-8 backdrop-blur-xl"
+        transition={{ duration: 0.22, ease: "easeOut" }}
+        className="relative z-20 w-full max-w-[392px] rounded-lg border border-white/12 bg-[#060911]/86 px-7 py-7 backdrop-blur-md"
       >
         {session ? (
           <div className="space-y-6">
             <div className="space-y-1.5">
-              <p className="font-mono text-[11px] tracking-[0.14em] text-muted uppercase">
-                Active Session
-              </p>
-              <h1 className="text-2xl font-medium tracking-[-0.03em] text-ink">{session.email}</h1>
-              <p className="font-mono text-xs text-muted">
-                Role:{" "}
-                <span className={session.role === "admin" ? "text-cobalt-ink" : "text-eu-ink"}>
+              <div className="flex items-center gap-2 text-xs text-muted">
+                <BrandMark className="size-4" />
+                <span>Signed in</span>
+              </div>
+              <h1 className="truncate font-mono text-base font-medium text-ink">{session.email}</h1>
+              <p className="text-xs text-muted">
+                Role{" "}
+                <span
+                  className={cn(
+                    "font-medium capitalize",
+                    session.role === "admin" ? "text-cobalt-ink" : "text-eu-ink",
+                  )}
+                >
                   {session.role}
                 </span>
               </p>
             </div>
 
-            <div className="flex flex-col gap-2.5">
+            <div className="flex flex-col gap-2">
               <Link
                 href={session.role === "admin" ? "/admin" : "/dashboard"}
-                className="inline-flex items-center justify-center gap-2 rounded-full bg-ink py-2.5 text-[13px] font-medium text-[#03060c] transition-opacity hover:opacity-90"
+                className="inline-flex items-center justify-center gap-2 rounded-md bg-ink py-2.5 text-xs font-medium text-[#05070c] transition-opacity hover:opacity-90"
               >
                 Continue to {session.role === "admin" ? "Admin" : "Analytics"}
                 <ArrowRight className="size-3.5" />
               </Link>
               <Link
                 href="/account"
-                className="inline-flex items-center justify-center rounded-full border border-white/15 py-2.5 text-[13px] font-medium text-ink transition-colors hover:border-white/35"
+                className="inline-flex items-center justify-center rounded-md border border-white/14 py-2.5 text-xs font-medium text-ink transition-colors hover:border-white/30"
               >
                 Account settings
               </Link>
@@ -143,7 +149,7 @@ export function AuthCard() {
                 onClick={() => {
                   void logoutSession();
                 }}
-                className="mt-1 cursor-pointer text-center font-mono text-xs text-muted transition-colors hover:text-ink"
+                className="mt-1 cursor-pointer text-center text-xs text-muted transition-colors hover:text-ink"
               >
                 Sign out
               </button>
@@ -153,14 +159,9 @@ export function AuthCard() {
           <>
             <header className="space-y-5">
               <div className="space-y-2">
-                <div className="flex items-center gap-2">
-                  <BrandMark className="size-5" />
-                  <p className="font-mono text-[10.5px] tracking-[0.16em] text-muted uppercase">
-                    EgressMap Access
-                  </p>
-                </div>
-                <h1 className="text-[1.75rem] leading-tight font-medium tracking-[-0.03em] text-ink">
-                  {mode === "login" ? "Welcome back" : "Create account"}
+                <BrandMark className="size-5" />
+                <h1 className="text-[1.6rem] leading-tight font-medium tracking-[-0.03em] text-ink">
+                  {mode === "login" ? "Sign in to EgressMap" : "Create your account"}
                 </h1>
               </div>
 
@@ -175,7 +176,7 @@ export function AuthCard() {
                   aria-selected={mode === "login"}
                   onClick={() => switchMode("login")}
                   className={cn(
-                    "-mb-px cursor-pointer border-b-2 pb-2.5 text-sm font-medium transition-colors",
+                    "-mb-px cursor-pointer border-b-2 pb-2.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
                     mode === "login"
                       ? "border-ink text-ink"
                       : "border-transparent text-muted hover:text-body",
@@ -189,7 +190,7 @@ export function AuthCard() {
                   aria-selected={mode === "register"}
                   onClick={() => switchMode("register")}
                   className={cn(
-                    "-mb-px cursor-pointer border-b-2 pb-2.5 text-sm font-medium transition-colors",
+                    "-mb-px cursor-pointer border-b-2 pb-2.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
                     mode === "register"
                       ? "border-ink text-ink"
                       : "border-transparent text-muted hover:text-body",
@@ -202,10 +203,7 @@ export function AuthCard() {
 
             <form onSubmit={handleSubmit} className="mt-6 space-y-4">
               <div className="space-y-1.5">
-                <label
-                  htmlFor="auth-email"
-                  className="block font-mono text-[11px] tracking-[0.06em] text-muted uppercase"
-                >
+                <label htmlFor="auth-email" className="block text-xs font-medium text-body">
                   Email
                 </label>
                 <input
@@ -216,15 +214,12 @@ export function AuthCard() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="name@domain.eu"
-                  className="w-full rounded-lg border border-white/12 bg-black/35 px-3.5 py-2.5 text-sm text-ink placeholder:text-muted/60 transition-colors focus:border-white/40 focus:outline-none"
+                  className="w-full rounded-md border border-white/12 bg-[#05070c]/85 px-3 py-2 text-sm text-ink placeholder:text-muted/60 transition-colors focus:border-white/35 focus:outline-none"
                 />
               </div>
 
               <div className="space-y-1.5">
-                <label
-                  htmlFor="auth-password"
-                  className="block font-mono text-[11px] tracking-[0.06em] text-muted uppercase"
-                >
+                <label htmlFor="auth-password" className="block text-xs font-medium text-body">
                   Password
                 </label>
                 <div className="relative">
@@ -237,7 +232,7 @@ export function AuthCard() {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••••••"
-                    className="w-full rounded-lg border border-white/12 bg-black/35 py-2.5 pr-10 pl-3.5 text-sm text-ink placeholder:text-muted/60 transition-colors focus:border-white/40 focus:outline-none"
+                    className="w-full rounded-md border border-white/12 bg-[#05070c]/85 py-2 pr-10 pl-3 text-sm text-ink placeholder:text-muted/60 transition-colors focus:border-white/35 focus:outline-none"
                   />
                   <button
                     type="button"
@@ -255,7 +250,7 @@ export function AuthCard() {
                   <div className="space-y-1.5">
                     <label
                       htmlFor="auth-confirm-password"
-                      className="block font-mono text-[11px] tracking-[0.06em] text-muted uppercase"
+                      className="block text-xs font-medium text-body"
                     >
                       Confirm password
                     </label>
@@ -268,36 +263,36 @@ export function AuthCard() {
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       placeholder="••••••••••••"
-                      className="w-full rounded-lg border border-white/12 bg-black/35 px-3.5 py-2.5 text-sm text-ink placeholder:text-muted/60 transition-colors focus:border-white/40 focus:outline-none"
+                      className="w-full rounded-md border border-white/12 bg-[#05070c]/85 px-3 py-2 text-sm text-ink placeholder:text-muted/60 transition-colors focus:border-white/35 focus:outline-none"
                     />
                   </div>
 
-                  <ul className="space-y-1 pt-0.5 font-mono text-[11px]">
+                  <ul className="space-y-1 pt-0.5 text-xs">
                     <li
                       className={cn(
                         "flex items-center gap-2 transition-colors",
-                        hasMinLength ? "text-eu-ink" : "text-muted/75",
+                        hasMinLength ? "text-eu-ink" : "text-muted/80",
                       )}
                     >
-                      <Check className="size-3" />
+                      <Check className="size-3.5" />
                       At least 8 characters
                     </li>
                     <li
                       className={cn(
                         "flex items-center gap-2 transition-colors",
-                        hasNumber ? "text-eu-ink" : "text-muted/75",
+                        hasNumber ? "text-eu-ink" : "text-muted/80",
                       )}
                     >
-                      <Check className="size-3" />
+                      <Check className="size-3.5" />
                       Includes a number
                     </li>
                     <li
                       className={cn(
                         "flex items-center gap-2 transition-colors",
-                        passwordsMatch ? "text-eu-ink" : "text-muted/75",
+                        passwordsMatch ? "text-eu-ink" : "text-muted/80",
                       )}
                     >
-                      <Check className="size-3" />
+                      <Check className="size-3.5" />
                       Passwords match
                     </li>
                   </ul>
@@ -307,7 +302,10 @@ export function AuthCard() {
               {statusMessage ? (
                 <p
                   role={isError ? "alert" : "status"}
-                  className={cn("font-mono text-xs", isError ? "text-crimson-ink" : "text-eu-ink")}
+                  className={cn(
+                    "text-xs leading-relaxed",
+                    isError ? "text-crimson-ink" : "text-eu-ink",
+                  )}
                 >
                   {statusMessage}
                 </p>
@@ -316,7 +314,7 @@ export function AuthCard() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="mt-2 inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-ink py-2.5 text-[13px] font-medium text-[#03060c] transition-opacity hover:opacity-90 disabled:opacity-50"
+                className="mt-2 inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-md bg-ink py-2.5 text-xs font-medium text-[#05070c] transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {submitting ? "Authenticating…" : mode === "login" ? "Sign in" : "Create account"}
                 {!submitting ? <ArrowRight className="size-3.5" /> : null}

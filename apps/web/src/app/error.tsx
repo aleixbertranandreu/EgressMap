@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { Starfield } from "@/components/globe/starfield";
 
 interface ErrorBoundaryProps {
   error: Error & { digest?: string };
@@ -10,33 +9,29 @@ interface ErrorBoundaryProps {
 
 export default function GlobalErrorPage({ error, reset }: ErrorBoundaryProps) {
   return (
-    <main className="relative flex min-h-[calc(100dvh-68px)] items-center justify-center overflow-hidden px-6 text-center">
-      <Starfield density={180} />
-
-      <div className="relative z-10 max-w-md space-y-4 rounded-2xl border border-border-strong bg-surface p-7 backdrop-blur-md">
-        <p className="font-mono text-[11px] tracking-[0.18em] text-crimson-ink uppercase">
-          Telemetry Fault
-        </p>
-        <h1 className="font-serif text-3xl font-normal text-ink">Something drifted off course.</h1>
-        <p className="font-mono text-xs text-muted">
+    <main className="flex min-h-[calc(100dvh-56px)] items-center justify-center bg-canvas px-6">
+      <section className="w-full max-w-md space-y-4 rounded-lg border border-white/10 bg-surface-solid p-7">
+        <p className="text-xs font-medium text-crimson-ink">Application error</p>
+        <h1 className="text-xl font-medium tracking-[-0.025em] text-ink">Something went wrong</h1>
+        <p className="font-mono text-xs leading-relaxed text-muted">
           {error.message || "Unexpected rendering exception."}
         </p>
-        <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+        <div className="flex flex-wrap items-center gap-2.5 pt-2">
           <button
             type="button"
             onClick={reset}
-            className="cursor-pointer rounded-full bg-ink px-5 py-2 text-xs font-medium text-[#03060c] transition-opacity hover:opacity-90"
+            className="cursor-pointer rounded-md bg-ink px-4 py-2 text-xs font-medium text-[#05070c] transition-opacity hover:opacity-90"
           >
             Try again
           </button>
           <Link
             href="/"
-            className="rounded-full border border-border-strong bg-white/6 px-5 py-2 text-xs font-medium text-ink transition-colors hover:bg-white/12"
+            className="rounded-md border border-white/14 px-4 py-2 text-xs font-medium text-ink transition-colors hover:border-white/30"
           >
-            Return to Orbit
+            Back to home
           </Link>
         </div>
-      </div>
+      </section>
     </main>
   );
 }

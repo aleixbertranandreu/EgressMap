@@ -6,7 +6,6 @@ import { motion } from "motion/react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { UsageTelemetryChart } from "@/components/admin/usage-telemetry-chart";
-import { Starfield } from "@/components/globe/starfield";
 import { DataNotice } from "@/components/ui/data-state";
 import { ApiRequestError, fetchApiJson } from "@/lib/api/client";
 import { useEtlHistory, useSystemHealth, useUsersList } from "@/lib/api/hooks";
@@ -108,36 +107,37 @@ export function AdminControlPlane() {
     }
   }
 
-  // RBAC Gate (Module B1/C2): block signed-in non-admin users cleanly
+  // RBAC gate: block signed-in non-admin users cleanly
   if (session && session.role !== "admin") {
     return (
-      <main className="relative flex min-h-[calc(100dvh-68px)] items-center justify-center overflow-hidden bg-canvas px-6 text-center">
-        <Starfield density={150} className="opacity-55" />
-        <section className="relative z-10 max-w-md space-y-4">
-          <div className="mx-auto grid size-10 place-items-center rounded-full border border-white/15 text-muted">
-            <Lock className="size-4" />
+      <main className="flex min-h-[calc(100dvh-56px)] items-center justify-center bg-canvas px-6">
+        <section className="w-full max-w-md space-y-4 rounded-lg border border-white/10 bg-surface-solid p-7">
+          <div className="flex items-center gap-2.5 text-crimson-ink">
+            <Lock className="size-4 shrink-0" />
+            <span className="text-xs font-medium">Admin access required</span>
           </div>
-          <p className="font-mono text-[11px] tracking-[0.16em] text-crimson-ink uppercase">
-            403 · Admin Access Required
-          </p>
-          <h1 className="text-2xl font-medium tracking-[-0.03em] text-ink">
-            Restricted control plane
-          </h1>
-          <p className="text-sm text-muted">
-            Signed in as <span className="font-mono text-body">{session.email}</span> (
-            <span className="font-mono">{session.role}</span>). Administrator privileges are
-            required to trigger ingestion pipelines or manage users.
-          </p>
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+
+          <div className="space-y-2">
+            <h1 className="text-xl font-medium tracking-[-0.025em] text-ink">
+              Restricted control plane
+            </h1>
+            <p className="text-sm leading-relaxed text-muted">
+              Signed in as <span className="font-mono text-xs text-body">{session.email}</span> (
+              <span className="text-body">{session.role}</span>). Administrator privileges are
+              required to trigger ingestion pipelines or manage user accounts.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 pt-2">
             <Link
               href="/dashboard"
-              className="rounded-full bg-ink px-5 py-2 text-xs font-medium text-[#03060c] transition-opacity hover:opacity-90"
+              className="rounded-md bg-ink px-4 py-2 text-xs font-medium text-[#05070c] transition-opacity hover:opacity-90"
             >
               Open Analytics
             </Link>
             <Link
               href="/account"
-              className="rounded-full border border-white/15 px-5 py-2 text-xs font-medium text-ink transition-colors hover:border-white/35"
+              className="rounded-md border border-white/14 px-4 py-2 text-xs font-medium text-ink transition-colors hover:border-white/30"
             >
               Account settings
             </Link>
@@ -148,22 +148,23 @@ export function AdminControlPlane() {
   }
 
   return (
-    <main className="relative min-h-[calc(100dvh-68px)] overflow-hidden bg-canvas">
-      <Starfield density={110} className="opacity-40" />
-
-      <div className="relative z-10 mx-auto max-w-[1100px] px-6 pt-8 pb-24">
-        <header className="space-y-1.5 pb-6">
-          <p className="font-mono text-[11px] tracking-[0.12em] text-muted uppercase">
-            Operations &amp; Control Plane
-          </p>
-          <h1 className="font-sans text-[clamp(1.85rem,3.4vw,2.45rem)] leading-tight font-medium tracking-[-0.03em] text-ink">
-            Admin
-          </h1>
+    <main className="min-h-[calc(100dvh-56px)] bg-canvas">
+      <div className="mx-auto max-w-[1100px] px-6 pt-10 pb-24">
+        <header className="flex flex-wrap items-baseline justify-between gap-4 pb-6">
+          <div className="space-y-1">
+            <h1 className="text-[clamp(1.65rem,3vw,2.2rem)] leading-tight font-medium tracking-[-0.03em] text-ink">
+              Admin
+            </h1>
+            <p className="text-xs text-muted">
+              Ingestion pipelines, service health, API usage, and user roles.
+            </p>
+          </div>
         </header>
 
+        {/* Horizontal Service Health Strip */}
         <section
           aria-label="System health"
-          className="flex flex-wrap items-center gap-x-6 gap-y-2.5 border-y border-white/10 py-3.5 font-mono text-xs"
+          className="flex flex-wrap items-center gap-x-6 gap-y-2.5 border-y border-white/10 py-3.5 text-xs"
         >
           {healthQuery.data ? (
             healthQuery.data.services.map((svc) => (
@@ -171,7 +172,7 @@ export function AdminControlPlane() {
                 <span
                   aria-hidden="true"
                   className={cn(
-                    "size-2 rounded-full",
+                    "size-1.5 rounded-full",
                     svc.status === "healthy"
                       ? "bg-eu-ink"
                       : svc.status === "degraded"
@@ -179,10 +180,10 @@ export function AdminControlPlane() {
                         : "bg-crimson-ink",
                   )}
                 />
-                <span className="text-body">{svc.name}</span>
+                <span className="font-medium text-body">{svc.name}</span>
                 <span
                   className={cn(
-                    "tabular-nums",
+                    "font-mono text-[11px] tabular-nums",
                     svc.status === "healthy" ? "text-muted" : "text-amber-ink",
                   )}
                 >
@@ -197,6 +198,7 @@ export function AdminControlPlane() {
           )}
         </section>
 
+        {/* Flush Underlined Tabs */}
         <div
           role="tablist"
           aria-label="Admin sections"
@@ -210,7 +212,7 @@ export function AdminControlPlane() {
               aria-selected={activeTab === tab.id}
               onClick={() => setActiveTab(tab.id)}
               className={cn(
-                "-mb-px cursor-pointer border-b-2 pb-3 text-sm font-medium transition-colors",
+                "-mb-px cursor-pointer border-b-2 pb-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
                 activeTab === tab.id
                   ? "border-ink text-ink"
                   : "border-transparent text-muted hover:text-body",
@@ -225,24 +227,25 @@ export function AdminControlPlane() {
           key={activeTab}
           initial={{ opacity: 0, y: 4 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.18, ease: "easeOut" }}
+          transition={{ duration: 0.16, ease: "easeOut" }}
         >
           {activeTab === "pipelines" ? (
             <section role="tabpanel" className="mt-8 space-y-8">
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <div>
-                  <h2 className="text-lg font-medium text-ink">ETL pipelines</h2>
-                  <p className="mt-0.5 text-xs text-muted">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div className="max-w-xl">
+                  <h2 className="text-base font-medium text-ink">ETL pipelines</h2>
+                  <p className="mt-1 text-xs leading-relaxed text-muted">
                     RIPEstat scans every watchlist site in a real browser; GLEIF resolves each
-                    server operator to its legal parent. Progress streams live.
+                    server operator to its ultimate legal parent. Progress streams live below.
                   </p>
                 </div>
-                <div className="flex flex-wrap items-center gap-2.5">
+
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     disabled={runningSource !== null}
                     onClick={() => triggerEtl("ripestat")}
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-ink px-4 py-2 text-xs font-medium text-[#03060c] transition-opacity hover:opacity-90 disabled:opacity-50"
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-ink px-3.5 py-2 text-xs font-medium text-[#05070c] transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <Play className="size-3.5" />
                     Scan watchlist
@@ -251,7 +254,7 @@ export function AdminControlPlane() {
                     type="button"
                     disabled={runningSource !== null}
                     onClick={() => triggerEtl("gleif")}
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/15 px-4 py-2 text-xs font-medium text-ink transition-colors hover:border-white/35 disabled:opacity-50"
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-white/14 bg-surface-solid px-3.5 py-2 text-xs font-medium text-ink transition-colors hover:border-white/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <Play className="size-3.5" />
                     Resolve legal owners
@@ -259,36 +262,43 @@ export function AdminControlPlane() {
                 </div>
               </div>
 
-              <div className="space-y-3">
-                <div className="flex items-center justify-between font-mono text-[11px] text-muted">
+              {/* Live SSE Log Output */}
+              <div className="space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
                   <span>
                     {runningSource
-                      ? `Running ${runningSource}…`
+                      ? `Running ${runningSource} pipeline…`
                       : last
                         ? `Last run ${last.status}`
                         : "Idle"}
                   </span>
                   {last ? (
-                    <span className="tabular-nums">
+                    <span className="font-mono text-[11px] tabular-nums">
                       fetched {last.fetched} · stored {last.stored} · errors {last.errors}
                     </span>
                   ) : null}
                 </div>
+
                 {runError ? (
-                  <p role="alert" className="font-mono text-xs text-crimson-ink">
+                  <p role="alert" className="text-xs text-crimson-ink">
                     {runError}
                   </p>
                 ) : null}
+
                 <div
                   aria-live="polite"
-                  className="max-h-56 overflow-y-auto rounded-xl border border-white/10 bg-[#02050b]/90 p-4 font-mono text-xs leading-relaxed"
+                  className="max-h-56 overflow-y-auto rounded-lg border border-white/10 bg-[#070a11] p-4 font-mono text-xs leading-relaxed"
                 >
                   {events.length === 0 ? (
-                    <p className="text-muted">Start a run to follow it here, event by event.</p>
+                    <p className="font-sans text-muted">
+                      Start a run to follow its live stream event by event.
+                    </p>
                   ) : (
                     events.map((evt) => (
                       <div key={evt.id} className={STATUS_CLASS[evt.status]}>
-                        <span className="text-muted">[{evt.timestamp.slice(11, 19)}]</span>{" "}
+                        <span className="text-muted tabular-nums">
+                          [{evt.timestamp.slice(11, 19)}]
+                        </span>{" "}
                         <span className="font-semibold">{evt.stage}</span> — {evt.message}
                       </div>
                     ))
@@ -296,38 +306,50 @@ export function AdminControlPlane() {
                 </div>
               </div>
 
-              <div className="space-y-3 border-t border-white/10 pt-6">
-                <h3 className="font-mono text-[11px] tracking-[0.1em] text-muted uppercase">
-                  Recent runs
-                </h3>
+              {/* Run History Table */}
+              <div className="space-y-3 border-t border-white/10 pt-8">
+                <h3 className="text-sm font-medium text-ink">Recent runs</h3>
                 {history.length === 0 ? (
-                  <p className="font-mono text-xs text-muted">No runs recorded yet.</p>
+                  <p className="text-xs text-muted">No runs recorded yet.</p>
                 ) : (
                   <div className="overflow-x-auto">
-                    <table className="w-full border-collapse text-left font-mono text-xs">
+                    <table className="w-full border-collapse text-left text-xs">
                       <thead>
-                        <tr className="border-b border-white/10 text-[10.5px] text-muted uppercase">
-                          <th className="py-2.5 pr-4">Started</th>
-                          <th className="px-3 py-2.5">Source</th>
-                          <th className="px-3 py-2.5">Status</th>
-                          <th className="px-3 py-2.5 text-right">Fetched</th>
-                          <th className="px-3 py-2.5 text-right">Stored</th>
-                          <th className="py-2.5 pl-3 text-right">Errors</th>
+                        <tr className="border-b border-white/12 text-xs text-muted">
+                          <th className="py-2.5 pr-4 font-medium">Started</th>
+                          <th className="px-3 py-2.5 font-medium">Source</th>
+                          <th className="px-3 py-2.5 font-medium">Status</th>
+                          <th className="px-3 py-2.5 text-right font-medium">Fetched</th>
+                          <th className="px-3 py-2.5 text-right font-medium">Stored</th>
+                          <th className="py-2.5 pl-3 text-right font-medium">Errors</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-white/8">
                         {history.map((run) => (
-                          <tr key={run.runId} title={run.errorSummary ?? run.runId}>
-                            <td className="py-3 pr-4 text-ink tabular-nums">
+                          <tr
+                            key={run.runId}
+                            title={run.errorSummary ?? run.runId}
+                            className="transition-colors hover:bg-white/[0.03]"
+                          >
+                            <td className="py-3 pr-4 font-mono text-ink tabular-nums">
                               {run.startedAt.slice(0, 16).replace("T", " ")}
                             </td>
-                            <td className="px-3 py-3 text-cobalt-ink">{run.source}</td>
-                            <td className={cn("px-3 py-3 uppercase", STATUS_CLASS[run.status])}>
+                            <td className="px-3 py-3 font-mono text-cobalt-ink">{run.source}</td>
+                            <td
+                              className={cn(
+                                "px-3 py-3 font-medium capitalize",
+                                STATUS_CLASS[run.status],
+                              )}
+                            >
                               {run.status}
                             </td>
-                            <td className="px-3 py-3 text-right tabular-nums">{run.fetched}</td>
-                            <td className="px-3 py-3 text-right tabular-nums">{run.stored}</td>
-                            <td className="py-3 pl-3 text-right tabular-nums">
+                            <td className="px-3 py-3 text-right font-mono text-body tabular-nums">
+                              {run.fetched}
+                            </td>
+                            <td className="px-3 py-3 text-right font-mono text-body tabular-nums">
+                              {run.stored}
+                            </td>
+                            <td className="py-3 pl-3 text-right font-mono tabular-nums">
                               <span className={run.errors > 0 ? "text-amber-ink" : "text-eu-ink"}>
                                 {run.errors}
                               </span>
@@ -343,9 +365,9 @@ export function AdminControlPlane() {
           ) : (
             <section role="tabpanel" className="mt-8 space-y-10">
               <div>
-                <h2 className="text-lg font-medium text-ink">Endpoint usage (24h)</h2>
-                <p className="mt-0.5 mb-5 text-xs text-muted">
-                  Request volume, error rate and p95 latency, measured by the API itself.
+                <h2 className="text-base font-medium text-ink">Endpoint usage (24h)</h2>
+                <p className="mt-1 mb-5 text-xs text-muted">
+                  Request volume, error rate, and p95 latency measured directly by the API.
                 </p>
                 {usageQuery.data && usageQuery.data.length > 0 ? (
                   <UsageTelemetryChart data={usageQuery.data} />
@@ -364,16 +386,18 @@ export function AdminControlPlane() {
               </div>
 
               <div className="border-t border-white/10 pt-8">
-                <h2 className="text-lg font-medium text-ink">Users &amp; roles</h2>
-                <p className="mt-0.5 mb-4 text-xs text-muted">
-                  Promote or demote accounts, or soft-delete them (sessions are revoked).
+                <h2 className="text-base font-medium text-ink">Users &amp; roles</h2>
+                <p className="mt-1 mb-4 text-xs text-muted">
+                  Promote or demote accounts, or soft-delete them to revoke active sessions.
                 </p>
+
                 {userError ? (
-                  <p role="alert" className="mb-3 font-mono text-xs text-crimson-ink">
+                  <p role="alert" className="mb-3 text-xs text-crimson-ink">
                     {userError}
                   </p>
                 ) : null}
-                <div className="divide-y divide-white/8">
+
+                <div className="divide-y divide-white/8 border-t border-white/10">
                   {(usersQuery.data ?? []).map((user) => (
                     <div
                       key={user.id}
@@ -383,21 +407,22 @@ export function AdminControlPlane() {
                         <span className="font-mono font-medium text-ink">{user.email}</span>
                         <span
                           className={cn(
-                            "font-mono text-[11px] uppercase",
+                            "font-medium capitalize",
                             user.role === "admin" ? "text-cobalt-ink" : "text-muted",
                           )}
                         >
                           {user.role}
                         </span>
                         <span className="font-mono text-[11px] text-muted tabular-nums">
-                          {user.requestsLast24h} req/24h
+                          {user.requestsLast24h} req / 24h
                         </span>
                       </div>
+
                       <div className="flex items-center gap-4">
                         <button
                           type="button"
                           onClick={() => changeRole(user)}
-                          className="cursor-pointer font-mono text-[11px] text-body transition-colors hover:text-ink"
+                          className="cursor-pointer rounded-md border border-white/10 px-2.5 py-1 text-xs text-body transition-colors hover:border-white/25 hover:text-ink"
                         >
                           Switch to {user.role === "admin" ? "user" : "admin"}
                         </button>
@@ -405,7 +430,7 @@ export function AdminControlPlane() {
                           type="button"
                           aria-label={`Soft delete ${user.email}`}
                           onClick={() => softDelete(user)}
-                          className="cursor-pointer text-muted transition-colors hover:text-crimson-ink"
+                          className="cursor-pointer p-1 text-muted transition-colors hover:text-crimson-ink"
                         >
                           <Trash2 className="size-3.5" />
                         </button>

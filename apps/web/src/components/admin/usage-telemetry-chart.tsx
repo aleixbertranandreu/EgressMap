@@ -12,10 +12,10 @@ export function UsageTelemetryChart({ data }: UsageTelemetryChartProps) {
     <div className="h-[230px] w-full">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} layout="vertical" margin={{ top: 4, right: 16, left: 10, bottom: 0 }}>
-          <CartesianGrid stroke="rgba(255,255,255,0.06)" horizontal={false} />
+          <CartesianGrid stroke="rgba(255,255,255,0.05)" strokeDasharray="3 3" horizontal={false} />
           <XAxis
             type="number"
-            tick={{ fill: "#8494aa", fontSize: 11, fontFamily: "var(--font-geist-mono)" }}
+            tick={{ fill: "#8b98ad", fontSize: 11, fontFamily: "var(--font-geist-mono)" }}
             axisLine={{ stroke: "rgba(255,255,255,0.1)" }}
             tickLine={false}
           />
@@ -23,28 +23,29 @@ export function UsageTelemetryChart({ data }: UsageTelemetryChartProps) {
             type="category"
             dataKey="endpoint"
             width={185}
-            tick={{ fill: "#cbd5e1", fontSize: 10.5, fontFamily: "var(--font-geist-mono)" }}
+            tick={{ fill: "#b7c2d2", fontSize: 10.5, fontFamily: "var(--font-geist-mono)" }}
             axisLine={false}
             tickLine={false}
           />
           <Tooltip
-            cursor={{ fill: "rgba(255,255,255,0.04)" }}
+            cursor={{ fill: "rgba(255,255,255,0.035)" }}
             contentStyle={{
-              backgroundColor: "#0a0f1a",
-              border: "1px solid rgba(255,255,255,0.16)",
-              borderRadius: "8px",
+              backgroundColor: "#0b0f17",
+              border: "1px solid rgba(255,255,255,0.14)",
+              borderRadius: "6px",
               fontSize: "12px",
-              color: "#f1f5f9",
+              fontFamily: "var(--font-geist)",
+              color: "#eef2f8",
             }}
             formatter={(value, _name, item) => {
               const payload = item?.payload as EndpointUsageStat | undefined;
               const detail = payload
-                ? ` (err ${payload.errorRatePct}%, p95 ${payload.p95Ms}ms)`
+                ? ` · err ${payload.errorRatePct}% · p95 ${payload.p95Ms}ms`
                 : "";
-              return [`${value} reqs${detail}`, "Volume"];
+              return [`${value} req${detail}`, "Volume"];
             }}
           />
-          <Bar dataKey="requests" fill="#58a6dc" radius={[0, 4, 4, 0]} maxBarSize={20} />
+          <Bar dataKey="requests" fill="#60a5fa" radius={[0, 2, 2, 0]} maxBarSize={18} />
         </BarChart>
       </ResponsiveContainer>
     </div>
