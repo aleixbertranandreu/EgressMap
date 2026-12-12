@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, ExternalLink } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { AnycastGapChart } from "@/components/analytics/anycast-gap-chart";
@@ -8,7 +8,9 @@ import { DomainsTable } from "@/components/analytics/domains-table";
 import { TrendsChart } from "@/components/analytics/trends-chart";
 import { OrbitalGlobeDynamic } from "@/components/globe/orbital-globe-dynamic";
 import { Starfield } from "@/components/globe/starfield";
+import { DataNotice, FreshnessNotice } from "@/components/ui/data-state";
 import { GradeBadge } from "@/components/ui/grade-scale";
+import { DOT_COLOR } from "@/components/ui/sovereignty-category";
 import {
   useAnalyticsDomains,
   useAnalyticsSummary,
@@ -17,21 +19,8 @@ import {
   useDomainDossier,
 } from "@/lib/api/hooks";
 import { GRADE_META, scoreToGrade } from "@/lib/grades";
-import type { ScanPhase, SovereigntyCategory } from "@/lib/types";
-import { cn, formatAge } from "@/lib/utils";
-
-const FEATURED_DOMAINS = [
-  { domain: "bcn.cat", grade: "S" },
-  { domain: "udl.cat", grade: "A" },
-  { domain: "caixabank.es", grade: "B" },
-  { domain: "elperiodico.com", grade: "D" },
-] as const;
-
-const DOT_COLOR: Record<SovereigntyCategory, string> = {
-  EU_SOVEREIGN: "bg-eu-ink",
-  EU_EDGE_US_PARENT: "bg-amber-ink",
-  NON_EU_DIRECT: "bg-crimson-ink",
-};
+import type { RejectOutcome, ScanPhase, SovereigntyCategory } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 const CATEGORY_SHORT: Record<SovereigntyCategory, { label: string; className: string }> = {
   EU_SOVEREIGN: { label: "EU Sovereign", className: "text-eu-ink" },
@@ -40,38 +29,85 @@ const CATEGORY_SHORT: Record<SovereigntyCategory, { label: string; className: st
 };
 
 export function DashboardWorkbench() {
-  const [activeDomain, setActiveDomain] = useState<string>("elperiodico.com");
+  const [selectedDomain, setSelectedDomain] = useState<string | null>(null);
   const [phase, setPhase] = useState<ScanPhase>("pre_consent");
   const [selectedArcId, setSelectedArcId] = useState<string | null>(null);
 
   const summaryQuery = useAnalyticsSummary();
   const domainsQuery = useAnalyticsDomains();
-  const dossierQuery = useDomainDossier(activeDomain);
   const gapQuery = useAnycastGap();
   const trendsQuery = useAnalyticsTrends();
 
-  const isPreview = summaryQuery.isPreview || dossierQuery.isPreview;
-  const globalGrade = scoreToGrade(summaryQuery.data.avgScore);
-  const globalGradeMeta = GRADE_META[globalGrade];
+  // The globe follows the user's pick, defaulting to the best-ranked scanned site.
+  const ranked = useMemo(
+    () => (domainsQuery.data ?? []).filter((row) => row.grade !== null),
+    [domainsQuery.data],
+  );
+  const featured = ranked.slice(0, 4);
+  const activeDomain = selectedDomain ?? ranked[0]?.domain ?? null;
+  const dossierQuery = useDomainDossier(activeDomain);
+  const dossier = dossierQuery.data;
+  const arcs = dossier?.arcs;
 
   const preConsentCount = useMemo(
-    () => dossierQuery.data.arcs.filter((arc) => arc.phase === "pre_consent").length,
-    [dossierQuery.data.arcs],
+    () => arcs?.filter((arc) => arc.phase === "pre_consent").length ?? 0,
+    [arcs],
   );
   const postRejectCount = useMemo(
-    () => dossierQuery.data.arcs.filter((arc) => arc.phase === "post_reject").length,
-    [dossierQuery.data.arcs],
+    () => arcs?.filter((arc) => arc.phase === "post_reject").length ?? 0,
+    [arcs],
   );
-
   const visibleArcs = useMemo(
-    () => dossierQuery.data.arcs.filter((arc) => arc.phase === phase),
-    [dossierQuery.data.arcs, phase],
+    () => arcs?.filter((arc) => arc.phase === phase) ?? [],
+    [arcs, phase],
   );
-
   const selectedArc = useMemo(
     () => visibleArcs.find((arc) => arc.id === selectedArcId) ?? null,
     [visibleArcs, selectedArcId],
   );
+
+  const summary = summaryQuery.data;
+  if (summaryQuery.isLoading) {
+    return (
+      <DashboardShell>
+        <DataNotice kind="loading" title="Loading analytics" />
+      </DashboardShell>
+    );
+  }
+  if (summaryQuery.error || !summary) {
+    return (
+      <DashboardShell>
+        <DataNotice
+          kind="offline"
+          title="Analytics unavailable"
+          action={<RetryButton onClick={summaryQuery.refetch} />}
+        >
+          The EgressMap API did not answer. Nothing is shown rather than stale or invented figures.
+        </DataNotice>
+      </DashboardShell>
+    );
+  }
+  if (summary.scannedDomains === 0) {
+    return (
+      <DashboardShell>
+        <DataNotice
+          kind="empty"
+          title="No sites scanned yet"
+          action={
+            <Link href="/admin" className="font-mono text-xs text-cobalt-ink hover:underline">
+              Run the first scan from the admin console
+            </Link>
+          }
+        >
+          {summary.totalDomains} sites are on the watchlist. Every figure here is measured from a
+          real browser scan, so the dashboard fills in as soon as the first ETL run completes.
+        </DataNotice>
+      </DashboardShell>
+    );
+  }
+
+  const grade = summary.avgScore === null ? null : scoreToGrade(summary.avgScore);
+  const gradeMeta = grade ? GRADE_META[grade] : null;
 
   return (
     <main className="relative min-h-[calc(100dvh-68px)] overflow-hidden bg-canvas">
@@ -86,59 +122,57 @@ export function DashboardWorkbench() {
                 <p className="font-mono text-[11px] tracking-[0.14em] text-muted uppercase">
                   European Sovereignty Analytics
                 </p>
-                {isPreview || summaryQuery.data.stale ? (
-                  <span className="inline-flex items-center gap-1.5 text-xs text-amber-ink">
-                    <AlertTriangle className="size-3.5" />
-                    {isPreview
-                      ? "Preview data · API offline"
-                      : `Cached snapshot (${formatAge(summaryQuery.data.dataAgeSeconds)})`}
-                  </span>
-                ) : null}
+                <FreshnessNotice meta={summary} />
               </div>
 
               <h1 className="font-sans text-[clamp(1.85rem,3.6vw,2.65rem)] leading-[1.12] font-medium tracking-[-0.03em] text-ink">
-                Across {summaryQuery.data.totalDomains} European sites,{" "}
-                <span className="text-amber-ink">{summaryQuery.data.anycastIllusionPct}%</span> of
-                flows hide US control behind EU servers.
+                {summary.anycastIllusionPct !== null ? (
+                  <>
+                    Across {summary.scannedDomains} European sites,{" "}
+                    <span className="text-amber-ink">{summary.anycastIllusionPct}%</span> of flows
+                    hide US control behind EU servers.
+                  </>
+                ) : (
+                  <>{summary.scannedDomains} sites scanned. No server locations resolved yet.</>
+                )}
               </h1>
             </div>
 
-            <div className="flex items-end gap-4">
-              <div className="pb-1 text-right">
-                <p
-                  className={cn("text-lg font-semibold tracking-tight", globalGradeMeta.textClass)}
+            {grade && gradeMeta ? (
+              <div className="flex items-end gap-4">
+                <div className="pb-1 text-right">
+                  <p className={cn("text-lg font-semibold tracking-tight", gradeMeta.textClass)}>
+                    {gradeMeta.label}
+                  </p>
+                  <p className="font-mono text-xs text-muted tabular-nums">
+                    Avg <span className="font-semibold text-ink">{summary.avgScore}</span> / 100
+                  </p>
+                </div>
+                <span
+                  className={cn(
+                    "select-none font-grade text-[4.75rem] leading-[0.82] font-extrabold tracking-[-0.04em]",
+                    gradeMeta.textClass,
+                  )}
                 >
-                  {globalGradeMeta.label}
-                </p>
-                <p className="font-mono text-xs text-muted tabular-nums">
-                  Avg <span className="font-semibold text-ink">{summaryQuery.data.avgScore}</span> /
-                  100
-                </p>
+                  {grade}
+                </span>
               </div>
-              <span
-                className={cn(
-                  "select-none font-grade text-[4.75rem] leading-[0.82] font-extrabold tracking-[-0.04em]",
-                  globalGradeMeta.textClass,
-                )}
-              >
-                {globalGrade}
-              </span>
-            </div>
+            ) : null}
           </div>
 
           {/* Single Proportional Sovereignty Spectrum Bar */}
           <div className="space-y-2.5">
             <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-white/8">
               <div
-                style={{ width: `${summaryQuery.data.euSovereignPct}%` }}
+                style={{ width: `${summary.euSovereignPct ?? 0}%` }}
                 className="h-full bg-[#34d399]"
               />
               <div
-                style={{ width: `${summaryQuery.data.anycastIllusionPct}%` }}
+                style={{ width: `${summary.anycastIllusionPct ?? 0}%` }}
                 className="h-full bg-[#f2be5c]"
               />
               <div
-                style={{ width: `${summaryQuery.data.nonEuDirectPct}%` }}
+                style={{ width: `${summary.nonEuDirectPct ?? 0}%` }}
                 className="h-full bg-[#e85a5a]"
               />
             </div>
@@ -148,27 +182,27 @@ export function DashboardWorkbench() {
                 <span className="inline-flex items-center gap-2 text-body">
                   <span aria-hidden="true" className="size-2 rounded-full bg-[#34d399]" />
                   <strong className="font-semibold text-ink tabular-nums">
-                    {summaryQuery.data.euSovereignPct}%
+                    {summary.euSovereignPct ?? "—"}%
                   </strong>{" "}
                   EU Sovereign
                 </span>
                 <span className="inline-flex items-center gap-2 text-body">
                   <span aria-hidden="true" className="size-2 rounded-full bg-[#f2be5c]" />
                   <strong className="font-semibold text-ink tabular-nums">
-                    {summaryQuery.data.anycastIllusionPct}%
+                    {summary.anycastIllusionPct ?? "—"}%
                   </strong>{" "}
                   Anycast Illusion (EU Edge · US Parent)
                 </span>
                 <span className="inline-flex items-center gap-2 text-body">
                   <span aria-hidden="true" className="size-2 rounded-full bg-[#e85a5a]" />
                   <strong className="font-semibold text-ink tabular-nums">
-                    {summaryQuery.data.nonEuDirectPct}%
+                    {summary.nonEuDirectPct ?? "—"}%
                   </strong>{" "}
                   Non-EU Direct
                 </span>
               </div>
 
-              <span className="text-[11px] text-muted">RIPEstat × GLEIF LEI</span>
+              <span className="text-[11px] text-muted">Browser probe × RIPEstat × GLEIF</span>
             </div>
           </div>
         </section>
@@ -177,14 +211,14 @@ export function DashboardWorkbench() {
         <section className="space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex flex-wrap items-center gap-2">
-              {FEATURED_DOMAINS.map((item) => {
+              {featured.map((item) => {
                 const isActive = activeDomain === item.domain;
                 return (
                   <button
                     key={item.domain}
                     type="button"
                     onClick={() => {
-                      setActiveDomain(item.domain);
+                      setSelectedDomain(item.domain);
                       setSelectedArcId(null);
                     }}
                     className={cn(
@@ -194,19 +228,21 @@ export function DashboardWorkbench() {
                         : "border-white/10 bg-transparent text-muted hover:border-white/25 hover:text-ink",
                     )}
                   >
-                    <GradeBadge grade={item.grade} className="text-xs" />
+                    {item.grade ? <GradeBadge grade={item.grade} className="text-xs" /> : null}
                     {item.domain}
                   </button>
                 );
               })}
 
-              <Link
-                href={`/domains/${encodeURIComponent(activeDomain)}`}
-                className="ml-2 inline-flex items-center gap-1 font-mono text-xs text-cobalt-ink hover:underline"
-              >
-                Full report
-                <ExternalLink className="size-3" />
-              </Link>
+              {activeDomain ? (
+                <Link
+                  href={`/domains/${encodeURIComponent(activeDomain)}`}
+                  className="ml-2 inline-flex items-center gap-1 font-mono text-xs text-cobalt-ink hover:underline"
+                >
+                  Full report
+                  <ExternalLink className="size-3" />
+                </Link>
+              ) : null}
             </div>
 
             <fieldset
@@ -261,10 +297,14 @@ export function DashboardWorkbench() {
                 className="size-full"
               />
               <div className="pointer-events-none absolute top-3.5 left-3.5 z-20 flex items-center gap-2.5 rounded-full border border-white/12 bg-[#03060c]/80 px-3.5 py-1.5 text-xs text-body backdrop-blur-md">
-                <GradeBadge grade={dossierQuery.data.grade} className="text-sm" />
-                <span className="font-medium text-ink">{dossierQuery.data.domain}</span>
-                <span className="text-muted">·</span>
-                <span className="font-mono tabular-nums">{dossierQuery.data.score}/100</span>
+                {dossier?.grade ? <GradeBadge grade={dossier.grade} className="text-sm" /> : null}
+                <span className="font-medium text-ink">{activeDomain}</span>
+                {dossier?.score != null ? (
+                  <>
+                    <span className="text-muted">·</span>
+                    <span className="font-mono tabular-nums">{dossier.score}/100</span>
+                  </>
+                ) : null}
               </div>
             </div>
 
@@ -278,6 +318,16 @@ export function DashboardWorkbench() {
               </div>
 
               <div className="flex-1 divide-y divide-white/8 overflow-y-auto pr-1">
+                {dossierQuery.isLoading ? (
+                  <p className="py-6 font-mono text-xs text-muted">Loading connections…</p>
+                ) : null}
+                {!dossierQuery.isLoading && visibleArcs.length === 0 ? (
+                  <p className="py-6 font-mono text-xs text-muted">
+                    {phase === "post_reject"
+                      ? rejectExplanation(dossier?.rejectOutcome)
+                      : "No located connections for this site."}
+                  </p>
+                ) : null}
                 {visibleArcs.map((arc) => {
                   const isSelected = selectedArcId === arc.id;
                   const shortVerdict = CATEGORY_SHORT[arc.category];
@@ -309,8 +359,11 @@ export function DashboardWorkbench() {
                             </span>
                           </div>
                           <p className="mt-1 pl-4 font-mono text-[11px] text-muted">
-                            {arc.physicalCity}, {arc.physicalCountry} → {arc.legalParent} (
-                            {arc.legalJurisdiction})
+                            {arc.physicalCity ? `${arc.physicalCity}, ` : ""}
+                            {arc.physicalCountry} →{" "}
+                            {arc.legalParent
+                              ? `${arc.legalParent} (${arc.legalJurisdiction})`
+                              : "parent not resolved"}
                           </p>
                         </div>
 
@@ -324,9 +377,13 @@ export function DashboardWorkbench() {
                       {isSelected ? (
                         <div className="mt-2 space-y-1 pl-4 font-mono text-[11px] text-muted">
                           <p>
-                            {arc.ip} · {arc.asn} · Cookies: {arc.cookiesSet} · {arc.jsInitiator}
+                            {arc.ip} · {arc.asn ?? "ASN n/a"} · {arc.requests} req · Cookies:{" "}
+                            {arc.cookiesSet}
+                            {arc.jsInitiator ? ` · ${arc.jsInitiator}` : ""}
                           </p>
-                          <p className="font-sans text-xs text-body/90">{arc.quickFix}</p>
+                          {arc.advice ? (
+                            <p className="font-sans text-xs text-body/90">{arc.advice}</p>
+                          ) : null}
                         </div>
                       ) : null}
                     </div>
@@ -347,10 +404,14 @@ export function DashboardWorkbench() {
               Physical EU Edge vs. True Legal Control
             </h2>
             <p className="mt-1 mb-5 text-xs text-muted">
-              Percentage of traffic landing in EU datacenters compared against ownership by EU
-              Ultimate Parents.
+              Share of connections served from EEA datacenters, compared with those operated by
+              entities whose ultimate parent is in the EEA (GLEIF).
             </p>
-            <AnycastGapChart data={gapQuery.data} />
+            {gapQuery.data && gapQuery.data.points.length > 0 ? (
+              <AnycastGapChart data={gapQuery.data.points} />
+            ) : (
+              <ChartEmpty loading={gapQuery.isLoading} />
+            )}
           </article>
 
           <article>
@@ -360,16 +421,63 @@ export function DashboardWorkbench() {
             <h2 className="mt-1 font-serif text-2xl font-normal text-ink">
               Sovereignty Score &amp; Pre-Consent Leaks
             </h2>
-            <p className="mt-1 mb-5 text-xs text-muted">
-              Longitudinal trend across automated watchlist sweeps.
-            </p>
-            <TrendsChart data={trendsQuery.data} />
+            <p className="mt-1 mb-5 text-xs text-muted">Daily averages over stored scans.</p>
+            {trendsQuery.data && trendsQuery.data.points.length > 1 ? (
+              <TrendsChart data={trendsQuery.data.points} />
+            ) : (
+              <ChartEmpty
+                loading={trendsQuery.isLoading}
+                message="A trend needs at least two scan days. It builds up as scheduled scans run."
+              />
+            )}
           </article>
         </section>
 
         {/* Sortable Watchlist Table */}
-        <DomainsTable rows={domainsQuery.data} />
+        <DomainsTable rows={domainsQuery.data ?? []} />
       </div>
     </main>
   );
+}
+
+function DashboardShell({ children }: { children: React.ReactNode }) {
+  return (
+    <main className="relative min-h-[calc(100dvh-68px)] overflow-hidden bg-canvas">
+      <Starfield density={120} className="opacity-45" />
+      <div className="relative z-10 mx-auto max-w-[1140px] px-6 pt-24 pb-24">{children}</div>
+    </main>
+  );
+}
+
+function RetryButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="cursor-pointer font-mono text-xs text-cobalt-ink hover:underline"
+    >
+      Try again
+    </button>
+  );
+}
+
+function ChartEmpty({ loading, message }: { loading: boolean; message?: string }) {
+  return (
+    <p className="flex h-[260px] items-center justify-center text-center font-mono text-xs text-muted">
+      {loading ? "Loading…" : (message ?? "Not enough data yet.")}
+    </p>
+  );
+}
+
+function rejectExplanation(outcome: RejectOutcome | undefined): string {
+  switch (outcome) {
+    case "no_banner":
+      return "No cookie banner was recognised, so the reject flow was not evaluated. The site may use a custom banner or a pay-or-consent wall.";
+    case "failed":
+      return "A cookie banner was found but rejecting it did not succeed.";
+    case "not_attempted":
+      return "The reject flow was not evaluated for this scan.";
+    default:
+      return "After rejecting, no located connections remained.";
+  }
 }

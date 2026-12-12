@@ -58,7 +58,6 @@ function sessionFromTokenPayload(payload: TokenResponse, fallbackEmail: string):
     email: payload.user?.email ?? claims?.email ?? fallbackEmail,
     role: normalizeRole(payload.user?.role ?? claims?.role),
     expiresAt: claims?.exp ? claims.exp * 1000 : Date.now() + 15 * 60 * 1000,
-    isPreview: false,
   };
 }
 
@@ -129,30 +128,9 @@ export async function registerWithPassword(
   return { session: null };
 }
 
-export function enterPreviewSession(role: UserRole): AuthSession {
-  const session: StoredAuthSession = {
-    userId: role === "admin" ? "usr_01" : "usr_03",
-    email: role === "admin" ? "bru@egressmap.local" : "auditor@udl.cat",
-    role,
-    expiresAt: Date.now() + 60 * 60 * 1000,
-    isPreview: true,
-  };
-  setStoredSession("preview-token", "preview-refresh", session);
-  return session;
-}
-
 export async function refreshCurrentSession(): Promise<AuthSession | null> {
   const current = getStoredSession();
   if (!current) return null;
-
-  if (current.isPreview) {
-    const refreshed: StoredAuthSession = {
-      ...current,
-      expiresAt: Date.now() + 60 * 60 * 1000,
-    };
-    setStoredSession("preview-token", "preview-refresh", refreshed);
-    return refreshed;
-  }
 
   const refreshToken = getStoredRefreshToken();
   if (!refreshToken) return null;
@@ -188,15 +166,6 @@ export async function updateCurrentProfile(updates: {
     throw new AuthError("No active session.", "UNAUTHENTICATED");
   }
 
-  if (current.isPreview) {
-    const next: StoredAuthSession = {
-      ...current,
-      email: updates.email?.trim() || current.email,
-    };
-    setStoredSession("preview-token", "preview-refresh", next);
-    return next;
-  }
-
   await fetchApiJson(`/users/${encodeURIComponent(current.userId)}`, {
     method: "PUT",
     body: JSON.stringify(updates),
@@ -217,11 +186,9 @@ export async function softDeleteCurrentAccount(): Promise<void> {
   const current = getStoredSession();
   if (!current) return;
 
-  if (!current.isPreview) {
-    await fetchApiJson(`/users/${encodeURIComponent(current.userId)}`, {
-      method: "DELETE",
-    });
-  }
+  await fetchApiJson(`/users/${encodeURIComponent(current.userId)}`, {
+    method: "DELETE",
+  });
   clearStoredTokens();
 }
 

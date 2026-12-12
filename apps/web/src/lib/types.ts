@@ -4,78 +4,108 @@ export type SovereigntyCategory = "EU_SOVEREIGN" | "EU_EDGE_US_PARENT" | "NON_EU
 
 export type ScanPhase = "pre_consent" | "post_reject";
 
+/** Freshness and completeness of whatever a response was computed from. */
+export interface DataMeta {
+  stale: boolean;
+  dataAgeSeconds: number | null;
+  incompleteSources: string[];
+  sources: string[];
+}
+
+export type RejectOutcome = "clicked" | "no_banner" | "failed" | "not_attempted";
+
 export interface EgressArc {
   id: string;
   sourceDomain: string;
   targetDomain: string;
   phase: ScanPhase;
-  sourceCoords: [number, number]; // [lng, lat]
+  sourceCoords: [number, number] | null; // [lng, lat]
   targetCoords: [number, number]; // [lng, lat]
   ip: string;
-  asn: string;
-  asnHolder: string;
-  physicalCity: string;
+  asn: string | null;
+  asnHolder: string | null;
+  physicalCity: string | null;
   physicalCountry: string;
-  legalParent: string;
-  legalJurisdiction: string;
+  legalParent: string | null;
+  legalJurisdiction: string | null;
   lei: string | null;
   category: SovereigntyCategory;
+  requests: number;
   cookiesSet: number;
-  jsInitiator: string;
-  quickFix: string;
+  jsInitiator: string | null;
+  advice: string | null;
 }
 
-export interface DomainDossier {
+export interface ScoreBreakdown {
+  locatedEndpoints: number;
+  euSovereign: number;
+  euEdgeUsParent: number;
+  nonEuDirect: number;
+  unlocatedEndpoints: number;
+  formula: string;
+}
+
+export interface DomainDossier extends DataMeta {
   domain: string;
   sector: string;
-  originCity: string;
-  originCountry: string;
-  originCoords: [number, number];
-  score: number;
-  grade: SovereigntyGrade;
-  lastScannedAt: string;
-  stale: boolean;
-  dataAgeSeconds: number;
-  incompleteSources: string[];
+  originCity: string | null;
+  originCountry: string | null;
+  originCoords: [number, number] | null;
+  score: number | null;
+  grade: SovereigntyGrade | null;
+  breakdown: ScoreBreakdown;
+  cmpName: string | null;
+  rejectOutcome: RejectOutcome;
+  lastScannedAt: string | null;
   arcs: EgressArc[];
 }
 
 export interface DomainSummaryRow {
   domain: string;
   sector: string;
-  score: number;
-  grade: SovereigntyGrade;
+  score: number | null;
+  grade: SovereigntyGrade | null;
   preConsentThirdParties: number;
-  postRejectPersisting: number;
-  physicalEuPct: number;
-  legalEuPct: number;
+  postRejectPersisting: number | null; // null: the reject flow was not evaluated
+  physicalEuPct: number | null;
+  legalEuPct: number | null;
   cloudActExposed: boolean;
-  lastScannedAt: string;
+  cmpName: string | null;
+  rejectOutcome: RejectOutcome;
+  lastScannedAt: string | null;
 }
 
-export interface AnalyticsSummary {
+export interface AnalyticsSummary extends DataMeta {
   totalDomains: number;
-  avgScore: number;
-  euSovereignPct: number;
-  anycastIllusionPct: number;
-  nonEuDirectPct: number;
-  stale: boolean;
-  dataAgeSeconds: number;
-  incompleteSources: string[];
+  scannedDomains: number;
+  avgScore: number | null;
+  euSovereignPct: number | null;
+  anycastIllusionPct: number | null;
+  nonEuDirectPct: number | null;
 }
 
 export interface AnycastGapPoint {
   sector: string;
+  domains: number;
   physicalEuPct: number;
   legalEuPct: number;
   gapPct: number;
 }
 
+export interface AnycastGap extends DataMeta {
+  points: AnycastGapPoint[];
+}
+
 export interface TrendPoint {
   date: string;
   avgScore: number;
-  preConsentLeaks: number;
+  domains: number;
+  preConsentThirdParties: number;
   uniqueAsns: number;
+}
+
+export interface Trends extends DataMeta {
+  points: TrendPoint[];
 }
 
 export interface ServiceHealthItem {
@@ -91,13 +121,16 @@ export interface HealthResponse {
   services: ServiceHealthItem[];
 }
 
+export type RunStatus = "queued" | "running" | "completed" | "partial" | "failed";
+
 export interface EtlRunRecord {
   runId: string;
   source: "ripestat" | "gleif";
-  status: "queued" | "running" | "completed" | "partial" | "failed";
+  status: RunStatus;
   fetched: number;
   stored: number;
   errors: number;
+  errorSummary: string | null;
   startedAt: string;
   finishedAt: string | null;
 }
@@ -107,11 +140,10 @@ export interface EtlStreamEvent {
   timestamp: string;
   stage: string;
   message: string;
-  level: "info" | "ok" | "warn" | "err";
+  status: RunStatus;
   fetched: number;
   stored: number;
   errors: number;
-  progressPct: number;
   finished: boolean;
 }
 

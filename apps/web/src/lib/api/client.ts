@@ -11,7 +11,6 @@ export interface StoredAuthSession {
   email: string;
   role: "user" | "admin";
   expiresAt: number;
-  isPreview: boolean;
 }
 
 let cachedSessionRaw: string | null = null;
@@ -103,7 +102,6 @@ export function subscribeAuthChange(listener: () => void): () => void {
 
 async function tryRefreshAccessToken(): Promise<string | null> {
   const session = getStoredSession();
-  if (session?.isPreview) return null;
 
   const refreshToken = getStoredRefreshToken();
   if (!refreshToken) return null;
@@ -138,12 +136,11 @@ async function tryRefreshAccessToken(): Promise<string | null> {
 }
 
 export async function logoutSession(): Promise<void> {
-  const session = getStoredSession();
   const refreshToken = getStoredRefreshToken();
   const accessToken = getStoredAccessToken();
   clearStoredTokens();
 
-  if (session?.isPreview || (!refreshToken && !accessToken)) return;
+  if (!refreshToken && !accessToken) return;
 
   try {
     await fetch(`${getApiBaseUrl()}/auth/logout`, {
@@ -159,6 +156,31 @@ export async function logoutSession(): Promise<void> {
   }
 }
 
+/** A non-2xx answer, carrying the API's error envelope when there is one. */
+export class ApiRequestError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+    this.name = "ApiRequestError";
+  }
+
+  static async from(res: Response, path: string): Promise<ApiRequestError> {
+    try {
+      const body = (await res.json()) as { error?: { code?: string; message?: string } };
+      return new ApiRequestError(
+        res.status,
+        body.error?.code ?? "ERROR",
+        body.error?.message ?? `API ${res.status} on ${path}`,
+      );
+    } catch {
+      return new ApiRequestError(res.status, "ERROR", `API ${res.status} on ${path}`);
+    }
+  }
+}
+
 export async function fetchApiJson<T>(path: string, init?: RequestInit): Promise<T> {
   const runRequest = async (token: string | null) => {
     const headers = new Headers(init?.headers);
@@ -171,7 +193,7 @@ export async function fetchApiJson<T>(path: string, init?: RequestInit): Promise
     }
 
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 3500);
+    const timer = setTimeout(() => controller.abort(), 15_000);
     try {
       return await fetch(`${getApiBaseUrl()}${path}`, {
         ...init,
@@ -183,8 +205,7 @@ export async function fetchApiJson<T>(path: string, init?: RequestInit): Promise
     }
   };
 
-  const session = getStoredSession();
-  const activeToken = session?.isPreview ? null : getStoredAccessToken();
+  const activeToken = getStoredAccessToken();
   let res = await runRequest(activeToken);
 
   if (res.status === 401 && !path.startsWith("/auth/")) {
@@ -195,7 +216,7 @@ export async function fetchApiJson<T>(path: string, init?: RequestInit): Promise
   }
 
   if (!res.ok) {
-    throw new Error(`API ${res.status} on ${path}`);
+    throw await ApiRequestError.from(res, path);
   }
   return (await res.json()) as T;
 }

@@ -7,14 +7,7 @@ import { useRouter } from "next/navigation";
 import { type FormEvent, useCallback, useMemo, useState } from "react";
 import { OrbitalGlobeDynamic } from "@/components/globe/orbital-globe-dynamic";
 import { GradeBadge } from "@/components/ui/grade-scale";
-import { PREVIEW_DOSSIERS } from "@/lib/api/preview-data";
-
-const QUICK_DOMAINS = [
-  { domain: "bcn.cat", grade: "S" },
-  { domain: "udl.cat", grade: "A" },
-  { domain: "caixabank.es", grade: "B" },
-  { domain: "elperiodico.com", grade: "D" },
-] as const;
+import { useAnalyticsDomains, useDomainDossier } from "@/lib/api/hooks";
 
 function normalizeDomain(raw: string): string | null {
   const trimmed = raw.trim();
@@ -46,12 +39,15 @@ export function OrbitalLanding() {
     setCoords(next);
   }, []);
 
-  const sampleArcs = useMemo(() => {
-    if (!showArcs) return [];
-    return Object.values(PREVIEW_DOSSIERS).flatMap((d) =>
-      d.arcs.filter((arc) => arc.phase === "pre_consent"),
-    );
-  }, [showArcs]);
+  // Real, measured examples: the best-ranked scanned sites. Nothing is shown until scans exist.
+  const ranked = useAnalyticsDomains(8).data?.filter((row) => row.grade !== null) ?? [];
+  const samples = ranked.slice(0, 4);
+  const flowDomain = showArcs ? (ranked[0]?.domain ?? null) : null;
+  const flowDossier = useDomainDossier(flowDomain).data;
+  const sampleArcs = useMemo(
+    () => flowDossier?.arcs.filter((arc) => arc.phase === "pre_consent") ?? [],
+    [flowDossier],
+  );
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -96,11 +92,12 @@ export function OrbitalLanding() {
 
         <button
           type="button"
+          hidden={ranked.length === 0}
           onClick={() => setShowArcs((prev) => !prev)}
           className="inline-flex cursor-pointer items-center gap-1.5 font-mono text-[11px] text-muted transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
         >
           <Sparkles className="size-3" />
-          {showArcs ? "Hide flows" : "Reveal flows"}
+          {showArcs ? "Hide flows" : `Reveal flows${ranked[0] ? ` · ${ranked[0].domain}` : ""}`}
         </button>
       </div>
 
@@ -170,16 +167,18 @@ export function OrbitalLanding() {
             </p>
           ) : (
             <div className="mt-3.5 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-xs">
-              {QUICK_DOMAINS.map((sample) => (
-                <Link
-                  key={sample.domain}
-                  href={`/domains/${sample.domain}`}
-                  className="inline-flex items-center gap-1.5 font-mono text-[11.5px] text-muted transition-colors hover:text-ink"
-                >
-                  <GradeBadge grade={sample.grade} className="text-[11px]" />
-                  <span>{sample.domain}</span>
-                </Link>
-              ))}
+              {samples.map((sample) =>
+                sample.grade ? (
+                  <Link
+                    key={sample.domain}
+                    href={`/domains/${sample.domain}`}
+                    className="inline-flex items-center gap-1.5 font-mono text-[11.5px] text-muted transition-colors hover:text-ink"
+                  >
+                    <GradeBadge grade={sample.grade} className="text-[11px]" />
+                    <span>{sample.domain}</span>
+                  </Link>
+                ) : null,
+              )}
             </div>
           )}
         </form>

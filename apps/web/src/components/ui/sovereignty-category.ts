@@ -1,0 +1,7 @@
+import type { SovereigntyCategory } from "@/lib/types";
+
+export const DOT_COLOR: Record<SovereigntyCategory, string> = {
+  EU_SOVEREIGN: "bg-eu-ink",
+  EU_EDGE_US_PARENT: "bg-amber-ink",
+  NON_EU_DIRECT: "bg-crimson-ink",
+};

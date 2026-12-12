@@ -120,7 +120,6 @@ export function AccountView() {
               <div className="space-y-1.5">
                 <p className="font-mono text-[11px] tracking-[0.12em] text-muted uppercase">
                   Account · {session.userId}
-                  {session.isPreview ? " · preview" : ""}
                 </p>
                 <h1 className="text-[1.9rem] leading-tight font-medium tracking-[-0.03em] text-ink">
                   {session.email}
