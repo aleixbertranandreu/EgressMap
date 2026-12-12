@@ -1,19 +1,35 @@
-.PHONY: help up down logs proto lint typecheck test gen-api loadtest-10 loadtest-50
+.PHONY: help setup smoke up down logs proto lint typecheck test test-infra gen-api loadtest-10 loadtest-50
 
 help:
 	@echo "EgressMap Monorepo Commands:"
-	@echo "  make up           - Build and start full distributed stack via Docker Compose"
+	@echo "  make setup        - Create .env with fresh random secrets (idempotent)"
+	@echo "  make up / up-d    - Build and start the full stack (foreground / detached)"
+	@echo "  make smoke        - Health + login + analytics smoke test"
+	@echo "  make vendor       - Fetch the pinned autoconsent bundle for local probe runs"
 	@echo "  make down         - Stop stack (keeps CockroachDB volumes)"
 	@echo "  make proto        - Generate Python gRPC stubs from proto/ingestion.proto"
 	@echo "  make lint         - Run Ruff (Python) and Biome (web) linters"
 	@echo "  make typecheck    - Run ty (Python) and TypeScript typecheck"
+	@echo "  make test-infra   - Start CockroachDB + Valkey (loopback) for integration tests"
 	@echo "  make test         - Run pytest suites across services"
 	@echo "  make gen-api      - Generate TypeScript OpenAPI types from running FastAPI"
 	@echo "  make loadtest-10  - Run N2 k6 load test at 10 VUs (60s) against local API"
 	@echo "  make loadtest-50  - Run N2 k6 load test at 50 VUs (60s) against local API"
 
-up:
+setup:
+	@./scripts/setup.sh
+
+up: setup
 	docker compose up --build
+
+up-d: setup
+	docker compose up -d --build
+
+smoke:
+	@./scripts/smoke.sh
+
+vendor:
+	cd services/ingestion && ./scripts/fetch_autoconsent.sh
 
 down:
 	docker compose down
@@ -46,6 +62,9 @@ typecheck:
 	cd services/api && uv run ty check
 	cd services/ingestion && uv run ty check
 	cd apps/web && pnpm typecheck
+
+test-infra:
+	docker compose -f docker-compose.yml -f docker-compose.test.yml up -d crdb-1 crdb-2 crdb-3 crdb-init valkey
 
 test:
 	cd services/api && uv run pytest -v

@@ -1,0 +1,10 @@
+# Opt-in overlay for local integration tests: publishes Valkey on loopback only.
+# Usage: docker compose -f docker-compose.yml -f docker-compose.test.yml up -d crdb-1 crdb-2 crdb-3 crdb-init valkey
+# (the base file keeps Valkey on the internal network only).
+services:
+  valkey:
+    networks:
+      - internal_net
+      - public_net
+    ports:
+      - "127.0.0.1:${VALKEY_TEST_PORT:-6390}:6379"
