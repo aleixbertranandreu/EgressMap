@@ -24,21 +24,21 @@ export function TrendsChart({ data }: TrendsChartProps) {
           <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
           <XAxis
             dataKey="date"
-            tick={{ fill: "#8494aa", fontSize: 11, fontFamily: "var(--font-jetbrains-mono)" }}
+            tick={{ fill: "#8494aa", fontSize: 11, fontFamily: "var(--font-geist-mono)" }}
             axisLine={{ stroke: "rgba(255,255,255,0.1)" }}
             tickLine={false}
           />
           <YAxis
             yAxisId="score"
             domain={[0, 100]}
-            tick={{ fill: "#8494aa", fontSize: 11, fontFamily: "var(--font-jetbrains-mono)" }}
+            tick={{ fill: "#8494aa", fontSize: 11, fontFamily: "var(--font-geist-mono)" }}
             axisLine={false}
             tickLine={false}
           />
           <YAxis
             yAxisId="leaks"
             orientation="right"
-            tick={{ fill: "#8494aa", fontSize: 11, fontFamily: "var(--font-jetbrains-mono)" }}
+            tick={{ fill: "#8494aa", fontSize: 11, fontFamily: "var(--font-geist-mono)" }}
             axisLine={false}
             tickLine={false}
           />

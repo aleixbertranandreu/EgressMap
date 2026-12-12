@@ -80,6 +80,7 @@ export interface OrbitalGlobeProps {
   showControls?: boolean;
   selectedArcId?: string | null;
   onSelectArc?: (arc: EgressArc) => void;
+  onCenterChange?: (center: [number, number]) => void;
   showAttribution?: boolean;
   className?: string;
 }
@@ -95,12 +96,16 @@ export function OrbitalGlobe({
   showControls = false,
   selectedArcId = null,
   onSelectArc,
+  onCenterChange,
   showAttribution = true,
   className,
 }: OrbitalGlobeProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const overlayRef = useRef<MapLibreOverlay | null>(null);
+  const onCenterChangeRef = useRef(onCenterChange);
+  onCenterChangeRef.current = onCenterChange;
+  const lastCoordsEmitRef = useRef(0);
   const isInteractingRef = useRef(false);
   const resumeTimerRef = useRef<number | null>(null);
   const [hoverInfo, setHoverInfo] = useState<HoverState | null>(null);
@@ -169,6 +174,16 @@ export function OrbitalGlobe({
     map.on("load", () => {
       map.setProjection({ type: "globe" });
       setMapReady(true);
+    });
+
+    map.on("move", () => {
+      const cb = onCenterChangeRef.current;
+      if (!cb) return;
+      const now = performance.now();
+      if (now - lastCoordsEmitRef.current < 160) return;
+      lastCoordsEmitRef.current = now;
+      const c = map.getCenter();
+      cb([c.lng, c.lat]);
     });
 
     const pauseOrbit = () => {
@@ -371,8 +386,14 @@ export function OrbitalGlobe({
         <div
           role="tooltip"
           style={{
-            left: Math.min(hoverInfo.x + 14, 520),
-            top: Math.max(hoverInfo.y - 12, 16),
+            left: Math.max(
+              12,
+              Math.min(hoverInfo.x + 14, (containerRef.current?.clientWidth ?? 600) - 300),
+            ),
+            top: Math.max(
+              12,
+              Math.min(hoverInfo.y - 12, (containerRef.current?.clientHeight ?? 420) - 124),
+            ),
           }}
           className="pointer-events-none absolute z-30 w-72 rounded-lg border border-border-strong bg-surface-solid/95 p-3 text-xs shadow-2xl backdrop-blur-md"
         >

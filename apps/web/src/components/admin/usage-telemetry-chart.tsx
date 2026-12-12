@@ -15,7 +15,7 @@ export function UsageTelemetryChart({ data }: UsageTelemetryChartProps) {
           <CartesianGrid stroke="rgba(255,255,255,0.06)" horizontal={false} />
           <XAxis
             type="number"
-            tick={{ fill: "#8494aa", fontSize: 11, fontFamily: "var(--font-jetbrains-mono)" }}
+            tick={{ fill: "#8494aa", fontSize: 11, fontFamily: "var(--font-geist-mono)" }}
             axisLine={{ stroke: "rgba(255,255,255,0.1)" }}
             tickLine={false}
           />
@@ -23,7 +23,7 @@ export function UsageTelemetryChart({ data }: UsageTelemetryChartProps) {
             type="category"
             dataKey="endpoint"
             width={185}
-            tick={{ fill: "#cbd5e1", fontSize: 10.5, fontFamily: "var(--font-jetbrains-mono)" }}
+            tick={{ fill: "#cbd5e1", fontSize: 10.5, fontFamily: "var(--font-geist-mono)" }}
             axisLine={false}
             tickLine={false}
           />

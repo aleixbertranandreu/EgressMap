@@ -31,7 +31,7 @@ export function AnycastGapChart({ data }: AnycastGapChartProps) {
           <YAxis
             domain={[0, 100]}
             unit="%"
-            tick={{ fill: "#8494aa", fontSize: 11, fontFamily: "var(--font-jetbrains-mono)" }}
+            tick={{ fill: "#8494aa", fontSize: 11, fontFamily: "var(--font-geist-mono)" }}
             axisLine={false}
             tickLine={false}
           />

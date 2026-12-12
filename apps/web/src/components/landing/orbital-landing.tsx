@@ -1,13 +1,20 @@
 "use client";
 
 import { ArrowRight, Pause, Play, Sparkles } from "lucide-react";
+import { motion } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type FormEvent, useMemo, useState } from "react";
+import { type FormEvent, useCallback, useMemo, useState } from "react";
 import { OrbitalGlobeDynamic } from "@/components/globe/orbital-globe-dynamic";
+import { GradeBadge } from "@/components/ui/grade-scale";
 import { PREVIEW_DOSSIERS } from "@/lib/api/preview-data";
 
-const QUICK_DOMAINS = ["bcn.cat", "udl.cat", "caixabank.es", "elperiodico.com"] as const;
+const QUICK_DOMAINS = [
+  { domain: "bcn.cat", grade: "S" },
+  { domain: "udl.cat", grade: "A" },
+  { domain: "caixabank.es", grade: "B" },
+  { domain: "elperiodico.com", grade: "D" },
+] as const;
 
 function normalizeDomain(raw: string): string | null {
   const trimmed = raw.trim();
@@ -22,12 +29,22 @@ function normalizeDomain(raw: string): string | null {
   }
 }
 
+function formatCoord(value: number, pos: string, neg: string): string {
+  const dir = value >= 0 ? pos : neg;
+  return `${Math.abs(value).toFixed(1)}° ${dir}`;
+}
+
 export function OrbitalLanding() {
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [orbiting, setOrbiting] = useState(true);
   const [showArcs, setShowArcs] = useState(false);
+  const [coords, setCoords] = useState<[number, number]>([8, 34]);
+
+  const handleCenterChange = useCallback((next: [number, number]) => {
+    setCoords(next);
+  }, []);
 
   const sampleArcs = useMemo(() => {
     if (!showArcs) return [];
@@ -53,24 +70,25 @@ export function OrbitalLanding() {
       <OrbitalGlobeDynamic
         arcs={sampleArcs}
         initialCenter={[8, 34]}
-        initialZoom={1.55}
+        initialZoom={1.5}
         autoRotate={orbiting}
-        orbitSpeedDegPerSec={0.85}
+        orbitSpeedDegPerSec={0.8}
+        onCenterChange={handleCenterChange}
         className="absolute inset-0 size-full"
       />
 
       {/* Soft bottom vignette so minimal text remains effortlessly legible without hiding Earth */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-[44vh] bg-gradient-to-t from-[#03060c]/92 via-[#03060c]/45 to-transparent"
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-[40vh] bg-gradient-to-t from-[#03060c]/92 via-[#03060c]/42 to-transparent"
       />
 
       {/* Whisper-quiet orbital controls (bottom-left) */}
-      <div className="absolute bottom-6 left-6 z-20 hidden items-center gap-2 sm:flex">
+      <div className="absolute bottom-6 left-6 z-20 hidden items-center gap-4 sm:flex">
         <button
           type="button"
           onClick={() => setOrbiting((prev) => !prev)}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border bg-[#070c17]/70 px-3 py-1.5 font-mono text-[11px] text-muted backdrop-blur-md transition-colors hover:border-border-strong hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+          className="inline-flex cursor-pointer items-center gap-1.5 font-mono text-[11px] text-muted transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
         >
           {orbiting ? <Pause className="size-3" /> : <Play className="size-3" />}
           {orbiting ? "Orbiting" : "Paused"}
@@ -79,31 +97,44 @@ export function OrbitalLanding() {
         <button
           type="button"
           onClick={() => setShowArcs((prev) => !prev)}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border bg-[#070c17]/70 px-3 py-1.5 font-mono text-[11px] text-muted backdrop-blur-md transition-colors hover:border-border-strong hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+          className="inline-flex cursor-pointer items-center gap-1.5 font-mono text-[11px] text-muted transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
         >
           <Sparkles className="size-3" />
           {showArcs ? "Hide flows" : "Reveal flows"}
         </button>
       </div>
 
+      {/* Live orbital telemetry coordinates (bottom-right) */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute right-6 bottom-6 z-20 hidden font-mono text-[11px] text-muted/75 tabular-nums sm:block"
+      >
+        {formatCoord(coords[1], "N", "S")} · {formatCoord(coords[0], "E", "W")}
+      </div>
+
       {/* Calm, minimalist focal content */}
-      <section className="pointer-events-none absolute inset-x-0 bottom-0 z-20 mx-auto flex max-w-[680px] flex-col items-center px-6 pb-12 text-center sm:pb-16">
+      <motion.section
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.45, ease: "easeOut" }}
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-20 mx-auto flex max-w-[660px] flex-col items-center px-6 pb-10 text-center sm:pb-14"
+      >
         <p className="font-mono text-[10.5px] tracking-[0.22em] text-muted uppercase">
           European Data Sovereignty Observatory
         </p>
 
-        <h1 className="mt-2.5 font-sans text-[clamp(2rem,4.5vw,3.15rem)] leading-[1.08] font-medium tracking-[-0.035em] text-ink">
+        <h1 className="mt-2 font-sans text-[clamp(1.9rem,4.2vw,3rem)] leading-[1.08] font-medium tracking-[-0.035em] text-ink">
           See where Europe&rsquo;s web data travels.
         </h1>
 
-        <p className="mt-3 max-w-[490px] text-[13.5px] text-muted">
+        <p className="mt-2.5 max-w-[470px] text-[13.5px] text-muted">
           Physical server location via RIPEstat. Legal corporate parent via GLEIF. Measured before
           consent and after Reject All.
         </p>
 
         <form
           onSubmit={handleSubmit}
-          className="pointer-events-auto mt-6 w-full max-w-[500px]"
+          className="pointer-events-auto mt-5 w-full max-w-[490px]"
           noValidate
         >
           <div className="flex items-center gap-2 rounded-full border border-border-strong bg-[#080e1c]/80 p-1.5 pl-4 backdrop-blur-md transition-colors focus-within:border-white/35">
@@ -134,34 +165,25 @@ export function OrbitalLanding() {
           </div>
 
           {error ? (
-            <p role="alert" className="mt-2 font-mono text-[11px] text-crimson-ink">
+            <p role="alert" className="mt-2.5 font-mono text-[11px] text-crimson-ink">
               {error}
             </p>
           ) : (
-            <div className="mt-3 flex flex-wrap items-center justify-center gap-2 text-xs text-muted">
-              <span className="font-mono text-[10.5px] text-muted/80">Try:</span>
+            <div className="mt-3.5 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-xs">
               {QUICK_DOMAINS.map((sample) => (
                 <Link
-                  key={sample}
-                  href={`/domains/${sample}`}
-                  className="rounded-full border border-border bg-white/4 px-2.5 py-0.5 font-mono text-[11px] text-body transition-colors hover:border-border-strong hover:text-ink"
+                  key={sample.domain}
+                  href={`/domains/${sample.domain}`}
+                  className="inline-flex items-center gap-1.5 font-mono text-[11.5px] text-muted transition-colors hover:text-ink"
                 >
-                  {sample}
+                  <GradeBadge grade={sample.grade} className="text-[11px]" />
+                  <span>{sample.domain}</span>
                 </Link>
               ))}
-              <span aria-hidden="true" className="text-border-strong">
-                ·
-              </span>
-              <Link
-                href="/dashboard"
-                className="font-mono text-[11px] text-cobalt-ink hover:underline"
-              >
-                Open Analytics (C1) →
-              </Link>
             </div>
           )}
         </form>
-      </section>
+      </motion.section>
     </main>
   );
 }
