@@ -50,6 +50,14 @@ make test        # Runs pytest suites
 
 ---
 
+## Git Branching Workflow
+
+- **`main`** — Stable, verified versions only (demo/release milestones merged from `development`).
+- **`development`** — Active integration branch where Aleix & Bru merge feature PRs.
+- **`feat/bru-...` / `feat/aleix-...`** — Feature branches created from `development` and merged back via Pull Request into `development`.
+
+---
+
 ## Key Documentation
 
 - **[`AGENTS.md`](./AGENTS.md)** — Master AI engineering manual, stack rules, boundaries, and progressive-disclosure skill map (plus scoped `AGENTS.md` in each service).
