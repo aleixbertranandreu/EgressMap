@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { memo } from "react";
 import type { OrbitalGlobeProps } from "@/components/globe/orbital-globe";
 import { Starfield } from "@/components/globe/starfield";
 import { useTheme } from "@/components/providers/theme-provider";
@@ -12,11 +13,15 @@ function GlobePlaceholder({ className }: { className?: string }) {
     <div
       className={cn(
         "relative flex items-center justify-center overflow-hidden",
-        theme === "light" ? "bg-[#2b303a]" : "bg-[#0a101d]",
+        theme === "light" ? "bg-[#c8d4e0]" : "bg-[#050811]",
         className,
       )}
     >
-      <Starfield density={theme === "light" ? 90 : 220} />
+      <Starfield
+        density={260}
+        deepSpace={theme !== "light"}
+        className={theme === "light" ? "opacity-45" : "opacity-100"}
+      />
       <div className="relative z-10 text-center">
         <div className="mx-auto size-16 animate-pulse rounded-full border border-white/15" />
       </div>
@@ -32,6 +37,6 @@ const DynamicOrbitalGlobe = dynamic<OrbitalGlobeProps>(
   },
 );
 
-export function OrbitalGlobeDynamic(props: OrbitalGlobeProps) {
+export const OrbitalGlobeDynamic = memo(function OrbitalGlobeDynamic(props: OrbitalGlobeProps) {
   return <DynamicOrbitalGlobe {...props} />;
-}
+});

@@ -3,8 +3,13 @@
 import { ArcLayer, ScatterplotLayer } from "@deck.gl/layers";
 import { MapLibreOverlay } from "@deck.gl/maplibre";
 import { Compass, Minus, Plus } from "lucide-react";
-import { Map as MapLibreMap, type StyleSpecification, setWorkerUrl } from "maplibre-gl";
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Map as MapLibreMap,
+  type SkySpecification,
+  type StyleSpecification,
+  setWorkerUrl,
+} from "maplibre-gl";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { CelestialOrb } from "@/components/globe/celestial-orb";
 import { Starfield } from "@/components/globe/starfield";
 import { useTheme } from "@/components/providers/theme-provider";
@@ -17,105 +22,98 @@ const ARC_COLORS: Record<SovereigntyCategory, [number, number, number]> = {
   NON_EU_DIRECT: [248, 113, 113],
 };
 
-const NIGHT_EARTH_STYLE: StyleSpecification = {
-  version: 8,
-  projection: {
-    type: "globe",
-  },
-  sky: {
-    "sky-color": "rgba(10, 16, 29, 0)",
-    "horizon-color": "#4f84cc",
-    "fog-color": "#122442",
-    "sky-horizon-blend": 0.45,
-    "horizon-fog-blend": 0.62,
-    "fog-ground-blend": 0.32,
-    "atmosphere-blend": 0.88,
-  },
-  sources: {
-    "earth-night-terrain": {
-      type: "raster",
-      tiles: [
-        "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
-      ],
-      tileSize: 256,
-      maxzoom: 12,
-      attribution: "Imagery © Esri · Night lights © NASA Earth Observatory",
-    },
-    "earth-night-lights": {
-      type: "raster",
-      tiles: [
-        "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_Black_Marble/default/2016-01-01/GoogleMapsCompatible_Level8/{z}/{y}/{x}.png",
-      ],
-      tileSize: 256,
-      maxzoom: 8,
-    },
-  },
-  layers: [
-    {
-      id: "earth-night-terrain-layer",
-      type: "raster",
-      source: "earth-night-terrain",
-      paint: {
-        "raster-saturation": -0.32,
-        "raster-contrast": 0.14,
-        "raster-brightness-min": 0.08,
-        "raster-brightness-max": 0.48,
-      },
-    },
-    {
-      id: "earth-night-lights-layer",
-      type: "raster",
-      source: "earth-night-lights",
-      paint: {
-        "raster-opacity": 0.64,
-        "raster-saturation": 0.25,
-        "raster-contrast": 0.35,
-        "raster-brightness-min": 0.0,
-        "raster-brightness-max": 1.0,
-      },
-    },
-  ],
+const NIGHT_SKY: SkySpecification = {
+  "sky-color": "rgba(10, 16, 29, 0)",
+  "horizon-color": "#4f84cc",
+  "fog-color": "#122442",
+  "sky-horizon-blend": 0.45,
+  "horizon-fog-blend": 0.62,
+  "fog-ground-blend": 0.32,
+  "atmosphere-blend": 0.88,
 };
 
-const DAY_EARTH_STYLE: StyleSpecification = {
-  version: 8,
-  projection: {
-    type: "globe",
-  },
-  sky: {
-    "sky-color": "rgba(42, 47, 58, 0)",
-    "horizon-color": "#9ec4e8",
-    "fog-color": "#3d4c63",
-    "sky-horizon-blend": 0.45,
-    "horizon-fog-blend": 0.56,
-    "fog-ground-blend": 0.3,
-    "atmosphere-blend": 0.86,
-  },
-  sources: {
-    "earth-day": {
-      type: "raster",
-      tiles: [
-        "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
-      ],
-      tileSize: 256,
-      maxzoom: 12,
-      attribution: "Earth imagery © Esri · Sovereignty © EgressMap",
+const DAY_SKY: SkySpecification = {
+  "sky-color": "rgba(202, 214, 226, 0)",
+  "horizon-color": "#7fb7ec",
+  "fog-color": "#d6e0ea",
+  "sky-horizon-blend": 0.44,
+  "horizon-fog-blend": 0.52,
+  "fog-ground-blend": 0.28,
+  "atmosphere-blend": 0.85,
+};
+
+/**
+ * Single unified MapLibre style holding both Esri terrain and NASA Black Marble city lights.
+ * Toggling Day <-> Night mutates only paint properties + sky, so zero raster tiles or WebGL
+ * resources are ever torn down or re-downloaded.
+ */
+function buildUnifiedEarthStyle(isDay: boolean): StyleSpecification {
+  return {
+    version: 8,
+    projection: {
+      type: "globe",
     },
-  },
-  layers: [
-    {
-      id: "earth-day-layer",
-      type: "raster",
-      source: "earth-day",
-      paint: {
-        "raster-saturation": 0.08,
-        "raster-contrast": 0.06,
-        "raster-brightness-min": 0.1,
-        "raster-brightness-max": 1,
+    sky: isDay ? DAY_SKY : NIGHT_SKY,
+    sources: {
+      "earth-terrain": {
+        type: "raster",
+        tiles: [
+          "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+        ],
+        tileSize: 256,
+        maxzoom: 12,
+        attribution: "Imagery © Esri · Night lights © NASA Earth Observatory",
+      },
+      "earth-night-lights": {
+        type: "raster",
+        tiles: [
+          "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_Black_Marble/default/2016-01-01/GoogleMapsCompatible_Level8/{z}/{y}/{x}.png",
+        ],
+        tileSize: 256,
+        maxzoom: 8,
       },
     },
-  ],
-};
+    layers: [
+      {
+        id: "earth-night-lights-layer",
+        type: "raster",
+        source: "earth-night-lights",
+        paint: {
+          "raster-opacity": 1,
+          "raster-saturation": 0.42,
+          "raster-contrast": 0,
+          "raster-brightness-min": 0.02,
+          "raster-brightness-max": 1,
+          "raster-fade-duration": 250,
+        },
+      },
+      {
+        id: "earth-terrain-layer",
+        type: "raster",
+        source: "earth-terrain",
+        paint: {
+          "raster-opacity": isDay ? 1 : 0.3,
+          "raster-opacity-transition": { duration: 450, delay: 0 },
+          "raster-saturation": isDay ? 0.08 : -0.25,
+          "raster-contrast": isDay ? 0.06 : 0.08,
+          "raster-brightness-min": isDay ? 0.1 : 0.06,
+          "raster-brightness-max": isDay ? 1 : 0.85,
+          "raster-fade-duration": 250,
+        },
+      },
+    ],
+  };
+}
+
+function applyCelestialPaint(map: MapLibreMap, isDay: boolean) {
+  if (!map.isStyleLoaded()) return;
+  map.setSky(isDay ? DAY_SKY : NIGHT_SKY);
+  map.setPaintProperty("earth-terrain-layer", "raster-opacity", isDay ? 1 : 0.3);
+  map.setPaintProperty("earth-terrain-layer", "raster-saturation", isDay ? 0.08 : -0.25);
+  map.setPaintProperty("earth-terrain-layer", "raster-contrast", isDay ? 0.06 : 0.08);
+  map.setPaintProperty("earth-terrain-layer", "raster-brightness-min", isDay ? 0.1 : 0.06);
+  map.setPaintProperty("earth-terrain-layer", "raster-brightness-max", isDay ? 1 : 0.85);
+}
 
 interface CityNode {
   id: string;
@@ -153,10 +151,11 @@ export interface OrbitalGlobeProps {
 type DrawableArc = EgressArc & { sourceCoords: [number, number] };
 
 const EMPTY_ARCS: EgressArc[] = [];
+const DEFAULT_CENTER: [number, number] = [6, 36];
 
-export function OrbitalGlobe({
+export const OrbitalGlobe = memo(function OrbitalGlobe({
   arcs: allArcs = EMPTY_ARCS,
-  initialCenter = [6, 36],
+  initialCenter = DEFAULT_CENTER,
   initialZoom = 1.65,
   focusCenter = null,
   autoRotate = true,
@@ -182,15 +181,23 @@ export function OrbitalGlobe({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const overlayRef = useRef<MapLibreOverlay | null>(null);
-  const activeModeRef = useRef<"day" | "night">(isDay ? "day" : "night");
+  const initialConfigRef = useRef({
+    center: initialCenter,
+    zoom: initialZoom,
+    interactive,
+    showAttribution,
+    paddingBottom: viewportPaddingBottom,
+    isDay,
+  });
   const onCenterChangeRef = useRef(onCenterChange);
   onCenterChangeRef.current = onCenterChange;
+  const onSelectArcRef = useRef(onSelectArc);
+  onSelectArcRef.current = onSelectArc;
   const lastCoordsEmitRef = useRef(0);
   const isInteractingRef = useRef(false);
   const resumeTimerRef = useRef<number | null>(null);
   const [hoverInfo, setHoverInfo] = useState<HoverState | null>(null);
   const [mapReady, setMapReady] = useState(false);
-  const [styleRevision, setStyleRevision] = useState(0);
 
   const cityNodes = useMemo<CityNode[]>(() => {
     const byKey = new Map<string, CityNode>();
@@ -222,33 +229,33 @@ export function OrbitalGlobe({
     return Array.from(byKey.values());
   }, [arcs, selectedArcId]);
 
-  // Initialize MapLibre Globe + deck.gl interleaved overlay once
+  // Mount MapLibre WebGL Globe ONCE for the lifetime of this component — never recreated on parent updates
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
 
     setWorkerUrl("/maplibre-gl-worker.mjs");
-    const initialMode = activeModeRef.current;
+    const cfg = initialConfigRef.current;
 
     const map = new MapLibreMap({
       container,
-      style: initialMode === "day" ? DAY_EARTH_STYLE : NIGHT_EARTH_STYLE,
-      center: initialCenter,
-      zoom: initialZoom,
+      style: buildUnifiedEarthStyle(cfg.isDay),
+      center: cfg.center,
+      zoom: cfg.zoom,
       minZoom: 0.9,
       maxZoom: 8,
       pitch: 14,
       bearing: 0,
-      interactive,
-      attributionControl: showAttribution ? { compact: true } : false,
+      interactive: cfg.interactive,
+      attributionControl: cfg.showAttribution ? { compact: true } : false,
       canvasContextAttributes: {
         antialias: true,
         alpha: true,
       },
     });
 
-    if (viewportPaddingBottom > 0) {
-      map.setPadding({ top: 16, bottom: viewportPaddingBottom, left: 0, right: 0 });
+    if (cfg.paddingBottom > 0) {
+      map.setPadding({ top: 16, bottom: cfg.paddingBottom, left: 0, right: 0 });
     }
 
     const overlay = new MapLibreOverlay({
@@ -260,8 +267,8 @@ export function OrbitalGlobe({
 
     map.on("load", () => {
       map.setProjection({ type: "globe" });
-      if (viewportPaddingBottom > 0) {
-        map.setPadding({ top: 16, bottom: viewportPaddingBottom, left: 0, right: 0 });
+      if (cfg.paddingBottom > 0) {
+        map.setPadding({ top: 16, bottom: cfg.paddingBottom, left: 0, right: 0 });
       }
       setMapReady(true);
     });
@@ -311,38 +318,40 @@ export function OrbitalGlobe({
       mapRef.current = null;
       overlayRef.current = null;
     };
-  }, [initialCenter, initialZoom, interactive, showAttribution, viewportPaddingBottom]);
+  }, []);
 
-  // Seamlessly switch Earth imagery between NASA Night Lights and Esri Sunlit Day
+  // Update viewport padding in-place without recreating the map
   useEffect(() => {
-    const nextMode: "day" | "night" = isDay ? "day" : "night";
-    if (activeModeRef.current === nextMode) return;
-    activeModeRef.current = nextMode;
-
     const map = mapRef.current;
-    if (!map) return;
-
-    map.setStyle(nextMode === "day" ? DAY_EARTH_STYLE : NIGHT_EARTH_STYLE);
-    map.once("style.load", () => {
-      map.setProjection({ type: "globe" });
-      if (viewportPaddingBottom > 0) {
-        map.setPadding({ top: 16, bottom: viewportPaddingBottom, left: 0, right: 0 });
-      }
-      setStyleRevision((r) => r + 1);
+    if (!map || !mapReady) return;
+    map.setPadding({
+      top: viewportPaddingBottom > 0 ? 16 : 0,
+      bottom: viewportPaddingBottom,
+      left: 0,
+      right: 0,
     });
-  }, [isDay, viewportPaddingBottom]);
+  }, [viewportPaddingBottom, mapReady]);
 
-  // Smooth orbital glide when focusCenter changes
+  // Instant 0ms Day <-> Night lighting switch via paint properties (zero style/tile reload!)
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !mapReady || !focusCenter) return;
+    if (!map || !mapReady) return;
+    applyCelestialPaint(map, isDay);
+  }, [isDay, mapReady]);
+
+  // Smooth orbital glide when focusCenter coordinates actually change
+  const focusLng = focusCenter ? focusCenter[0] : null;
+  const focusLat = focusCenter ? focusCenter[1] : null;
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady || focusLng === null || focusLat === null) return;
 
     map.flyTo({
-      center: focusCenter,
+      center: [focusLng, focusLat],
       duration: 900,
       essential: true,
     });
-  }, [focusCenter, mapReady]);
+  }, [focusLng, focusLat, mapReady]);
 
   // Serene orbital rotation synchronized with frame delta
   useEffect(() => {
@@ -376,15 +385,13 @@ export function OrbitalGlobe({
     };
   }, [autoRotate, orbitSpeedDegPerSec]);
 
-  // Update deck.gl ArcLayer + ScatterplotLayer whenever arcs, selection, or style revision change
+  // Update deck.gl ArcLayer + ScatterplotLayer ONLY when arcs or selectedArcId change
   useEffect(() => {
     const overlay = overlayRef.current;
     if (!overlay || !mapReady) return;
-    // Reference styleRevision so layers re-bind cleanly after Day/Night style swap
-    const layerSuffix = styleRevision;
 
     const nodesLayer = new ScatterplotLayer<CityNode>({
-      id: `egressmap-orbital-nodes-${layerSuffix}`,
+      id: "egressmap-orbital-nodes",
       data: cityNodes,
       pickable: false,
       filled: true,
@@ -402,7 +409,7 @@ export function OrbitalGlobe({
     });
 
     const arcLayer = new ArcLayer<DrawableArc>({
-      id: `egressmap-orbital-arcs-${layerSuffix}`,
+      id: "egressmap-orbital-arcs",
       data: arcs,
       greatCircle: true,
       pickable: true,
@@ -431,14 +438,14 @@ export function OrbitalGlobe({
         }
       },
       onClick: (info) => {
-        if (info.object && onSelectArc) {
-          onSelectArc(info.object as EgressArc);
+        if (info.object && onSelectArcRef.current) {
+          onSelectArcRef.current(info.object as EgressArc);
         }
       },
     });
 
     overlay.setProps({ layers: [nodesLayer, arcLayer] });
-  }, [arcs, cityNodes, mapReady, selectedArcId, styleRevision, onSelectArc]);
+  }, [arcs, cityNodes, mapReady, selectedArcId]);
 
   function handleZoom(delta: number) {
     const map = mapRef.current;
@@ -449,31 +456,40 @@ export function OrbitalGlobe({
   function handleResetView() {
     const map = mapRef.current;
     if (!map) return;
-    map.flyTo({ center: initialCenter, zoom: initialZoom, pitch: 14, bearing: 0, duration: 900 });
+    const cfg = initialConfigRef.current;
+    map.flyTo({ center: cfg.center, zoom: cfg.zoom, pitch: 14, bearing: 0, duration: 900 });
   }
 
   return (
     <div
       className={cn(
-        "relative overflow-hidden transition-colors duration-700",
-        isDay ? "bg-[#2b303a]" : "bg-[#0a101d]",
+        "relative overflow-hidden transition-colors duration-500",
+        isDay ? "bg-[#c8d4e0]" : "bg-[#050811]",
         className,
       )}
     >
-      {/* Orbital space backdrop: calm neutral sunlit twilight with subtle stars in Day, deep starry night in Night */}
-      <Starfield density={isDay ? 68 : 240} className={isDay ? "opacity-42" : "opacity-95"} />
+      {/* Atmospheric space wash (cross-fades purely on GPU opacity) */}
+      <div
+        aria-hidden="true"
+        className={cn(
+          "pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_85%_16%,rgba(255,244,218,0.72)_0%,rgba(220,228,236,0.52)_32%,rgba(196,209,224,0.72)_68%,rgba(180,196,214,0.92)_100%)] transition-opacity duration-500",
+          isDay ? "opacity-100" : "opacity-0",
+        )}
+      />
+      <div
+        aria-hidden="true"
+        className={cn(
+          "pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_46%,rgba(34,62,112,0.34)_0%,rgba(12,22,42,0.45)_46%,rgba(4,7,14,0.95)_88%)] transition-opacity duration-500",
+          isDay ? "opacity-0" : "opacity-100",
+        )}
+      />
 
-      {isDay ? (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_86%_16%,rgba(255,236,192,0.28)_0%,rgba(120,132,150,0.26)_28%,rgba(54,60,72,0.48)_60%,rgba(34,38,46,0.86)_100%)]"
-        />
-      ) : (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,rgba(78,130,206,0.18)_0%,rgba(16,32,58,0.12)_42%,rgba(10,16,29,0.52)_84%)]"
-        />
-      )}
+      {/* Deep-space Milky Way, parallax stars & meteors by Night; subtle upper-sky specks by Day */}
+      <Starfield
+        density={260}
+        deepSpace={!isDay}
+        className={isDay ? "opacity-45" : "opacity-100"}
+      />
 
       <div ref={containerRef} className="relative z-10 size-full" />
 
@@ -559,4 +575,4 @@ export function OrbitalGlobe({
       ) : null}
     </div>
   );
-}
+});
