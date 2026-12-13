@@ -87,12 +87,20 @@ export function CelestialOrb({ mode, onToggle, interactive = true, className }: 
       aria-label={isDay ? "Switch to night mode (Moon)" : "Switch to day mode (Sun)"}
       title={isDay ? "Click the Sun to switch to Night" : "Click the Moon to switch to Day"}
       className={cn(
-        "group relative flex cursor-pointer flex-col items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white",
+        "group relative flex cursor-pointer flex-col items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-4",
+        isDay ? "focus-visible:outline-[#141413]" : "focus-visible:outline-white",
         className,
       )}
     >
       {visual}
-      <span className="pointer-events-none -mt-4 font-mono text-[10px] tracking-[0.16em] text-white/0 uppercase transition-colors duration-200 group-hover:text-white/80 group-focus-visible:text-white/85">
+      <span
+        className={cn(
+          "pointer-events-none -mt-4 font-mono text-[10px] tracking-[0.16em] uppercase transition-colors duration-200",
+          isDay
+            ? "text-[#141413]/0 group-hover:text-[#141413]/75 group-focus-visible:text-[#141413]/85"
+            : "text-white/0 group-hover:text-white/80 group-focus-visible:text-white/85",
+        )}
+      >
         {isDay ? "Night" : "Day"}
       </span>
     </button>

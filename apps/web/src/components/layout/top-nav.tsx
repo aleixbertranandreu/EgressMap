@@ -20,13 +20,16 @@ export function TopNav() {
   const { theme, toggleTheme } = useTheme();
   const isHome = pathname === "/";
   const isFloatingHero = isHome || pathname === "/login";
+  const isLightHero = isFloatingHero && theme === "light";
 
   return (
     <header
       className={cn(
         "z-40 w-full transition-colors",
         isFloatingHero
-          ? "fixed top-0 right-0 left-0 bg-transparent text-white"
+          ? isLightHero
+            ? "fixed top-0 right-0 left-0 bg-transparent text-[#141413]"
+            : "fixed top-0 right-0 left-0 bg-transparent text-white"
           : "sticky top-0 border-b border-border bg-canvas/95 text-ink backdrop-blur-sm",
       )}
     >
@@ -36,7 +39,9 @@ export function TopNav() {
           className={cn(
             "inline-flex items-center gap-2 py-1 transition-opacity hover:opacity-75 focus-visible:outline-2 focus-visible:outline-offset-2",
             isFloatingHero
-              ? "text-white focus-visible:outline-white"
+              ? isLightHero
+                ? "text-[#141413] focus-visible:outline-[#141413]"
+                : "text-white focus-visible:outline-white"
               : "text-ink focus-visible:outline-ink",
           )}
         >
@@ -55,9 +60,13 @@ export function TopNav() {
                 className={cn(
                   "py-1 text-[13px] transition-colors",
                   isFloatingHero
-                    ? isActive
-                      ? "font-medium text-white"
-                      : "text-white/65 hover:text-white"
+                    ? isLightHero
+                      ? isActive
+                        ? "font-medium text-[#141413]"
+                        : "text-[#434852] hover:text-[#141413]"
+                      : isActive
+                        ? "font-medium text-white"
+                        : "text-white/65 hover:text-white"
                     : isActive
                       ? "font-medium text-ink"
                       : "text-muted hover:text-ink",
@@ -70,7 +79,10 @@ export function TopNav() {
 
           <span
             aria-hidden="true"
-            className={cn("h-3.5 w-px", isFloatingHero ? "bg-white/20" : "bg-border")}
+            className={cn(
+              "h-3.5 w-px",
+              isFloatingHero ? (isLightHero ? "bg-[#141413]/20" : "bg-white/20") : "bg-border",
+            )}
           />
 
           {/* On `/` you click the Sun or Moon directly in space; subpages keep the navbar toggle */}
@@ -83,7 +95,9 @@ export function TopNav() {
               className={cn(
                 "inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] px-2 py-1 text-xs transition-colors",
                 isFloatingHero
-                  ? "text-white/75 hover:bg-white/10 hover:text-white"
+                  ? isLightHero
+                    ? "text-[#3f444e] hover:bg-[#141413]/8 hover:text-[#141413]"
+                    : "text-white/75 hover:bg-white/10 hover:text-white"
                   : "text-muted hover:bg-subtle hover:text-ink",
               )}
             >
@@ -98,7 +112,9 @@ export function TopNav() {
               className={cn(
                 "inline-flex items-center gap-2 text-xs transition-colors",
                 isFloatingHero
-                  ? "text-white/85 hover:text-white"
+                  ? isLightHero
+                    ? "text-[#2c3038] hover:text-[#141413]"
+                    : "text-white/85 hover:text-white"
                   : pathname === "/account"
                     ? "font-medium text-ink"
                     : "text-body hover:text-ink",
@@ -119,7 +135,9 @@ export function TopNav() {
               className={cn(
                 "text-xs font-medium transition-colors",
                 isFloatingHero
-                  ? "text-white/85 hover:text-white"
+                  ? isLightHero
+                    ? "text-[#2c3038] hover:text-[#141413]"
+                    : "text-white/85 hover:text-white"
                   : pathname === "/login"
                     ? "text-ink"
                     : "text-body hover:text-ink",

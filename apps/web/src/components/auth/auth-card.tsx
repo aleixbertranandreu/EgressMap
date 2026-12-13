@@ -13,6 +13,8 @@ import { logoutSession } from "@/lib/api/client";
 import { useAuthSession } from "@/lib/api/use-auth";
 import { cn } from "@/lib/utils";
 
+const LOGIN_CENTER: [number, number] = [14, 28];
+
 export function AuthCard() {
   const router = useRouter();
   const session = useAuthSession();
@@ -90,7 +92,7 @@ export function AuthCard() {
     <main className="relative flex min-h-dvh w-full items-center justify-center overflow-hidden bg-canvas px-5 pt-16 pb-12">
       {/* Sunlit Day / City-Lights Night Earth background — click Sun/Moon to toggle */}
       <OrbitalGlobeDynamic
-        initialCenter={[14, 28]}
+        initialCenter={LOGIN_CENTER}
         initialZoom={1.72}
         autoRotate
         orbitSpeedDegPerSec={0.45}
@@ -107,7 +109,7 @@ export function AuthCard() {
         className={cn(
           "pointer-events-none absolute inset-0 z-10 transition-colors duration-700",
           isDay
-            ? "bg-[radial-gradient(circle_at_50%_48%,rgba(8,20,40,0.42)_0%,rgba(8,18,36,0.72)_64%,rgba(6,14,28,0.9)_100%)]"
+            ? "bg-[radial-gradient(circle_at_50%_48%,rgba(226,232,238,0.45)_0%,rgba(208,218,229,0.74)_64%,rgba(196,208,222,0.9)_100%)]"
             : "bg-[radial-gradient(circle_at_50%_48%,rgba(11,11,12,0.52)_0%,rgba(11,11,12,0.8)_62%,rgba(11,11,12,0.94)_100%)]",
         )}
       />
