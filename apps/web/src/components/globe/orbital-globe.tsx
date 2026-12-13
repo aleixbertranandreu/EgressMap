@@ -3,57 +3,117 @@
 import { ArcLayer, ScatterplotLayer } from "@deck.gl/layers";
 import { MapLibreOverlay } from "@deck.gl/maplibre";
 import { Compass, Minus, Plus } from "lucide-react";
-import { Map as MapLibreMap, type StyleSpecification } from "maplibre-gl";
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Map as MapLibreMap,
+  type SkySpecification,
+  type StyleSpecification,
+  setWorkerUrl,
+} from "maplibre-gl";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { CelestialOrb } from "@/components/globe/celestial-orb";
 import { Starfield } from "@/components/globe/starfield";
+import { useTheme } from "@/components/providers/theme-provider";
 import type { EgressArc, SovereigntyCategory } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const ARC_COLORS: Record<SovereigntyCategory, [number, number, number]> = {
-  EU_SOVEREIGN: [110, 224, 150],
-  EU_EDGE_US_PARENT: [242, 190, 92],
-  NON_EU_DIRECT: [243, 132, 132],
+  EU_SOVEREIGN: [74, 222, 128],
+  EU_EDGE_US_PARENT: [245, 158, 11],
+  NON_EU_DIRECT: [248, 113, 113],
 };
 
-const ORBITAL_SATELLITE_STYLE: StyleSpecification = {
-  version: 8,
-  projection: {
-    type: "globe",
-  },
-  sky: {
-    "sky-color": "rgba(3, 6, 12, 0)",
-    "horizon-color": "#4f8dd4",
-    "fog-color": "#0b1a30",
-    "sky-horizon-blend": 0.45,
-    "horizon-fog-blend": 0.65,
-    "fog-ground-blend": 0.35,
-    "atmosphere-blend": 0.88,
-  },
-  sources: {
-    "earth-imagery": {
-      type: "raster",
-      tiles: [
-        "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
-      ],
-      tileSize: 256,
-      maxzoom: 12,
-      attribution: "Earth imagery © Esri · Sovereignty telemetry © EgressMap",
+const NIGHT_SKY: SkySpecification = {
+  "sky-color": "rgba(10, 16, 29, 0)",
+  "horizon-color": "#4f84cc",
+  "fog-color": "#122442",
+  "sky-horizon-blend": 0.45,
+  "horizon-fog-blend": 0.62,
+  "fog-ground-blend": 0.32,
+  "atmosphere-blend": 0.88,
+};
+
+const DAY_SKY: SkySpecification = {
+  "sky-color": "rgba(202, 214, 226, 0)",
+  "horizon-color": "#7fb7ec",
+  "fog-color": "#d6e0ea",
+  "sky-horizon-blend": 0.44,
+  "horizon-fog-blend": 0.52,
+  "fog-ground-blend": 0.28,
+  "atmosphere-blend": 0.85,
+};
+
+/**
+ * Single unified MapLibre style holding both Esri terrain and NASA Black Marble city lights.
+ * Toggling Day <-> Night mutates only paint properties + sky, so zero raster tiles or WebGL
+ * resources are ever torn down or re-downloaded.
+ */
+function buildUnifiedEarthStyle(isDay: boolean): StyleSpecification {
+  return {
+    version: 8,
+    projection: {
+      type: "globe",
     },
-  },
-  layers: [
-    {
-      id: "earth-satellite",
-      type: "raster",
-      source: "earth-imagery",
-      paint: {
-        "raster-saturation": -0.08,
-        "raster-contrast": 0.1,
-        "raster-brightness-min": 0.04,
-        "raster-brightness-max": 0.94,
+    sky: isDay ? DAY_SKY : NIGHT_SKY,
+    sources: {
+      "earth-terrain": {
+        type: "raster",
+        tiles: [
+          "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+        ],
+        tileSize: 256,
+        maxzoom: 12,
+        attribution: "Imagery © Esri · Night lights © NASA Earth Observatory",
+      },
+      "earth-night-lights": {
+        type: "raster",
+        tiles: [
+          "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_Black_Marble/default/2016-01-01/GoogleMapsCompatible_Level8/{z}/{y}/{x}.png",
+        ],
+        tileSize: 256,
+        maxzoom: 8,
       },
     },
-  ],
-};
+    layers: [
+      {
+        id: "earth-night-lights-layer",
+        type: "raster",
+        source: "earth-night-lights",
+        paint: {
+          "raster-opacity": 1,
+          "raster-saturation": 0.42,
+          "raster-contrast": 0,
+          "raster-brightness-min": 0.02,
+          "raster-brightness-max": 1,
+          "raster-fade-duration": 250,
+        },
+      },
+      {
+        id: "earth-terrain-layer",
+        type: "raster",
+        source: "earth-terrain",
+        paint: {
+          "raster-opacity": isDay ? 1 : 0.3,
+          "raster-opacity-transition": { duration: 450, delay: 0 },
+          "raster-saturation": isDay ? 0.08 : -0.25,
+          "raster-contrast": isDay ? 0.06 : 0.08,
+          "raster-brightness-min": isDay ? 0.1 : 0.06,
+          "raster-brightness-max": isDay ? 1 : 0.85,
+          "raster-fade-duration": 250,
+        },
+      },
+    ],
+  };
+}
+
+function applyCelestialPaint(map: MapLibreMap, isDay: boolean) {
+  if (!map.isStyleLoaded()) return;
+  map.setSky(isDay ? DAY_SKY : NIGHT_SKY);
+  map.setPaintProperty("earth-terrain-layer", "raster-opacity", isDay ? 1 : 0.3);
+  map.setPaintProperty("earth-terrain-layer", "raster-saturation", isDay ? 0.08 : -0.25);
+  map.setPaintProperty("earth-terrain-layer", "raster-contrast", isDay ? 0.06 : 0.08);
+  map.setPaintProperty("earth-terrain-layer", "raster-brightness-min", isDay ? 0.1 : 0.06);
+  map.setPaintProperty("earth-terrain-layer", "raster-brightness-max", isDay ? 1 : 0.85);
+}
 
 interface CityNode {
   id: string;
@@ -78,6 +138,9 @@ export interface OrbitalGlobeProps {
   orbitSpeedDegPerSec?: number;
   interactive?: boolean;
   showControls?: boolean;
+  showCelestialBody?: boolean;
+  interactiveCelestial?: boolean;
+  viewportPaddingBottom?: number;
   selectedArcId?: string | null;
   onSelectArc?: (arc: EgressArc) => void;
   onCenterChange?: (center: [number, number]) => void;
@@ -85,26 +148,32 @@ export interface OrbitalGlobeProps {
   className?: string;
 }
 
-/** An arc can only be drawn when both ends are located. */
 type DrawableArc = EgressArc & { sourceCoords: [number, number] };
 
 const EMPTY_ARCS: EgressArc[] = [];
+const DEFAULT_CENTER: [number, number] = [6, 36];
 
-export function OrbitalGlobe({
+export const OrbitalGlobe = memo(function OrbitalGlobe({
   arcs: allArcs = EMPTY_ARCS,
-  initialCenter = [6, 36],
+  initialCenter = DEFAULT_CENTER,
   initialZoom = 1.65,
   focusCenter = null,
   autoRotate = true,
   orbitSpeedDegPerSec = 1.1,
   interactive = true,
   showControls = false,
+  showCelestialBody = false,
+  interactiveCelestial = false,
+  viewportPaddingBottom = 0,
   selectedArcId = null,
   onSelectArc,
   onCenterChange,
   showAttribution = true,
   className,
 }: OrbitalGlobeProps) {
+  const { theme, toggleTheme } = useTheme();
+  const isDay = theme === "light";
+
   const arcs = useMemo(
     () => allArcs.filter((arc): arc is DrawableArc => arc.sourceCoords !== null),
     [allArcs],
@@ -112,15 +181,24 @@ export function OrbitalGlobe({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const overlayRef = useRef<MapLibreOverlay | null>(null);
+  const initialConfigRef = useRef({
+    center: initialCenter,
+    zoom: initialZoom,
+    interactive,
+    showAttribution,
+    paddingBottom: viewportPaddingBottom,
+    isDay,
+  });
   const onCenterChangeRef = useRef(onCenterChange);
   onCenterChangeRef.current = onCenterChange;
+  const onSelectArcRef = useRef(onSelectArc);
+  onSelectArcRef.current = onSelectArc;
   const lastCoordsEmitRef = useRef(0);
   const isInteractingRef = useRef(false);
   const resumeTimerRef = useRef<number | null>(null);
   const [hoverInfo, setHoverInfo] = useState<HoverState | null>(null);
   const [mapReady, setMapReady] = useState(false);
 
-  // Deduplicate luminous endpoint/origin nodes for ScatterplotLayer
   const cityNodes = useMemo<CityNode[]>(() => {
     const byKey = new Map<string, CityNode>();
 
@@ -130,7 +208,7 @@ export function OrbitalGlobe({
         byKey.set(originKey, {
           id: originKey,
           coords: arc.sourceCoords,
-          color: [241, 245, 249],
+          color: [244, 244, 245],
           radius: 75000,
           label: arc.sourceDomain,
         });
@@ -151,27 +229,34 @@ export function OrbitalGlobe({
     return Array.from(byKey.values());
   }, [arcs, selectedArcId]);
 
-  // Initialize MapLibre Globe + deck.gl interleaved overlay once
+  // Mount MapLibre WebGL Globe ONCE for the lifetime of this component — never recreated on parent updates
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
 
+    setWorkerUrl("/maplibre-gl-worker.mjs");
+    const cfg = initialConfigRef.current;
+
     const map = new MapLibreMap({
       container,
-      style: ORBITAL_SATELLITE_STYLE,
-      center: initialCenter,
-      zoom: initialZoom,
+      style: buildUnifiedEarthStyle(cfg.isDay),
+      center: cfg.center,
+      zoom: cfg.zoom,
       minZoom: 0.9,
-      maxZoom: 9,
+      maxZoom: 8,
       pitch: 14,
       bearing: 0,
-      interactive,
-      attributionControl: showAttribution ? { compact: true } : false,
+      interactive: cfg.interactive,
+      attributionControl: cfg.showAttribution ? { compact: true } : false,
       canvasContextAttributes: {
         antialias: true,
         alpha: true,
       },
     });
+
+    if (cfg.paddingBottom > 0) {
+      map.setPadding({ top: 16, bottom: cfg.paddingBottom, left: 0, right: 0 });
+    }
 
     const overlay = new MapLibreOverlay({
       interleaved: true,
@@ -182,6 +267,9 @@ export function OrbitalGlobe({
 
     map.on("load", () => {
       map.setProjection({ type: "globe" });
+      if (cfg.paddingBottom > 0) {
+        map.setPadding({ top: 16, bottom: cfg.paddingBottom, left: 0, right: 0 });
+      }
       setMapReady(true);
     });
 
@@ -230,21 +318,42 @@ export function OrbitalGlobe({
       mapRef.current = null;
       overlayRef.current = null;
     };
-  }, [initialCenter, initialZoom, interactive, showAttribution]);
+  }, []);
 
-  // Smooth orbital glide when focusCenter changes (e.g., switching domains or clicking an arc)
+  // Update viewport padding in-place without recreating the map
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !mapReady || !focusCenter) return;
+    if (!map || !mapReady) return;
+    map.setPadding({
+      top: viewportPaddingBottom > 0 ? 16 : 0,
+      bottom: viewportPaddingBottom,
+      left: 0,
+      right: 0,
+    });
+  }, [viewportPaddingBottom, mapReady]);
+
+  // Instant 0ms Day <-> Night lighting switch via paint properties (zero style/tile reload!)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady) return;
+    applyCelestialPaint(map, isDay);
+  }, [isDay, mapReady]);
+
+  // Smooth orbital glide when focusCenter coordinates actually change
+  const focusLng = focusCenter ? focusCenter[0] : null;
+  const focusLat = focusCenter ? focusCenter[1] : null;
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady || focusLng === null || focusLat === null) return;
 
     map.flyTo({
-      center: focusCenter,
-      duration: 1100,
+      center: [focusLng, focusLat],
+      duration: 900,
       essential: true,
     });
-  }, [focusCenter, mapReady]);
+  }, [focusLng, focusLat, mapReady]);
 
-  // Smooth, serene orbital rotation synchronized with frame delta
+  // Serene orbital rotation synchronized with frame delta
   useEffect(() => {
     if (!autoRotate) return;
 
@@ -276,7 +385,7 @@ export function OrbitalGlobe({
     };
   }, [autoRotate, orbitSpeedDegPerSec]);
 
-  // Update deck.gl ArcLayer + ScatterplotLayer whenever arcs or selection change
+  // Update deck.gl ArcLayer + ScatterplotLayer ONLY when arcs or selectedArcId change
   useEffect(() => {
     const overlay = overlayRef.current;
     if (!overlay || !mapReady) return;
@@ -292,8 +401,8 @@ export function OrbitalGlobe({
       radiusMaxPixels: 9,
       getPosition: (d) => d.coords,
       getRadius: (d) => d.radius,
-      getFillColor: (d) => [...d.color, 225],
-      getLineColor: [255, 255, 255, 140],
+      getFillColor: (d) => [...d.color, 235],
+      getLineColor: [255, 255, 255, 160],
       updateTriggers: {
         getRadius: [selectedArcId],
       },
@@ -305,11 +414,11 @@ export function OrbitalGlobe({
       greatCircle: true,
       pickable: true,
       autoHighlight: true,
-      highlightColor: [255, 255, 255, 230],
+      highlightColor: [255, 255, 255, 235],
       getSourcePosition: (d) => d.sourceCoords,
       getTargetPosition: (d) => d.targetCoords,
-      getSourceColor: (d) => [...ARC_COLORS[d.category], 215],
-      getTargetColor: (d) => [...ARC_COLORS[d.category], 250],
+      getSourceColor: (d) => [...ARC_COLORS[d.category], 220],
+      getTargetColor: (d) => [...ARC_COLORS[d.category], 255],
       getWidth: (d) => (selectedArcId && d.id === selectedArcId ? 3.5 : 2),
       getHeight: (d) => (d.category === "NON_EU_DIRECT" ? 0.44 : 0.28),
       widthMinPixels: 1.5,
@@ -329,14 +438,14 @@ export function OrbitalGlobe({
         }
       },
       onClick: (info) => {
-        if (info.object && onSelectArc) {
-          onSelectArc(info.object as EgressArc);
+        if (info.object && onSelectArcRef.current) {
+          onSelectArcRef.current(info.object as EgressArc);
         }
       },
     });
 
     overlay.setProps({ layers: [nodesLayer, arcLayer] });
-  }, [arcs, cityNodes, mapReady, selectedArcId, onSelectArc]);
+  }, [arcs, cityNodes, mapReady, selectedArcId]);
 
   function handleZoom(delta: number) {
     const map = mapRef.current;
@@ -347,28 +456,61 @@ export function OrbitalGlobe({
   function handleResetView() {
     const map = mapRef.current;
     if (!map) return;
-    map.flyTo({ center: initialCenter, zoom: initialZoom, pitch: 14, bearing: 0, duration: 900 });
+    const cfg = initialConfigRef.current;
+    map.flyTo({ center: cfg.center, zoom: cfg.zoom, pitch: 14, bearing: 0, duration: 900 });
   }
 
   return (
-    <div className={cn("relative overflow-hidden bg-canvas", className)}>
-      <Starfield />
-
-      {/* Subtle atmospheric glow vignette behind Earth */}
+    <div
+      className={cn(
+        "relative overflow-hidden transition-colors duration-500",
+        isDay ? "bg-[#c8d4e0]" : "bg-[#050811]",
+        className,
+      )}
+    >
+      {/* Atmospheric space wash (cross-fades purely on GPU opacity) */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,rgba(68,128,205,0.14)_0%,rgba(14,32,62,0.06)_36%,rgba(3,6,12,0.45)_78%)]"
+        className={cn(
+          "pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_85%_16%,rgba(255,244,218,0.72)_0%,rgba(220,228,236,0.52)_32%,rgba(196,209,224,0.72)_68%,rgba(180,196,214,0.92)_100%)] transition-opacity duration-500",
+          isDay ? "opacity-100" : "opacity-0",
+        )}
+      />
+      <div
+        aria-hidden="true"
+        className={cn(
+          "pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_46%,rgba(34,62,112,0.34)_0%,rgba(12,22,42,0.45)_46%,rgba(4,7,14,0.95)_88%)] transition-opacity duration-500",
+          isDay ? "opacity-0" : "opacity-100",
+        )}
+      />
+
+      {/* Deep-space Milky Way, parallax stars & meteors by Night; subtle upper-sky specks by Day */}
+      <Starfield
+        density={260}
+        deepSpace={!isDay}
+        className={isDay ? "opacity-45" : "opacity-100"}
       />
 
       <div ref={containerRef} className="relative z-10 size-full" />
 
+      {/* Photorealistic Sun (Day) / Moon (Night) — Click directly to switch Day <-> Night */}
+      {showCelestialBody ? (
+        <div className="absolute top-12 right-3 z-30 sm:top-14 sm:right-[6%]">
+          <CelestialOrb
+            mode={isDay ? "day" : "night"}
+            interactive={interactiveCelestial}
+            onToggle={interactiveCelestial ? toggleTheme : undefined}
+          />
+        </div>
+      ) : null}
+
       {showControls ? (
-        <div className="absolute right-3 bottom-8 z-20 flex flex-col gap-1.5">
+        <div className="absolute right-2.5 bottom-7 z-20 flex flex-col gap-1">
           <button
             type="button"
             aria-label="Zoom in"
             onClick={() => handleZoom(0.65)}
-            className="grid size-8 cursor-pointer place-items-center rounded-lg border border-border bg-[#070c17]/80 text-body backdrop-blur-md transition-colors hover:border-border-strong hover:text-ink"
+            className="grid size-7 cursor-pointer place-items-center rounded-[4px] border border-white/15 bg-[#090d16]/80 text-white/80 backdrop-blur-sm transition-colors hover:border-white/35 hover:text-white"
           >
             <Plus className="size-3.5" />
           </button>
@@ -376,7 +518,7 @@ export function OrbitalGlobe({
             type="button"
             aria-label="Zoom out"
             onClick={() => handleZoom(-0.65)}
-            className="grid size-8 cursor-pointer place-items-center rounded-lg border border-border bg-[#070c17]/80 text-body backdrop-blur-md transition-colors hover:border-border-strong hover:text-ink"
+            className="grid size-7 cursor-pointer place-items-center rounded-[4px] border border-white/15 bg-[#090d16]/80 text-white/80 backdrop-blur-sm transition-colors hover:border-white/35 hover:text-white"
           >
             <Minus className="size-3.5" />
           </button>
@@ -384,7 +526,7 @@ export function OrbitalGlobe({
             type="button"
             aria-label="Reset orbital view"
             onClick={handleResetView}
-            className="grid size-8 cursor-pointer place-items-center rounded-lg border border-border bg-[#070c17]/80 text-body backdrop-blur-md transition-colors hover:border-border-strong hover:text-ink"
+            className="grid size-7 cursor-pointer place-items-center rounded-[4px] border border-white/15 bg-[#090d16]/80 text-white/80 backdrop-blur-sm transition-colors hover:border-white/35 hover:text-white"
           >
             <Compass className="size-3.5" />
           </button>
@@ -397,41 +539,40 @@ export function OrbitalGlobe({
           style={{
             left: Math.max(
               12,
-              Math.min(hoverInfo.x + 14, (containerRef.current?.clientWidth ?? 600) - 300),
+              Math.min(hoverInfo.x + 14, (containerRef.current?.clientWidth ?? 600) - 290),
             ),
             top: Math.max(
               12,
-              Math.min(hoverInfo.y - 12, (containerRef.current?.clientHeight ?? 420) - 124),
+              Math.min(hoverInfo.y - 12, (containerRef.current?.clientHeight ?? 420) - 118),
             ),
           }}
-          className="pointer-events-none absolute z-30 w-72 rounded-lg border border-border-strong bg-surface-solid/95 p-3 text-xs shadow-2xl backdrop-blur-md"
+          className="pointer-events-none absolute z-30 w-68 rounded-[4px] border border-white/16 bg-[#0b0e15]/95 p-3 text-xs text-white"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="truncate font-mono font-medium text-ink">
+            <span className="truncate font-mono font-medium text-white">
               {hoverInfo.arc.targetDomain}
             </span>
-            <span className="font-mono text-[10px] text-muted">{hoverInfo.arc.asn}</span>
+            <span className="font-mono text-[10px] text-white/60">{hoverInfo.arc.asn}</span>
           </div>
-          <div className="mt-1.5 space-y-1 font-mono text-[11px] text-muted">
+          <div className="mt-1.5 space-y-1 font-mono text-[11px] text-white/65">
             <p>
-              Physical:{" "}
-              <span className="text-body">
-                {hoverInfo.arc.physicalCity}, {hoverInfo.arc.physicalCountry} ({hoverInfo.arc.ip})
+              Edge:{" "}
+              <span className="text-white/90">
+                {hoverInfo.arc.physicalCity ? `${hoverInfo.arc.physicalCity}, ` : ""}
+                {hoverInfo.arc.physicalCountry} ({hoverInfo.arc.ip})
               </span>
             </p>
             <p>
-              Legal Parent:{" "}
-              <span className="text-body">
-                {hoverInfo.arc.legalParent} ({hoverInfo.arc.legalJurisdiction})
+              Parent:{" "}
+              <span className="text-white/90">
+                {hoverInfo.arc.legalParent
+                  ? `${hoverInfo.arc.legalParent} (${hoverInfo.arc.legalJurisdiction})`
+                  : "Unresolved"}
               </span>
-            </p>
-            <p>
-              Cookies: <span className="text-body">{hoverInfo.arc.cookiesSet}</span> · Init:{" "}
-              <span className="text-body">{hoverInfo.arc.jsInitiator}</span>
             </p>
           </div>
         </div>
       ) : null}
     </div>
   );
-}
+});

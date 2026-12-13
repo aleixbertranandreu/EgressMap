@@ -1,52 +1,55 @@
-import { AlertTriangle, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import type { ReactNode } from "react";
 import type { DataMeta } from "@/lib/types";
-import { cn, formatAge } from "@/lib/utils";
+import { cn } from "@/lib/utils";
+
+type NoticeKind = "loading" | "empty" | "offline" | "error";
 
 interface DataNoticeProps {
-  kind: "loading" | "empty" | "offline" | "error";
+  kind: NoticeKind;
   title: string;
   children?: ReactNode;
   action?: ReactNode;
   className?: string;
 }
 
-/** One honest, quiet block for every "no data to show" situation. */
+/** Open, unboxed editorial notice separated only by horizontal hairlines. */
 export function DataNotice({ kind, title, children, action, className }: DataNoticeProps) {
   return (
     <div
       role={kind === "error" || kind === "offline" ? "alert" : "status"}
-      className={cn("border-y border-white/10 py-8 text-center", className)}
+      className={cn("border-y border-border py-14", className)}
     >
-      <p className="inline-flex items-center gap-2 font-mono text-[11px] tracking-[0.12em] text-muted uppercase">
-        {kind === "loading" ? <Loader2 className="size-3.5 animate-spin" /> : null}
-        {kind === "offline" || kind === "error" ? (
-          <AlertTriangle className="size-3.5 text-amber-ink" />
-        ) : null}
-        {title}
-      </p>
-      {children ? <p className="mx-auto mt-2 max-w-md text-sm text-body">{children}</p> : null}
-      {action ? <div className="mt-4 flex justify-center">{action}</div> : null}
+      <div className="max-w-lg space-y-2.5">
+        <div className="flex items-center gap-2 text-base font-medium text-ink">
+          {kind === "loading" ? <Loader2 className="size-4 animate-spin text-muted" /> : null}
+          <span>{title}</span>
+        </div>
+        {children ? <div className="text-sm leading-relaxed text-muted">{children}</div> : null}
+        {action ? <div className="pt-2">{action}</div> : null}
+      </div>
     </div>
   );
 }
 
-const SOURCE_LABEL: Record<string, string> = {
-  ripestat: "RIPEstat",
-  gleif: "GLEIF",
-  probe: "browser probe",
-};
-
-/** Shown only when the data is old or something it depends on is missing. */
+/** Inline provenance notice shown when upstream sources are stale or incomplete. */
 export function FreshnessNotice({ meta, className }: { meta: DataMeta; className?: string }) {
-  const incomplete = meta.incompleteSources.map((s) => SOURCE_LABEL[s] ?? s);
-  if (!meta.stale && incomplete.length === 0) return null;
-  return (
-    <p className={cn("inline-flex items-center gap-1.5 text-xs text-amber-ink", className)}>
-      <AlertTriangle className="size-3.5 shrink-0" />
-      {meta.stale ? `Snapshot from ${formatAge(meta.dataAgeSeconds)}` : null}
-      {meta.stale && incomplete.length ? " · " : null}
-      {incomplete.length ? `partly unresolved: ${incomplete.join(", ")}` : null}
-    </p>
-  );
+  if (!meta.stale && meta.incompleteSources.length === 0) return null;
+  const parts: string[] = [];
+  if (meta.stale && meta.dataAgeSeconds != null) {
+    parts.push(`Updated ${formatAge(meta.dataAgeSeconds)} ago`);
+  }
+  if (meta.incompleteSources.length > 0) {
+    parts.push(`Partial sources: ${meta.incompleteSources.join(", ")}`);
+  }
+  if (parts.length === 0) return null;
+
+  return <span className={cn("text-xs text-amber-ink", className)}>{parts.join(" · ")}</span>;
+}
+
+function formatAge(seconds: number): string {
+  if (seconds < 60) return `${seconds}s`;
+  if (seconds < 3600) return `${Math.round(seconds / 60)}m`;
+  if (seconds < 86400) return `${Math.round(seconds / 3600)}h`;
+  return `${Math.round(seconds / 86400)}d`;
 }

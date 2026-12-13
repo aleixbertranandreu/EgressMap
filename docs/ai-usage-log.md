@@ -58,3 +58,12 @@
   - *Score:* the arbitrary penalty formula was replaced by a proportional, explainable share (EU_SOVEREIGN 1, EU_EDGE_US_PARENT 0.5, NON_EU_DIRECT 0); consent behaviour is reported separately and is null when no banner was recognised.
   - *Known limit:* `no_banner` means autoconsent recognised no banner (e.g. El País uses a pay-or-consent wall with no reject option), not that none exists.
   - *Tests:* API 76, ingestion 104 (real CockroachDB/Valkey/Chromium/gRPC), biome + tsc + `next build` clean.
+
+### 2026-12-12 — Strict Anti-Slop Frontend Redesign Over Live API Wiring (Bru)
+- **Tool & Model:** Antigravity CLI
+- **Skills / MCPs Used:** `egressmap-frontend-craft`, `web-design-guidelines`
+- **Prompt Summary:** Rebuild every view outside `/` (`/domains/[domain]`, `/dashboard`, `/admin`, `/login`, `/account`, `error`, `not-found`) to eliminate remaining generic LLM visual patterns while keeping the landing orbital globe untouched and preserving 100% of Aleix's real FastAPI/SSE/RBAC data hooks.
+- **Generated Artifacts / Code:** `apps/web/src/app/{globals.css,error.tsx,not-found.tsx}`, `apps/web/src/components/layout/top-nav.tsx`, `apps/web/src/components/ui/{data-state.tsx,grade-scale.tsx}`, `apps/web/src/components/analytics/{domain-dossier-view.tsx,dashboard-workbench.tsx,domains-table.tsx,anycast-gap-chart.tsx,trends-chart.tsx}`, `apps/web/src/components/admin/{admin-control-plane.tsx,usage-telemetry-chart.tsx}`, `apps/web/src/components/auth/{auth-card.tsx,account-view.tsx}`.
+- **Evaluation (What Worked / What Did Not):**
+  - *Key design changes:* Removed animated starfields from reading/analytics/admin pages in favor of a flat matte-obsidian canvas, eliminated uppercase monospace eyebrows and `font-serif` remnants, restricted `Geist Mono` strictly to machine/numeric telemetry, replaced pill buttons and floating map badges with crisp architectural `rounded-md`/`rounded-lg` framing and flush hairline dividers, and right-aligned all tabular numeric columns.
+  - *Verification:* Passed `biome check .` (47 files, 0 errors), `tsc --noEmit`, and `next build` (8/8 routes) with zero diff on `/` (`orbital-landing.tsx` / `page.tsx`).

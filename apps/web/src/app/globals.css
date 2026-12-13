@@ -1,85 +1,161 @@
 @import "tailwindcss";
 @import "maplibre-gl/dist/maplibre-gl.css";
 
-/*
- * EgressMap — Orbital Calm Design System
- * Deep astronomical night, crisp translucent HUD surfaces, and restrained semantic telemetry.
- */
-:root {
-  --bg: #03060c;
-  --surface: rgba(10, 15, 26, 0.76);
-  --surface-solid: #0a0f1a;
-  --subtle: rgba(15, 22, 36, 0.62);
-  --ink: #f1f5f9;
-  --body: #cbd5e1;
-  --muted: #8494aa;
-  --border: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(255, 255, 255, 0.16);
-
-  /* Semantic Sovereignty & Telemetry Tokens */
-  --sovereign-eu-bg: rgba(82, 196, 122, 0.14);
-  --sovereign-eu-ink: #6ee096;
-  --anycast-gap-bg: rgba(229, 169, 60, 0.15);
-  --anycast-gap-ink: #f2be5c;
-  --non-eu-bg: rgba(224, 90, 90, 0.15);
-  --non-eu-ink: #f38484;
-  --quantum-info-bg: rgba(88, 166, 220, 0.15);
-  --quantum-info-ink: #7ec4f2;
-}
-
 @theme inline {
   --color-canvas: var(--bg);
   --color-surface: var(--surface);
   --color-surface-solid: var(--surface-solid);
   --color-subtle: var(--subtle);
-  --color-ink: var(--ink);
-  --color-body: var(--body);
-  --color-muted: var(--muted);
   --color-border: var(--border);
   --color-border-strong: var(--border-strong);
 
-  --color-eu-bg: var(--sovereign-eu-bg);
-  --color-eu-ink: var(--sovereign-eu-ink);
-  --color-amber-bg: var(--anycast-gap-bg);
-  --color-amber-ink: var(--anycast-gap-ink);
-  --color-crimson-bg: var(--non-eu-bg);
-  --color-crimson-ink: var(--non-eu-ink);
-  --color-cobalt-bg: var(--quantum-info-bg);
-  --color-cobalt-ink: var(--quantum-info-ink);
+  --color-ink: var(--ink);
+  --color-body: var(--body);
+  --color-muted: var(--muted);
 
-  --font-serif: var(--font-geist), "Helvetica Neue", sans-serif;
-  --font-sans: var(--font-geist), "Helvetica Neue", sans-serif;
-  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
-  --font-grade: var(--font-archivo), "Helvetica Neue", sans-serif;
+  --color-eu-ink: var(--eu-ink);
+  --color-eu-bg: var(--eu-bg);
+  --color-eu-border: var(--eu-border);
+
+  --color-amber-ink: var(--amber-ink);
+  --color-amber-bg: var(--amber-bg);
+  --color-amber-border: var(--amber-border);
+
+  --color-crimson-ink: var(--crimson-ink);
+  --color-crimson-bg: var(--crimson-bg);
+  --color-crimson-border: var(--crimson-border);
+
+  --color-cobalt-ink: var(--cobalt-ink);
+  --color-cobalt-bg: var(--cobalt-bg);
+  --color-cobalt-border: var(--cobalt-border);
+
+  --color-grade-s: var(--grade-s);
+  --color-grade-a: var(--grade-a);
+  --color-grade-b: var(--grade-b);
+  --color-grade-c: var(--grade-c);
+  --color-grade-d: var(--grade-d);
+  --color-grade-f: var(--grade-f);
+
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
+  --font-grade: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
 }
 
-@layer base {
-  html {
-    background-color: var(--bg);
-    color: var(--body);
-    color-scheme: dark;
-    -webkit-font-smoothing: antialiased;
-  }
+/* Night Mode (Default) — Balanced Comfortable Dark Slate-Charcoal (Never Pitch-Black) */
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #141518;
+  --surface: #1b1d22;
+  --surface-solid: #1b1d22;
+  --subtle: #23262d;
+  --border: rgba(255, 255, 255, 0.1);
+  --border-strong: rgba(255, 255, 255, 0.2);
 
-  .tabular-nums {
-    font-variant-numeric: tabular-nums;
-  }
+  --ink: #f4f5f7;
+  --body: #cfd2da;
+  --muted: #8c919e;
+
+  --eu-ink: #4ade80;
+  --eu-bg: rgba(74, 222, 128, 0.12);
+  --eu-border: rgba(74, 222, 128, 0.3);
+
+  --amber-ink: #f59e0b;
+  --amber-bg: rgba(245, 158, 11, 0.12);
+  --amber-border: rgba(245, 158, 11, 0.3);
+
+  --crimson-ink: #f87171;
+  --crimson-bg: rgba(248, 113, 113, 0.12);
+  --crimson-border: rgba(248, 113, 113, 0.3);
+
+  --cobalt-ink: #60a5fa;
+  --cobalt-bg: rgba(96, 165, 250, 0.12);
+  --cobalt-border: rgba(96, 165, 250, 0.3);
+
+  --grade-s: #4ade80;
+  --grade-a: #34d399;
+  --grade-b: #60a5fa;
+  --grade-c: #f59e0b;
+  --grade-d: #fb923c;
+  --grade-f: #f87171;
+
+  --chart-grid: rgba(255, 255, 255, 0.08);
+  --chart-axis: #8c919e;
+  --chart-tooltip-bg: #1b1d22;
+  --chart-tooltip-border: rgba(255, 255, 255, 0.18);
 }
 
-/* Keep MapLibre canvas transparent so the deep-space starfield shines naturally behind Earth */
+/* Day Mode — Soft Warm Eye-Friendly Paper */
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f3f2ec;
+  --surface: #fbfaf6;
+  --surface-solid: #fbfaf6;
+  --subtle: #e9e7de;
+  --border: #dcdad0;
+  --border-strong: #bebbb0;
+
+  --ink: #141413;
+  --body: #3d3c37;
+  --muted: #706e66;
+
+  --eu-ink: #15803d;
+  --eu-bg: #eef7f0;
+  --eu-border: #bbf7d0;
+
+  --amber-ink: #b45309;
+  --amber-bg: #fdf6e9;
+  --amber-border: #fde68a;
+
+  --crimson-ink: #b91c1c;
+  --crimson-bg: #fdf2f2;
+  --crimson-border: #fecaca;
+
+  --cobalt-ink: #1d4ed8;
+  --cobalt-bg: #eff6ff;
+  --cobalt-border: #bfdbfe;
+
+  --grade-s: #15803d;
+  --grade-a: #047857;
+  --grade-b: #1d4ed8;
+  --grade-c: #b45309;
+  --grade-d: #c2410c;
+  --grade-f: #b91c1c;
+
+  --chart-grid: #e3e1da;
+  --chart-axis: #706e66;
+  --chart-tooltip-bg: #ffffff;
+  --chart-tooltip-border: #d4d1c8;
+}
+
+html {
+  background-color: var(--bg);
+  color: var(--body);
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  background-color: var(--bg);
+  transition:
+    background-color 180ms ease,
+    color 180ms ease;
+}
+
+/* Keep MapLibre canvas transparent so Day/Night orbital sky renders seamlessly behind Earth */
 .maplibregl-map,
-.maplibregl-map .maplibregl-canvas-container,
-.maplibregl-map .maplibregl-canvas {
+.maplibregl-canvas-container,
+.maplibregl-canvas {
   background: transparent;
 }
 
-.maplibregl-map .maplibregl-ctrl-attrib {
-  background: rgba(3, 6, 12, 0.55);
-  color: rgba(148, 163, 184, 0.65);
-  font-size: 10px;
-  backdrop-filter: blur(6px);
+.maplibregl-ctrl-attrib.maplibregl-compact {
+  background: rgba(11, 11, 12, 0.72);
+  color: rgba(212, 212, 216, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(8px);
 }
 
-.maplibregl-map .maplibregl-ctrl-attrib a {
-  color: rgba(148, 163, 184, 0.8);
+.maplibregl-ctrl-attrib a {
+  color: rgba(212, 212, 216, 0.85);
 }

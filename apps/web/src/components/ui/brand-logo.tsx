@@ -19,7 +19,7 @@ export function BrandMark({ className }: BrandMarkProps) {
       {/* Outer orbital ring with clean northeast egress break */}
       <path
         d="M26.2 14.2A10.4 10.4 0 1 1 17.8 5.8"
-        stroke="#f8fafc"
+        stroke="currentColor"
         strokeWidth="2.2"
         strokeLinecap="round"
       />
@@ -27,16 +27,17 @@ export function BrandMark({ className }: BrandMarkProps) {
       {/* Inner horizon ring */}
       <path
         d="M21.2 15.2A5.3 5.3 0 1 1 16.8 10.8"
-        stroke="rgba(248, 250, 252, 0.42)"
+        stroke="currentColor"
+        strokeOpacity="0.38"
         strokeWidth="1.9"
         strokeLinecap="round"
       />
 
       {/* Precision egress trajectory exiting the orbital ring */}
-      <path d="M16 16L25.8 6.2" stroke="#f8fafc" strokeWidth="2.2" strokeLinecap="round" />
+      <path d="M16 16L25.8 6.2" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
       <path
         d="M21 6.2H25.8V11"
-        stroke="#f8fafc"
+        stroke="currentColor"
         strokeWidth="2.2"
         strokeLinecap="round"
         strokeLinejoin="round"

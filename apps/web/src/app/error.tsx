@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { Starfield } from "@/components/globe/starfield";
 
 interface ErrorBoundaryProps {
   error: Error & { digest?: string };
@@ -10,32 +9,32 @@ interface ErrorBoundaryProps {
 
 export default function GlobalErrorPage({ error, reset }: ErrorBoundaryProps) {
   return (
-    <main className="relative flex min-h-[calc(100dvh-68px)] items-center justify-center overflow-hidden px-6 text-center">
-      <Starfield density={180} />
-
-      <div className="relative z-10 max-w-md space-y-4 rounded-2xl border border-border-strong bg-surface p-7 backdrop-blur-md">
-        <p className="font-mono text-[11px] tracking-[0.18em] text-crimson-ink uppercase">
-          Telemetry Fault
-        </p>
-        <h1 className="font-serif text-3xl font-normal text-ink">Something drifted off course.</h1>
-        <p className="font-mono text-xs text-muted">
-          {error.message || "Unexpected rendering exception."}
-        </p>
-        <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-          <button
-            type="button"
-            onClick={reset}
-            className="cursor-pointer rounded-full bg-ink px-5 py-2 text-xs font-medium text-[#03060c] transition-opacity hover:opacity-90"
-          >
-            Try again
-          </button>
-          <Link
-            href="/"
-            className="rounded-full border border-border-strong bg-white/6 px-5 py-2 text-xs font-medium text-ink transition-colors hover:bg-white/12"
-          >
-            Return to Orbit
-          </Link>
-        </div>
+    <main className="min-h-[calc(100dvh-48px)] bg-canvas">
+      <div className="mx-auto max-w-[560px] px-6 pt-24 pb-24">
+        <section className="space-y-4 border-y border-border py-12">
+          <p className="text-xs font-medium text-crimson-ink">Application error</p>
+          <h1 className="text-2xl font-semibold tracking-[-0.03em] text-ink">
+            Something went wrong
+          </h1>
+          <p className="font-mono text-xs leading-relaxed text-muted">
+            {error.message || "Unexpected rendering exception."}
+          </p>
+          <div className="flex flex-wrap items-center gap-3 pt-2">
+            <button
+              type="button"
+              onClick={reset}
+              className="cursor-pointer rounded-[4px] bg-ink px-4 py-2 text-xs font-medium text-canvas transition-opacity hover:opacity-85"
+            >
+              Try again
+            </button>
+            <Link
+              href="/"
+              className="rounded-[4px] border border-border-strong px-4 py-2 text-xs font-medium text-ink transition-colors hover:border-ink"
+            >
+              Back to home
+            </Link>
+          </div>
+        </section>
       </div>
     </main>
   );

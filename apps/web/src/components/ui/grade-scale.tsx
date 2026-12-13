@@ -3,19 +3,17 @@ import { cn } from "@/lib/utils";
 
 interface GradeBadgeProps {
   grade: SovereigntyGrade;
-  size?: "sm" | "md";
   className?: string;
 }
 
-export function GradeBadge({ grade, size = "sm", className }: GradeBadgeProps) {
+/** Pure typographic grade letter — zero box, gradient, or glow. */
+export function GradeBadge({ grade, className }: GradeBadgeProps) {
   const meta = GRADE_META[grade];
-
   return (
     <span
       className={cn(
-        "inline-block font-grade leading-none font-extrabold",
+        "inline-block font-grade text-sm leading-none font-extrabold tracking-tight",
         meta.textClass,
-        size === "sm" ? "text-sm" : "text-base",
         className,
       )}
     >
@@ -29,76 +27,39 @@ interface GradeSpectrumBarProps {
   className?: string;
 }
 
+/** Completely flat, matte 6-step S -> F architectural scale — zero gradients, zero glow. */
 export function GradeSpectrumBar({ grade, className }: GradeSpectrumBarProps) {
   return (
     <div
       role="img"
-      aria-label={`Grade ${grade} on S to F scale`}
+      aria-label={`Sovereignty grade ${grade} on a scale from S to F`}
       className={cn("grid grid-cols-6 gap-2", className)}
     >
-      {GRADES.map((tier) => {
-        const meta = GRADE_META[tier];
-        const isCurrent = tier === grade;
+      {GRADES.map((item) => {
+        const meta = GRADE_META[item];
+        const isActive = item === grade;
 
         return (
-          <div key={tier} className="flex flex-col items-center gap-2">
-            <div
-              style={{
-                backgroundColor: isCurrent ? meta.hex : "rgba(255, 255, 255, 0.1)",
-                boxShadow: isCurrent ? meta.barGlow : "none",
-                opacity: isCurrent ? 1 : 0.45,
-              }}
-              className={cn("h-1.5 w-full rounded-full transition-all", isCurrent && "h-2.5")}
-            />
-            <span
-              className={cn(
-                "font-grade text-xs",
-                isCurrent ? cn("font-extrabold", meta.textClass) : "font-bold text-muted/45",
-              )}
-            >
-              {tier}
-            </span>
+          <div key={item} className="space-y-1.5">
+            <div className={cn("h-[3px]", isActive ? meta.barClass : "bg-border")} />
+            <div className="flex items-baseline justify-between">
+              <span
+                className={cn(
+                  "font-grade text-xs leading-none font-bold",
+                  isActive ? meta.textClass : "text-muted/55",
+                )}
+              >
+                {item}
+              </span>
+              {isActive ? (
+                <span className="hidden text-[11px] font-medium text-body sm:inline">
+                  {meta.label}
+                </span>
+              ) : null}
+            </div>
           </div>
         );
       })}
-    </div>
-  );
-}
-
-interface GradeHeroProps {
-  grade: SovereigntyGrade;
-  score: number;
-}
-
-export function GradeHero({ grade, score }: GradeHeroProps) {
-  const activeMeta = GRADE_META[grade];
-
-  return (
-    <div className="space-y-4">
-      <div className="flex items-end gap-5">
-        <span
-          className={cn(
-            "select-none font-grade text-[5.5rem] leading-[0.84] font-extrabold tracking-[-0.04em]",
-            activeMeta.textClass,
-          )}
-        >
-          {grade}
-        </span>
-
-        <div className="min-w-0 space-y-1 pb-1">
-          <p className={cn("text-xl font-semibold tracking-tight", activeMeta.textClass)}>
-            {activeMeta.label}
-          </p>
-          <p className="font-mono text-sm text-muted tabular-nums">
-            <span className="font-semibold text-ink">{score}</span> / 100
-          </p>
-          <p className="font-mono text-[10px] tracking-[0.12em] text-muted/75 uppercase">
-            Sovereignty Grade
-          </p>
-        </div>
-      </div>
-
-      <GradeSpectrumBar grade={grade} />
     </div>
   );
 }

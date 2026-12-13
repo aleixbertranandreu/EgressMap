@@ -1,5 +1,6 @@
 "use client";
 
+import { memo } from "react";
 import {
   Bar,
   BarChart,
@@ -10,62 +11,88 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { useTheme } from "@/components/providers/theme-provider";
 import type { AnycastGapPoint } from "@/lib/types";
 
 interface AnycastGapChartProps {
   data: AnycastGapPoint[];
 }
 
-export function AnycastGapChart({ data }: AnycastGapChartProps) {
+export const AnycastGapChart = memo(function AnycastGapChart({ data }: AnycastGapChartProps) {
+  const { theme } = useTheme();
+  const isLight = theme === "light";
+
   return (
-    <div className="h-[260px] w-full">
+    <div className="h-[240px] w-full">
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={data} margin={{ top: 10, right: 12, left: -16, bottom: 0 }} barGap={4}>
-          <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
+        <BarChart data={data} margin={{ top: 8, right: 8, left: -18, bottom: 0 }} barGap={3}>
+          <CartesianGrid
+            stroke={isLight ? "#e3e1da" : "rgba(255,255,255,0.07)"}
+            strokeDasharray="2 3"
+            vertical={false}
+          />
           <XAxis
             dataKey="sector"
-            tick={{ fill: "#8494aa", fontSize: 11 }}
-            axisLine={{ stroke: "rgba(255,255,255,0.1)" }}
+            tick={{
+              fill: isLight ? "#706e66" : "#7c7c86",
+              fontSize: 11,
+              fontFamily: "var(--font-geist)",
+            }}
+            axisLine={{ stroke: isLight ? "#d4d1c8" : "rgba(255,255,255,0.1)" }}
             tickLine={false}
           />
           <YAxis
             domain={[0, 100]}
             unit="%"
-            tick={{ fill: "#8494aa", fontSize: 11, fontFamily: "var(--font-geist-mono)" }}
+            tick={{
+              fill: isLight ? "#706e66" : "#7c7c86",
+              fontSize: 11,
+              fontFamily: "var(--font-geist-mono)",
+            }}
             axisLine={false}
             tickLine={false}
           />
           <Tooltip
-            cursor={{ fill: "rgba(255,255,255,0.04)" }}
+            cursor={{ fill: isLight ? "rgba(20,20,19,0.04)" : "rgba(255,255,255,0.04)" }}
             contentStyle={{
-              backgroundColor: "#0a0f1a",
-              border: "1px solid rgba(255,255,255,0.16)",
-              borderRadius: "8px",
+              backgroundColor: isLight ? "#fbfaf6" : "#1b1d22",
+              border: isLight ? "1px solid #d4d1c8" : "1px solid rgba(255,255,255,0.18)",
+              borderRadius: "4px",
               fontSize: "12px",
-              color: "#f1f5f9",
+              fontFamily: "var(--font-geist)",
+              color: isLight ? "#141413" : "#f4f5f7",
+              boxShadow: "none",
             }}
             formatter={(value, name) => [`${value}%`, String(name)]}
           />
           <Legend
-            wrapperStyle={{ fontSize: "11px", paddingTop: "8px", color: "#cbd5e1" }}
-            iconType="circle"
+            wrapperStyle={{
+              fontSize: "11px",
+              fontFamily: "var(--font-geist)",
+              paddingTop: "10px",
+              color: isLight ? "#3d3c37" : "#c4c4cc",
+            }}
+            iconType="square"
+            iconSize={8}
           />
           <Bar
             dataKey="physicalEuPct"
-            name="Physical EU Edge (RIPEstat)"
-            fill="#58a6dc"
-            radius={[4, 4, 0, 0]}
-            maxBarSize={26}
+            name="Physical EU edge (RIPEstat)"
+            fill={isLight ? "#1d4ed8" : "#60a5fa"}
+            radius={[0, 0, 0, 0]}
+            maxBarSize={24}
+            isAnimationActive={false}
           />
           <Bar
             dataKey="legalEuPct"
-            name="Legal EU Parent (GLEIF)"
-            fill="#6ee096"
-            radius={[4, 4, 0, 0]}
-            maxBarSize={26}
+            name="Legal EU parent (GLEIF)"
+            fill={isLight ? "#15803d" : "#4ade80"}
+            radius={[0, 0, 0, 0]}
+            maxBarSize={24}
+            isAnimationActive={false}
           />
         </BarChart>
       </ResponsiveContainer>
     </div>
   );
-}
+});

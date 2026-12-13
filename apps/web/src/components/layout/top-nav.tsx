@@ -1,10 +1,10 @@
 "use client";
 
-import { LogOut } from "lucide-react";
+import { Moon, Sun } from "lucide-react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
+import { useTheme } from "@/components/providers/theme-provider";
 import { BrandMark } from "@/components/ui/brand-logo";
-import { logoutSession } from "@/lib/api/client";
 import { useAuthSession } from "@/lib/api/use-auth";
 import { cn } from "@/lib/utils";
 
@@ -16,34 +16,40 @@ const NAV_ITEMS = [
 
 export function TopNav() {
   const pathname = usePathname();
-  const router = useRouter();
   const session = useAuthSession();
-  const isFullBleedOrbit = pathname === "/" || pathname === "/login";
-
-  async function handleLogout() {
-    await logoutSession();
-    router.push("/");
-  }
+  const { theme, toggleTheme } = useTheme();
+  const isHome = pathname === "/";
+  const isFloatingHero = isHome || pathname === "/login";
+  const isLightHero = isFloatingHero && theme === "light";
 
   return (
     <header
       className={cn(
-        "z-50 transition-colors",
-        isFullBleedOrbit
-          ? "fixed inset-x-0 top-0 bg-gradient-to-b from-[#03060c]/80 via-[#03060c]/35 to-transparent"
-          : "sticky top-0 border-b border-border bg-[#03060c]/85 backdrop-blur-md",
+        "z-40 w-full transition-colors",
+        isFloatingHero
+          ? isLightHero
+            ? "fixed top-0 right-0 left-0 bg-transparent text-[#141413]"
+            : "fixed top-0 right-0 left-0 bg-transparent text-white"
+          : "sticky top-0 border-b border-border bg-canvas/95 text-ink backdrop-blur-sm",
       )}
     >
-      <div className="mx-auto flex max-w-[1220px] flex-wrap items-center justify-between gap-4 px-6 py-4">
+      <div className="mx-auto flex h-12 max-w-[1440px] items-center justify-between px-5">
         <Link
           href="/"
-          className="flex items-center gap-2.5 text-ink transition-opacity hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+          className={cn(
+            "inline-flex items-center gap-2 py-1 transition-opacity hover:opacity-75 focus-visible:outline-2 focus-visible:outline-offset-2",
+            isFloatingHero
+              ? isLightHero
+                ? "text-[#141413] focus-visible:outline-[#141413]"
+                : "text-white focus-visible:outline-white"
+              : "text-ink focus-visible:outline-ink",
+          )}
         >
-          <BrandMark className="size-6" />
-          <span className="text-[15px] font-medium tracking-[-0.015em]">EgressMap</span>
+          <BrandMark className="size-[18px]" />
+          <span className="text-[14px] font-semibold tracking-[-0.025em]">EgressMap</span>
         </Link>
 
-        <nav aria-label="Primary navigation" className="flex flex-wrap items-center gap-1">
+        <nav aria-label="Primary" className="flex items-center gap-4">
           {NAV_ITEMS.map((item) => {
             const isActive = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
 
@@ -51,10 +57,19 @@ export function TopNav() {
               <Link
                 key={item.href}
                 href={item.href}
-                aria-current={isActive ? "page" : undefined}
                 className={cn(
-                  "rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
-                  isActive ? "bg-white/12 text-ink" : "text-muted hover:bg-white/6 hover:text-ink",
+                  "py-1 text-[13px] transition-colors",
+                  isFloatingHero
+                    ? isLightHero
+                      ? isActive
+                        ? "font-medium text-[#141413]"
+                        : "text-[#434852] hover:text-[#141413]"
+                      : isActive
+                        ? "font-medium text-white"
+                        : "text-white/65 hover:text-white"
+                    : isActive
+                      ? "font-medium text-ink"
+                      : "text-muted hover:text-ink",
                 )}
               >
                 {item.label}
@@ -62,48 +77,70 @@ export function TopNav() {
             );
           })}
 
-          {session ? (
-            <div className="ml-2 flex items-center gap-3">
-              <Link
-                href="/account"
-                aria-current={pathname === "/account" ? "page" : undefined}
-                className={cn(
-                  "inline-flex items-center gap-2 rounded-full px-3 py-1.5 font-mono text-[11.5px] transition-colors",
-                  pathname === "/account"
-                    ? "bg-white/12 text-ink"
-                    : "text-body hover:bg-white/6 hover:text-ink",
-                )}
-              >
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    "size-1.5 rounded-full",
-                    session.role === "admin" ? "bg-cobalt-ink" : "bg-eu-ink",
-                  )}
-                />
-                <span className="hidden sm:inline">{session.email}</span>
-                <span className="sm:hidden">Account</span>
-              </Link>
+          <span
+            aria-hidden="true"
+            className={cn(
+              "h-3.5 w-px",
+              isFloatingHero ? (isLightHero ? "bg-[#141413]/20" : "bg-white/20") : "bg-border",
+            )}
+          />
 
-              <button
-                type="button"
-                aria-label="Sign out"
-                onClick={handleLogout}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border-strong bg-white/5 px-3.5 py-1.5 text-[12.5px] font-medium text-ink transition-colors hover:border-white/35 hover:bg-white/10"
-              >
-                <LogOut className="size-3.5" />
-                <span className="hidden sm:inline">Sign out</span>
-              </button>
-            </div>
+          {/* On `/` you click the Sun or Moon directly in space; subpages keep the navbar toggle */}
+          {!isHome ? (
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={theme === "dark" ? "Switch to day mode" : "Switch to night mode"}
+              title={theme === "dark" ? "Day mode (Sun)" : "Night mode (Moon)"}
+              className={cn(
+                "inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] px-2 py-1 text-xs transition-colors",
+                isFloatingHero
+                  ? isLightHero
+                    ? "text-[#3f444e] hover:bg-[#141413]/8 hover:text-[#141413]"
+                    : "text-white/75 hover:bg-white/10 hover:text-white"
+                  : "text-muted hover:bg-subtle hover:text-ink",
+              )}
+            >
+              {theme === "dark" ? <Sun className="size-3.5" /> : <Moon className="size-3.5" />}
+              <span className="hidden sm:inline">{theme === "dark" ? "Day" : "Night"}</span>
+            </button>
+          ) : null}
+
+          {session ? (
+            <Link
+              href="/account"
+              className={cn(
+                "inline-flex items-center gap-2 text-xs transition-colors",
+                isFloatingHero
+                  ? isLightHero
+                    ? "text-[#2c3038] hover:text-[#141413]"
+                    : "text-white/85 hover:text-white"
+                  : pathname === "/account"
+                    ? "font-medium text-ink"
+                    : "text-body hover:text-ink",
+              )}
+            >
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "size-1.5 rounded-full",
+                  session.role === "admin" ? "bg-cobalt-ink" : "bg-eu-ink",
+                )}
+              />
+              <span className="max-w-[140px] truncate">{session.email}</span>
+            </Link>
           ) : (
             <Link
               href="/login"
-              aria-current={pathname === "/login" ? "page" : undefined}
               className={cn(
-                "ml-2 rounded-full border px-4 py-1.5 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
-                pathname === "/login"
-                  ? "border-ink bg-ink text-[#03060c]"
-                  : "border-border-strong bg-white/5 text-ink hover:border-white/35 hover:bg-white/10",
+                "text-xs font-medium transition-colors",
+                isFloatingHero
+                  ? isLightHero
+                    ? "text-[#2c3038] hover:text-[#141413]"
+                    : "text-white/85 hover:text-white"
+                  : pathname === "/login"
+                    ? "text-ink"
+                    : "text-body hover:text-ink",
               )}
             >
               Sign in
