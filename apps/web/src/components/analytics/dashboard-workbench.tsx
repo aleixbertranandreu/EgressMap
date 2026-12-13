@@ -1,8 +1,9 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { AnycastGapChart } from "@/components/analytics/anycast-gap-chart";
 import { DomainsTable } from "@/components/analytics/domains-table";
 import { TrendsChart } from "@/components/analytics/trends-chart";
@@ -10,6 +11,7 @@ import { OrbitalGlobeDynamic } from "@/components/globe/orbital-globe-dynamic";
 import { DataNotice, FreshnessNotice } from "@/components/ui/data-state";
 import { GradeBadge } from "@/components/ui/grade-scale";
 import { DOT_COLOR } from "@/components/ui/sovereignty-category";
+import { fetchApiJson } from "@/lib/api/client";
 import {
   useAnalyticsDomains,
   useAnalyticsSummary,
@@ -18,8 +20,16 @@ import {
   useDomainDossier,
 } from "@/lib/api/hooks";
 import { GRADE_META, scoreToGrade } from "@/lib/grades";
-import type { RejectOutcome, ScanPhase, SovereigntyCategory } from "@/lib/types";
+import type {
+  DomainDossier,
+  EgressArc,
+  RejectOutcome,
+  ScanPhase,
+  SovereigntyCategory,
+} from "@/lib/types";
 import { cn } from "@/lib/utils";
+
+const DASHBOARD_GLOBE_CENTER: [number, number] = [-18, 41];
 
 const CATEGORY_SHORT: Record<SovereigntyCategory, { label: string; className: string }> = {
   EU_SOVEREIGN: { label: "EU", className: "text-eu-ink" },
@@ -28,9 +38,26 @@ const CATEGORY_SHORT: Record<SovereigntyCategory, { label: string; className: st
 };
 
 export function DashboardWorkbench() {
+  const queryClient = useQueryClient();
   const [selectedDomain, setSelectedDomain] = useState<string | null>(null);
   const [phase, setPhase] = useState<ScanPhase>("pre_consent");
   const [selectedArcId, setSelectedArcId] = useState<string | null>(null);
+
+  const handleSelectArc = useCallback((arc: EgressArc) => {
+    setSelectedArcId(arc.id);
+  }, []);
+
+  const handlePrefetchDomain = useCallback(
+    (targetDomain: string) => {
+      void queryClient.prefetchQuery({
+        queryKey: ["analytics", "domain-map", targetDomain],
+        queryFn: () =>
+          fetchApiJson<DomainDossier>(`/analytics/domains/${encodeURIComponent(targetDomain)}/map`),
+        staleTime: 60_000,
+      });
+    },
+    [queryClient],
+  );
 
   const summaryQuery = useAnalyticsSummary();
   const domainsQuery = useAnalyticsDomains();
@@ -199,6 +226,7 @@ export function DashboardWorkbench() {
             <DomainsTable
               rows={domainsQuery.data ?? []}
               activeDomain={activeDomain}
+              onHoverDomain={handlePrefetchDomain}
               onSelectDomain={(domain) => {
                 if (domain === activeDomain) {
                   dossierQuery.refetch();
@@ -244,14 +272,14 @@ export function DashboardWorkbench() {
             <div className="mt-4 h-[265px] overflow-hidden border border-border">
               <OrbitalGlobeDynamic
                 arcs={visibleArcs}
-                initialCenter={[-18, 41]}
+                initialCenter={DASHBOARD_GLOBE_CENTER}
                 initialZoom={1.45}
                 focusCenter={selectedArc ? selectedArc.targetCoords : null}
                 autoRotate={false}
                 showControls
                 showAttribution={false}
                 selectedArcId={selectedArcId}
-                onSelectArc={(arc) => setSelectedArcId(arc.id)}
+                onSelectArc={handleSelectArc}
                 className="size-full"
               />
             </div>

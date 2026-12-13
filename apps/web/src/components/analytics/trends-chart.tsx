@@ -1,5 +1,6 @@
 "use client";
 
+import { memo } from "react";
 import {
   CartesianGrid,
   Legend,
@@ -17,7 +18,7 @@ interface TrendsChartProps {
   data: TrendPoint[];
 }
 
-export function TrendsChart({ data }: TrendsChartProps) {
+export const TrendsChart = memo(function TrendsChart({ data }: TrendsChartProps) {
   const { theme } = useTheme();
   const isLight = theme === "light";
 
@@ -91,6 +92,7 @@ export function TrendsChart({ data }: TrendsChartProps) {
             strokeWidth={1.75}
             dot={{ r: 2.5, fill: isLight ? "#15803d" : "#4ade80" }}
             activeDot={{ r: 4 }}
+            isAnimationActive={false}
           />
           <Line
             yAxisId="leaks"
@@ -101,9 +103,10 @@ export function TrendsChart({ data }: TrendsChartProps) {
             strokeWidth={1.75}
             dot={{ r: 2.5, fill: isLight ? "#b45309" : "#f59e0b" }}
             activeDot={{ r: 4 }}
+            isAnimationActive={false}
           />
         </LineChart>
       </ResponsiveContainer>
     </div>
   );
-}
+});

@@ -1,5 +1,6 @@
 "use client";
 
+import { memo } from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useTheme } from "@/components/providers/theme-provider";
 import type { EndpointUsageStat } from "@/lib/types";
@@ -8,7 +9,9 @@ interface UsageTelemetryChartProps {
   data: EndpointUsageStat[];
 }
 
-export function UsageTelemetryChart({ data }: UsageTelemetryChartProps) {
+export const UsageTelemetryChart = memo(function UsageTelemetryChart({
+  data,
+}: UsageTelemetryChartProps) {
   const { theme } = useTheme();
   const isLight = theme === "light";
 
@@ -67,9 +70,10 @@ export function UsageTelemetryChart({ data }: UsageTelemetryChartProps) {
             fill={isLight ? "#141413" : "#60a5fa"}
             radius={[0, 0, 0, 0]}
             maxBarSize={16}
+            isAnimationActive={false}
           />
         </BarChart>
       </ResponsiveContainer>
     </div>
   );
-}
+});

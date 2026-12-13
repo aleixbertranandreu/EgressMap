@@ -1,5 +1,6 @@
 "use client";
 
+import { memo } from "react";
 import {
   Bar,
   BarChart,
@@ -17,7 +18,7 @@ interface AnycastGapChartProps {
   data: AnycastGapPoint[];
 }
 
-export function AnycastGapChart({ data }: AnycastGapChartProps) {
+export const AnycastGapChart = memo(function AnycastGapChart({ data }: AnycastGapChartProps) {
   const { theme } = useTheme();
   const isLight = theme === "light";
 
@@ -80,6 +81,7 @@ export function AnycastGapChart({ data }: AnycastGapChartProps) {
             fill={isLight ? "#1d4ed8" : "#60a5fa"}
             radius={[0, 0, 0, 0]}
             maxBarSize={24}
+            isAnimationActive={false}
           />
           <Bar
             dataKey="legalEuPct"
@@ -87,9 +89,10 @@ export function AnycastGapChart({ data }: AnycastGapChartProps) {
             fill={isLight ? "#15803d" : "#4ade80"}
             radius={[0, 0, 0, 0]}
             maxBarSize={24}
+            isAnimationActive={false}
           />
         </BarChart>
       </ResponsiveContainer>
     </div>
   );
-}
+});

@@ -131,9 +131,15 @@ interface DomainsTableProps {
   rows: DomainSummaryRow[];
   activeDomain?: string | null;
   onSelectDomain?: (domain: string) => void;
+  onHoverDomain?: (domain: string) => void;
 }
 
-export function DomainsTable({ rows, activeDomain, onSelectDomain }: DomainsTableProps) {
+export function DomainsTable({
+  rows,
+  activeDomain,
+  onSelectDomain,
+  onHoverDomain,
+}: DomainsTableProps) {
   const [searchFilter, setSearchFilter] = useState("");
   const [sectorFilter, setSectorFilter] = useState("ALL");
   const [cloudActOnly, setCloudActOnly] = useState(false);
@@ -302,6 +308,7 @@ export function DomainsTable({ rows, activeDomain, onSelectDomain }: DomainsTabl
                 return (
                   <tr
                     key={row.id}
+                    onMouseEnter={() => onHoverDomain?.(row.original.domain)}
                     onClick={() => onSelectDomain?.(row.original.domain)}
                     className={cn(
                       "transition-colors",

@@ -44,6 +44,7 @@ function toState<T>(query: UseQueryResult<T, Error>): ApiState<T> {
 interface UseApiOptions {
   enabled?: boolean;
   keepPrevious?: boolean;
+  staleTime?: number;
 }
 
 function useApi<T>(
@@ -51,14 +52,14 @@ function useApi<T>(
   path: string,
   options: UseApiOptions = {},
 ): ApiState<T> {
-  const { enabled = true, keepPrevious = false } = options;
+  const { enabled = true, keepPrevious = false, staleTime = 60_000 } = options;
   return toState(
     useQuery<T, Error>({
       queryKey,
       queryFn: () => fetchApiJson<T>(path),
-      staleTime: 0,
-      refetchOnMount: "always",
-      refetchOnWindowFocus: true,
+      staleTime,
+      gcTime: 10 * 60_000,
+      refetchOnWindowFocus: false,
       placeholderData: keepPrevious ? keepPreviousData : undefined,
       retry: (count, err) => !(err instanceof ApiRequestError) && count < 1,
       enabled,
@@ -91,10 +92,13 @@ export const useAnycastGap = () =>
 export const useAnalyticsTrends = () =>
   useApi<Trends>(["analytics", "trends"], "/analytics/trends");
 
-export const useSystemHealth = () => useApi<HealthResponse>(["system", "health"], "/health");
+export const useSystemHealth = () =>
+  useApi<HealthResponse>(["system", "health"], "/health", { staleTime: 15_000 });
 
 export const useEtlHistory = (source: "ripestat" | "gleif") =>
-  useApi<EtlRunRecord[]>(["etl", "history", source], `/etl/${source}/history`);
+  useApi<EtlRunRecord[]>(["etl", "history", source], `/etl/${source}/history`, {
+    staleTime: 15_000,
+  });
 
 export const useUsersList = () =>
-  useApi<UserRecord[]>(["admin", "users"], "/users?page=1&limit=25");
+  useApi<UserRecord[]>(["admin", "users"], "/users?page=1&limit=25", { staleTime: 30_000 });

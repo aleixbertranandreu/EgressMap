@@ -4,17 +4,25 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Check, ChevronDown, Copy, Download, RefreshCw, Search } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type FormEvent, useMemo, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { OrbitalGlobeDynamic } from "@/components/globe/orbital-globe-dynamic";
 import { DataNotice, FreshnessNotice } from "@/components/ui/data-state";
 import { GradeBadge, GradeSpectrumBar } from "@/components/ui/grade-scale";
 import { DOT_COLOR } from "@/components/ui/sovereignty-category";
-import { ApiRequestError, getStoredAccessToken } from "@/lib/api/client";
+import { ApiRequestError, fetchApiJson, getStoredAccessToken } from "@/lib/api/client";
 import { useAnalyticsDomains, useDomainDossier } from "@/lib/api/hooks";
 import { followRun, startDomainScan } from "@/lib/api/stream";
 import { GRADE_META } from "@/lib/grades";
-import type { EgressArc, RejectOutcome, ScanPhase, SovereigntyCategory } from "@/lib/types";
+import type {
+  DomainDossier,
+  EgressArc,
+  RejectOutcome,
+  ScanPhase,
+  SovereigntyCategory,
+} from "@/lib/types";
 import { cn } from "@/lib/utils";
+
+const DOSSIER_GLOBE_CENTER: [number, number] = [-18, 41];
 
 type CategoryFilter = "ALL" | SovereigntyCategory;
 type ViewMode = "grouped" | "flat";
@@ -48,9 +56,10 @@ interface DomainDossierViewProps {
 export function DomainDossierView({ domain }: DomainDossierViewProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const query = useDomainDossier(domain);
+  const query = useDomainDossier(domain, { keepPrevious: true });
   const domainsListQuery = useAnalyticsDomains(25);
-  const dossier = query.data;
+  // If an unscanned domain returns 404, don't show the previous domain's dossier behind it
+  const dossier = query.error === "not_found" ? undefined : query.data;
   const scannedSites = useMemo(
     () => (domainsListQuery.data ?? []).filter((row) => row.grade !== null),
     [domainsListQuery.data],
@@ -67,6 +76,31 @@ export function DomainDossierView({ domain }: DomainDossierViewProps) {
     message: null,
   });
   const [jumpQuery, setJumpQuery] = useState("");
+
+  // Reset lightweight inspection filters when switching domains without unmounting the WebGL globe
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset local filter state when active domain changes
+  useEffect(() => {
+    setCategoryFilter("ALL");
+    setSearchQuery("");
+    setSelectedArcId(null);
+    setScan({ running: false, message: null });
+  }, [domain]);
+
+  const handleSelectArc = useCallback((arc: EgressArc) => {
+    setSelectedArcId(arc.id);
+  }, []);
+
+  const prefetchDomain = useCallback(
+    (targetDomain: string) => {
+      void queryClient.prefetchQuery({
+        queryKey: ["analytics", "domain-map", targetDomain],
+        queryFn: () =>
+          fetchApiJson<DomainDossier>(`/analytics/domains/${encodeURIComponent(targetDomain)}/map`),
+        staleTime: 60_000,
+      });
+    },
+    [queryClient],
+  );
 
   function handleJumpSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -367,14 +401,14 @@ export function DomainDossierView({ domain }: DomainDossierViewProps) {
               <div className="h-[190px] overflow-hidden border border-border">
                 <OrbitalGlobeDynamic
                   arcs={phaseArcs}
-                  initialCenter={[-18, 41]}
+                  initialCenter={DOSSIER_GLOBE_CENTER}
                   initialZoom={1.15}
                   focusCenter={selectedArc ? selectedArc.targetCoords : null}
                   autoRotate={false}
                   showControls
                   showAttribution={false}
                   selectedArcId={selectedArcId}
-                  onSelectArc={(arc) => setSelectedArcId(arc.id)}
+                  onSelectArc={handleSelectArc}
                   className="size-full"
                 />
               </div>
@@ -448,14 +482,13 @@ export function DomainDossierView({ domain }: DomainDossierViewProps) {
                       <button
                         key={site.domain}
                         type="button"
+                        onMouseEnter={() => prefetchDomain(site.domain)}
+                        onFocus={() => prefetchDomain(site.domain)}
                         onClick={() => {
                           if (isCurrent) {
                             query.refetch();
                             return;
                           }
-                          void queryClient.invalidateQueries({
-                            queryKey: ["analytics", "domain-map", site.domain],
-                          });
                           router.push(`/domains/${encodeURIComponent(site.domain)}`);
                         }}
                         className={cn(
