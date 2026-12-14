@@ -34,5 +34,12 @@
   {"domain": "nextcloud.com", "sector": "EU Cloud"},
   {"domain": "proton.me", "sector": "EU Cloud"},
   {"domain": "hetzner.com", "sector": "EU Cloud"},
-  {"domain": "ovhcloud.com", "sector": "EU Cloud"}
+  {"domain": "ovhcloud.com", "sector": "EU Cloud"},
+  {"domain": "alibaba.com", "sector": "E-Commerce"},
+  {"domain": "aliexpress.com", "sector": "E-Commerce"},
+  {"domain": "xiaomi.com", "sector": "Hardware"},
+  {"domain": "bolt.new", "sector": "AI Tools"},
+  {"domain": "cnet.com", "sector": "Media"},
+  {"domain": "marca.com", "sector": "Media"},
+  {"domain": "fandom.com", "sector": "Media"}
 ]
