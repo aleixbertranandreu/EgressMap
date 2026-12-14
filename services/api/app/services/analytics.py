@@ -16,12 +16,15 @@ from app.domain.analysis import (
     DomainAnalysis,
     RejectOutcome,
     analyse,
+    domain_score,
     group_by_sector,
+    is_first_party,
+    origin_coords_of,
     origin_of,
 )
 from app.domain.labels import build_status, build_summary
 from app.domain.regions import country_centroid
-from app.domain.scoring import classify, grade, sovereignty_score
+from app.domain.scoring import grade
 from app.repositories import analytics as repo
 from app.schemas.analytics import (
     AnalyticsSummary,
@@ -41,8 +44,9 @@ from app.schemas.analytics import (
 
 SOURCES = ["probe", "ripestat", "gleif"]
 FORMULA = (
-    "100 × Σ weight / located endpoints; "
-    "weight: EU_SOVEREIGN 1, EU_EDGE_US_PARENT 0.5, EU_EDGE_UNCONFIRMED 0.5, NON_EU_DIRECT 0"
+    "50% own servers + 50% average across unique third-party companies "
+    "(100% own servers when no third party has a city-level location); "
+    "weights: EU_SOVEREIGN 1, EU_EDGE_US_PARENT 0.5, EU_EDGE_UNCONFIRMED 0.5, NON_EU_DIRECT 0"
 )
 
 
@@ -188,11 +192,7 @@ class AnalyticsService:
             return None
         a, connections = analyses[0], conns.get(domain, [])
         origin = origin_of(domain, connections)
-        src = (
-            (origin.lon, origin.lat)
-            if origin and origin.lat is not None and origin.lon is not None
-            else None
-        )
+        src = origin_coords_of(origin)
         ordered = sorted(connections, key=lambda c: (c.phase, -c.requests, c.host))
         arcs = [self._arc(domain, src, c) for c in ordered if c.precision != "none"]
         unlocated = [
@@ -206,7 +206,7 @@ class AnalyticsService:
             **meta.model_dump(),
             domain=domain,
             sector=a.sector,
-            origin_city=origin.city if origin else None,
+            origin_city=origin.city if origin and origin.located else None,
             origin_country=origin.country if origin else None,
             origin_coords=src,
             score=a.score,
@@ -259,8 +259,8 @@ class AnalyticsService:
         by_day: dict[date, list[tuple[int | None, int, set[int]]]] = defaultdict(list)
         for (domain, bucket), (_, conns) in (await repo.history(self._db, since)).items():
             pre = [c for c in conns if c.phase == "pre_consent"]
-            value = sovereignty_score(classify(c.country, c.parent_country) for c in pre)
-            third = {c.host for c in pre if c.host != domain and not c.host.endswith("." + domain)}
+            value = domain_score(domain, pre)
+            third = {c.host for c in pre if not is_first_party(c.host, domain)}
             by_day[bucket].append((value, len(third), {c.asn for c in pre if c.asn}))
         points = []
         for day in sorted(by_day):

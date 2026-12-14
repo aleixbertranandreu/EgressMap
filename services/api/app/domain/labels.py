@@ -75,8 +75,10 @@ def _origin_phrase(
     non_eu_hosts = [c for c in first_party if c.parent_known and not is_eea(c.parent_country)]
     if non_eu_hosts:
         owners = sorted({c.parent_name or "an unnamed company" for c in non_eu_hosts})
+        some = "some of " if len(non_eu_hosts) < len(first_party) else ""
         return (
-            f"its own servers are in {country_name(origin_country)} but run by {_names(owners)}",
+            f"{some}its own servers are in {country_name(origin_country)} "
+            f"but run by {_names(owners)}",
             True,
         )
     if first_party and all(not c.parent_known for c in first_party):

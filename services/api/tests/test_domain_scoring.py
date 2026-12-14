@@ -3,7 +3,15 @@ from datetime import UTC, datetime
 
 import pytest
 
-from app.domain.analysis import Connection, analyse, is_first_party, origin_of
+from app.domain.analysis import (
+    Connection,
+    analyse,
+    domain_score,
+    is_first_party,
+    origin_coords_of,
+    origin_of,
+)
+from app.domain.regions import country_centroid
 from app.domain.scoring import Category, classify, grade, shares, sovereignty_score
 
 NOW = datetime(2026, 12, 12, tzinfo=UTC)
@@ -86,16 +94,16 @@ def test_first_party_is_exact_or_subdomain_not_suffix_lookalike():
 
 def test_analysis_counts_third_parties_and_persistence_only_when_reject_was_evaluated():
     cs = [
-        conn("site.com", "ES", "ES"),
-        conn("static.site.com", "ES", "ES"),
-        conn("ads.net", "US", "US"),
-        conn("cdn.org", "DE", "US"),
-        conn("ads.net", "US", "US", phase="post_reject"),
-        conn("site.com", "ES", "ES", phase="post_reject"),
+        conn("site.com", "ES", "ES", asn=1),
+        conn("static.site.com", "ES", "ES", asn=1),
+        conn("ads.net", "US", "US", asn=2),
+        conn("cdn.org", "DE", "US", asn=3),
+        conn("ads.net", "US", "US", asn=2, phase="post_reject"),
+        conn("site.com", "ES", "ES", asn=1, phase="post_reject"),
     ]
     clicked = analyse("site.com", "Media", cs, cmp_name="didomi", reject_outcome="clicked")
     assert clicked.pre_consent_third_parties == 2 and clicked.post_reject_persisting == 1
-    assert clicked.cloud_act_exposed and clicked.score == round(100 * (1 + 1 + 0 + 0.5) / 4)
+    assert clicked.cloud_act_exposed and clicked.score == round(100 * (0.5 * 1.0 + 0.5 * 0.25))
     nobanner = analyse("site.com", "Media", cs[:4], cmp_name=None, reject_outcome="no_banner")
     assert nobanner.post_reject_persisting is None  # not measured, so not claimed
 
@@ -127,12 +135,14 @@ def test_origin_is_the_located_apex_or_www_endpoint():
 
 def test_country_level_fixes_are_reported_but_never_scored():
     # Wikimedia-style case: only fix is the registered country (no city), so it must not become
-    # a verdict about where the server is.
+    # a verdict about where the server is, while the map can still place an approximate marker.
     only_approx = [conn("wikipedia.org", "US", None, city=None)]
     a = analyse("wikipedia.org", "Media", only_approx, cmp_name=None, reject_outcome="no_banner")
     assert a.score is None and a.grade is None
     assert a.approximate == 1 and a.unlocated == 0 and "ripestat" in a.incomplete
-    assert origin_of("wikipedia.org", only_approx) is None  # no fake origin on the map
+    origin = origin_of("wikipedia.org", only_approx)
+    assert origin is not None and origin.precision == "country"
+    assert origin_coords_of(origin) == country_centroid("US")
 
     mixed = [conn("a.es", "ES", "ES"), conn("b.com", "US", "US", city=None)]
     b = analyse("a.es", "Media", mixed, cmp_name=None, reject_outcome="no_banner")
@@ -213,3 +223,27 @@ def test_summary_mentions_non_eu_operator_when_first_party_runs_on_us_cdn():
     s = build_summary(_analysis(cons), cons, "ES")
     assert "AKAMAI TECHNOLOGIES, INC." in s.headline
     assert "none of the services" not in s.headline
+
+
+def test_domain_score_balances_first_party_and_deduplicates_third_party_providers():
+    # Five subdomains of the same US provider count once, not 5x; clean EU third party + US
+    # edge provider leaves a sovereign site in the A band (88).
+    cons = [
+        _owned("site.es", "ES", "RED.ES", "ES"),
+        _owned("a.usercentrics.eu", "US", "ALPHABET INC.", "US"),
+        _owned("b.usercentrics.eu", "US", "ALPHABET INC.", "US"),
+        _owned("c.usercentrics.eu", "US", "ALPHABET INC.", "US"),
+    ]
+    assert domain_score("site.es", cons) == 50  # 50% * 1.0 + 50% * 0.0
+
+    mixed = [
+        _owned("site.es", "ES", "RED.ES", "ES"),
+        _owned("analytics.eu", "SE", "ELASTX AB", "SE"),
+        _owned("cdn.fastly.net", "ES", "FASTLY, INC.", "US"),
+    ]
+    assert domain_score("site.es", mixed) == 88  # 50% * 1.0 + 50% * 0.75 -> Grade A
+
+
+def test_public_eu_operator_counts_as_confirmed_sovereign():
+    c = replace(conn("uab.cat", "ES", "ES", match="public_eu"), parent_name="CSUC")
+    assert c.parent_known and c.category == "EU_SOVEREIGN"
