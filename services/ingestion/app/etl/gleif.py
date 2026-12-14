@@ -11,7 +11,7 @@ from app.clients.names import holder_candidates, normalize
 from app.etl import repository as repo
 from app.etl.events import RunEvent, RunEventBus
 from app.etl.ripestat import Counters
-from app.etl.watchlist import load_aliases
+from app.etl.watchlist import load_aliases, load_public_eu_operators
 from app.resilience.breaker import CircuitOpenError
 from app.resilience.http import UpstreamError
 
@@ -28,10 +28,12 @@ class GleifEtl:
         resolved_max_age: timedelta,
         unresolved_max_age: timedelta,
         aliases: dict[str, str] | None = None,
+        public_eu: dict[str, tuple[str, str]] | None = None,
     ) -> None:
         self._gleif, self._sessions, self._bus = gleif, sessions, bus
         self._resolved_age, self._unresolved_age = resolved_max_age, unresolved_max_age
         self._aliases = aliases if aliases is not None else load_aliases()
+        self._public_eu = public_eu if public_eu is not None else load_public_eu_operators()
 
     async def pending(self) -> list[tuple[str, str]]:
         async with self._sessions() as db:
@@ -40,7 +42,17 @@ class GleifEtl:
             )
 
     async def _resolve(self, holder: str) -> Resolution:
-        """Try each name candidate; the first exact (or alias) match wins, else unresolved."""
+        """Check verified EEA public operators first, then exact/alias GLEIF lookup."""
+        for candidate in holder_candidates(holder):
+            key = normalize(candidate)
+            if (public := self._public_eu.get(key)) is not None:
+                name, country = public
+                return Resolution(
+                    match="public_eu",
+                    legal_name=name,
+                    parent_name=name,
+                    parent_country=country,
+                )
         resolution = Resolution("unresolved")
         for candidate in holder_candidates(holder):
             alias = self._aliases.get(normalize(candidate))

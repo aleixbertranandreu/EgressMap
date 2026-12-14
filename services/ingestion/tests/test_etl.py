@@ -245,11 +245,12 @@ class FakeGleif:
         return result
 
 
-def gleif_etl(sessions, fake, aliases=None):
+def gleif_etl(sessions, fake, aliases=None, public_eu=None):
     from datetime import timedelta as td
 
     return GleifEtl(gleif=fake, sessions=sessions, bus=RunEventBus(), aliases=aliases or {},
-                    resolved_max_age=td(days=30), unresolved_max_age=td(days=7))  # type: ignore[arg-type]  # fmt: skip
+                    public_eu=public_eu or {}, resolved_max_age=td(days=30),
+                    unresolved_max_age=td(days=7))  # type: ignore[arg-type]  # fmt: skip
 
 
 async def test_gleif_etl_resolves_stores_and_uses_aliases(sessions):
@@ -298,6 +299,26 @@ async def test_gleif_open_circuit_stops_the_loop_early(sessions):
     runner, c = gleif_etl(sessions, fake), Counters()
     await runner.run(run, await runner.pending(), c)
     assert len(fake.queries) == 1 and c.errors == 1  # did not hammer an open circuit
+
+
+async def test_gleif_etl_resolves_verified_public_eu_operator_without_gleif_call(sessions):
+    run = await new_run(sessions, "g4", "gleif")
+    async with sessions.begin() as db:
+        await repo.upsert_asn(db, 13041, "CESCA-AC Consorci de Serveis Universitaris de Catalunya")
+    fake = FakeGleif(lambda n: Resolution("unresolved"))
+    runner = gleif_etl(
+        sessions,
+        fake,
+        public_eu={
+            "consorci de serveis universitaris de catalunya": ("CSUC", "ES"),
+        },
+    )
+    c = Counters()
+    await runner.run(run, await runner.pending(), c)
+    assert fake.queries == []
+    async with sessions() as db:
+        row = (await db.execute(select(GleifEntity))).scalar_one()
+    assert row.match == "public_eu" and row.parent_country == "ES" and row.lei is None
 
 
 # ---- event bus ----------------------------------------------------------------------------

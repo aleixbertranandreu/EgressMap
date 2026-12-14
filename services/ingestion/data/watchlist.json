@@ -6,6 +6,9 @@
   {"domain": "bcn.cat", "sector": "Public Sector"},
   {"domain": "agenciatributaria.gob.es", "sector": "Public Sector"},
   {"domain": "correos.es", "sector": "Public Sector"},
+  {"domain": "boe.es", "sector": "Public Sector"},
+  {"domain": "ine.es", "sector": "Public Sector"},
+  {"domain": "europa.eu", "sector": "Public Sector"},
   {"domain": "caixabank.es", "sector": "Banking"},
   {"domain": "bbva.es", "sector": "Banking"},
   {"domain": "santander.es", "sector": "Banking"},
@@ -26,5 +29,10 @@
   {"domain": "idealista.com", "sector": "Marketplace"},
   {"domain": "infojobs.net", "sector": "Marketplace"},
   {"domain": "wallapop.com", "sector": "Marketplace"},
-  {"domain": "telefonica.com", "sector": "Telecom"}
+  {"domain": "telefonica.com", "sector": "Telecom"},
+  {"domain": "debian.org", "sector": "Infrastructure"},
+  {"domain": "nextcloud.com", "sector": "EU Cloud"},
+  {"domain": "proton.me", "sector": "EU Cloud"},
+  {"domain": "hetzner.com", "sector": "EU Cloud"},
+  {"domain": "ovhcloud.com", "sector": "EU Cloud"}
 ]
