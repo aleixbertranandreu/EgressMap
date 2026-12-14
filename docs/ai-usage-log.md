@@ -80,3 +80,9 @@
 - **Finding (verified against RIPEstat):** 55 % of stored observations pointed to MaxMind's generic US centroid (37.751, -97.822): a country-level fallback to the block's registered country, not a server location. Separately, the dashboard headline counted *unresolved* GLEIF owners as "US control".
 - **Changes:** country-only fixes are reported as `approximateEndpoints` and not scored; a new `EU_EDGE_UNCONFIRMED` category (weight 0.5) keeps unresolved owners from being called US-controlled; sites with nothing located are "not graded"; the dossier score panel drops the duplicated S–F bar, jargon multipliers and repeated consent rows.
 - **Effect on the 28-site watchlist:** average 24 → 48, non-EU direct 56 % → 11 %. The numbers moved because the earlier ones were partly an artefact, not because sites changed. 3 new API tests.
+
+## Dossier clarity and complete map (Aleix + Claude)
+
+- **Prompt Summary:** The domain page showed a wall of jargon and the map skipped most third parties (udl.cat: 14 country-only and 2 unlocated contacts were dropped, and Meta was drawn only at the Barcelona edge node, never at its owner).
+- **Changes:** the API now returns every contact with a `precision` (city or country), an approximate owner leg (centre of the owner's country), the unlocated list, a plain-English `summary` (headline, counts, what still receives data after rejecting cookies) and a `status` explaining partial or stale data. Country-only contacts carry no category and never enter the score. The dossier page now leads with the verdict, a large map with a second-colour owner leg, a before/after-rejecting-cookies switch and a short service table; technical detail is folded away.
+- **Verification:** `ruff`, `ty`, `pytest` (domain tests), `tsc`, `biome`, `next build`, and the live page on `/domains/udl.cat` with 0 console errors. API integration tests could not run locally because the test database would clash with the running stack.

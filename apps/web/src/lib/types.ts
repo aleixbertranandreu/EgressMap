@@ -30,10 +30,17 @@ export interface EgressArc {
   asnHolder: string | null;
   physicalCity: string | null;
   physicalCountry: string;
+  /** "city": drawn at the server. "country": drawn at the country centre (approximate). */
+  precision: "city" | "country";
+  ownerCountry: string | null;
+  /** Centre of the owner's country, not its real headquarters. */
+  ownerCoords: [number, number] | null;
+  ownerCoordsApproximate: boolean;
   legalParent: string | null;
   legalJurisdiction: string | null;
   lei: string | null;
-  category: SovereigntyCategory;
+  /** null when only the country is known: reported, never classified. */
+  category: SovereigntyCategory | null;
   requests: number;
   cookiesSet: number;
   jsInitiator: string | null;
@@ -65,6 +72,35 @@ export interface DomainDossier extends DataMeta {
   rejectOutcome: RejectOutcome;
   lastScannedAt: string | null;
   arcs: EgressArc[];
+  unlocated: UnlocatedEndpoint[];
+  summary: DossierSummary;
+  status: DataStatus;
+}
+
+export interface UnlocatedEndpoint {
+  phase: ScanPhase;
+  host: string;
+  ip: string;
+  requests: number;
+}
+
+export interface DossierSummary {
+  headline: string;
+  contacted: number;
+  euOwned: number;
+  nonEuOwned: number;
+  unconfirmedOwner: number;
+  approximate: number;
+  unlocated: number;
+  persistingCount: number | null;
+  persistingHosts: string[];
+  afterReject: string;
+}
+
+export interface DataStatus {
+  kind: "complete" | "partial" | "stale";
+  reason: string;
+  dataAgeHours: number | null;
 }
 
 export interface DomainSummaryRow {

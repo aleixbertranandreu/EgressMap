@@ -23,6 +23,24 @@ const ARC_COLORS: Record<SovereigntyCategory, [number, number, number]> = {
   NON_EU_DIRECT: [248, 113, 113],
 };
 
+/** Second leg (edge node -> owner's country): a colour no sovereignty category uses. */
+const OWNER_COLOR: [number, number, number] = [20, 184, 166];
+/** Country-only contacts: the category is unknown, so they stay neutral. */
+const APPROXIMATE_COLOR: [number, number, number] = [148, 155, 168];
+
+function arcColor(arc: EgressArc): [number, number, number] {
+  return arc.category ? ARC_COLORS[arc.category] : APPROXIMATE_COLOR;
+}
+
+/** Owner leg exists when the owner's country is known and differs from the server's country. */
+function hasOwnerLeg(arc: EgressArc): arc is EgressArc & { ownerCoords: [number, number] } {
+  return (
+    arc.ownerCoords !== null &&
+    arc.ownerCountry !== null &&
+    arc.ownerCountry !== arc.physicalCountry
+  );
+}
+
 const NIGHT_SKY: SkySpecification = {
   "sky-color": "rgba(10, 16, 29, 0)",
   "horizon-color": "#4f84cc",
@@ -200,6 +218,8 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
   const [hoverInfo, setHoverInfo] = useState<HoverState | null>(null);
   const [mapReady, setMapReady] = useState(false);
 
+  const ownerArcs = useMemo(() => arcs.filter(hasOwnerLeg), [arcs]);
+
   const cityNodes = useMemo<CityNode[]>(() => {
     const byKey = new Map<string, CityNode>();
 
@@ -217,13 +237,29 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
 
       const targetKey = `target:${arc.targetCoords[0].toFixed(2)},${arc.targetCoords[1].toFixed(2)}:${arc.category}`;
       if (!byKey.has(targetKey)) {
+        const place = arc.physicalCity
+          ? `${arc.physicalCity}, ${arc.physicalCountry}`
+          : arc.physicalCountry;
         byKey.set(targetKey, {
           id: targetKey,
           coords: arc.targetCoords,
-          color: ARC_COLORS[arc.category],
+          color: arcColor(arc),
           radius: selectedArcId === arc.id ? 120000 : 65000,
-          label: `${arc.physicalCity}, ${arc.physicalCountry}`,
+          label: arc.precision === "country" ? `${place} (approximate)` : place,
         });
+      }
+
+      if (hasOwnerLeg(arc)) {
+        const ownerKey = `owner:${arc.ownerCoords[0].toFixed(2)},${arc.ownerCoords[1].toFixed(2)}`;
+        if (!byKey.has(ownerKey)) {
+          byKey.set(ownerKey, {
+            id: ownerKey,
+            coords: arc.ownerCoords,
+            color: OWNER_COLOR,
+            radius: 90000,
+            label: `${arc.legalParent ?? arc.ownerCountry} (approximate headquarters)`,
+          });
+        }
       }
     }
 
@@ -418,8 +454,8 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
       highlightColor: [255, 255, 255, 235],
       getSourcePosition: (d) => d.sourceCoords,
       getTargetPosition: (d) => d.targetCoords,
-      getSourceColor: (d) => [...ARC_COLORS[d.category], 220],
-      getTargetColor: (d) => [...ARC_COLORS[d.category], 255],
+      getSourceColor: (d) => [...arcColor(d), d.precision === "country" ? 110 : 220],
+      getTargetColor: (d) => [...arcColor(d), d.precision === "country" ? 150 : 255],
       getWidth: (d) => (selectedArcId && d.id === selectedArcId ? 3.5 : 2),
       getHeight: (d) => (d.category === "NON_EU_DIRECT" ? 0.44 : 0.28),
       widthMinPixels: 1.5,
@@ -445,8 +481,28 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
       },
     });
 
-    overlay.setProps({ layers: [nodesLayer, arcLayer] });
-  }, [arcs, cityNodes, mapReady, selectedArcId]);
+    const ownerLayer = new ArcLayer<EgressArc & { ownerCoords: [number, number] }>({
+      id: "egressmap-owner-arcs",
+      data: ownerArcs,
+      greatCircle: true,
+      pickable: false,
+      getSourcePosition: (d) => d.targetCoords,
+      getTargetPosition: (d) => d.ownerCoords,
+      getSourceColor: (d) => [...OWNER_COLOR, d.id === selectedArcId ? 255 : 120],
+      getTargetColor: (d) => [...OWNER_COLOR, d.id === selectedArcId ? 255 : 170],
+      getWidth: (d) => (d.id === selectedArcId ? 3 : 1.5),
+      getHeight: 0.5,
+      widthMinPixels: 1,
+      widthMaxPixels: 4,
+      updateTriggers: {
+        getWidth: [selectedArcId],
+        getSourceColor: [selectedArcId],
+        getTargetColor: [selectedArcId],
+      },
+    });
+
+    overlay.setProps({ layers: [nodesLayer, ownerLayer, arcLayer] });
+  }, [arcs, ownerArcs, cityNodes, mapReady, selectedArcId]);
 
   function handleZoom(delta: number) {
     const map = mapRef.current;
@@ -557,18 +613,19 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
           </div>
           <div className="mt-1.5 space-y-1 font-mono text-[11px] text-white/65">
             <p>
-              Edge:{" "}
+              Server:{" "}
               <span className="text-white/90">
                 {hoverInfo.arc.physicalCity ? `${hoverInfo.arc.physicalCity}, ` : ""}
-                {hoverInfo.arc.physicalCountry} ({hoverInfo.arc.ip})
+                {hoverInfo.arc.physicalCountry}
+                {hoverInfo.arc.precision === "country" ? " (approximate)" : ""}
               </span>
             </p>
             <p>
-              Parent:{" "}
+              Owner:{" "}
               <span className="text-white/90">
                 {hoverInfo.arc.legalParent
                   ? `${hoverInfo.arc.legalParent} (${hoverInfo.arc.legalJurisdiction})`
-                  : "Unresolved"}
+                  : "Not confirmed"}
               </span>
             </p>
           </div>
