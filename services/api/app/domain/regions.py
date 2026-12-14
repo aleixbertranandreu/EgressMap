@@ -119,3 +119,29 @@ COUNTRY_CENTROIDS: dict[str, tuple[float, float]] = {
 
 def country_centroid(country: str | None) -> tuple[float, float] | None:
     return COUNTRY_CENTROIDS.get(country.upper()) if country else None
+
+
+COUNTRY_NAMES: dict[str, str] = {
+    "AE": "the United Arab Emirates", "AL": "Albania", "AM": "Armenia", "AR": "Argentina",
+    "AT": "Austria", "AU": "Australia", "AZ": "Azerbaijan", "BA": "Bosnia and Herzegovina",
+    "BE": "Belgium", "BG": "Bulgaria", "BR": "Brazil", "BY": "Belarus", "CA": "Canada",
+    "CH": "Switzerland", "CL": "Chile", "CN": "China", "CO": "Colombia", "CY": "Cyprus",
+    "CZ": "Czechia", "DE": "Germany", "DK": "Denmark", "EE": "Estonia", "EG": "Egypt",
+    "ES": "Spain", "FI": "Finland", "FR": "France", "GB": "the United Kingdom", "GE": "Georgia",
+    "GR": "Greece", "HK": "Hong Kong", "HR": "Croatia", "HU": "Hungary", "ID": "Indonesia",
+    "IE": "Ireland", "IL": "Israel", "IN": "India", "IS": "Iceland", "IT": "Italy",
+    "JP": "Japan", "KR": "South Korea", "KZ": "Kazakhstan", "LI": "Liechtenstein",
+    "LT": "Lithuania", "LU": "Luxembourg", "LV": "Latvia", "MD": "Moldova", "ME": "Montenegro",
+    "MK": "North Macedonia", "MT": "Malta", "MX": "Mexico", "MY": "Malaysia", "NG": "Nigeria",
+    "NL": "the Netherlands", "NO": "Norway", "NZ": "New Zealand", "PH": "the Philippines",
+    "PL": "Poland", "PT": "Portugal", "RO": "Romania", "RS": "Serbia", "RU": "Russia",
+    "SA": "Saudi Arabia", "SE": "Sweden", "SG": "Singapore", "SI": "Slovenia", "SK": "Slovakia",
+    "TH": "Thailand", "TR": "Turkey", "TW": "Taiwan", "UA": "Ukraine", "US": "the United States",
+    "VN": "Vietnam", "ZA": "South Africa",
+}  # fmt: skip
+
+
+def country_name(country: str | None) -> str:
+    if not country:
+        return "an unknown country"
+    return COUNTRY_NAMES.get(country.upper(), country.upper())

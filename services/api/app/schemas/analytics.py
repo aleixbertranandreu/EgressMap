@@ -90,6 +90,25 @@ class EgressArc(ApiModel):
     advice: str | None
 
 
+class DossierSummary(ApiModel):
+    headline: str
+    contacted: int
+    eu_owned: int
+    non_eu_owned: int
+    unconfirmed_owner: int
+    approximate: int
+    unlocated: int
+    persisting_count: int | None
+    persisting_hosts: list[str]
+    after_reject: str
+
+
+class DataStatus(ApiModel):
+    kind: Literal["complete", "partial", "stale"]
+    reason: str
+    data_age_hours: int | None
+
+
 class DomainDossier(DataMeta):
     domain: str
     sector: str
@@ -104,6 +123,8 @@ class DomainDossier(DataMeta):
     last_scanned_at: datetime | None
     arcs: list[EgressArc]
     unlocated: list[UnlocatedEndpoint]
+    summary: DossierSummary
+    status: DataStatus
 
 
 class AnycastGapPoint(ApiModel):

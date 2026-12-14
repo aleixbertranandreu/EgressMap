@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import UTC, datetime
 
 import pytest
@@ -161,3 +162,45 @@ def test_country_centroid_lookup_is_case_insensitive():
 
     assert country_centroid("us") == country_centroid("US") is not None
     assert country_centroid(None) is None
+
+
+def _analysis(connections, outcome="clicked"):
+    return analyse("site.es", "Media", connections, cmp_name="x", reject_outcome=outcome)
+
+
+def _owned(host, country, parent, parent_country, *, phase="pre_consent"):
+    c = conn(host, country, parent_country, phase=phase, lat=1.0, lon=1.0)
+    return replace(c, parent_name=parent)
+
+
+def test_summary_names_non_eu_owners_and_persisting_hosts():
+    from app.domain.labels import build_summary
+
+    cons = [
+        _owned("site.es", "ES", "RED.ES", "ES"),
+        _owned("connect.facebook.net", "ES", "META PLATFORMS, INC.", "US"),
+        _owned("connect.facebook.net", "ES", "META PLATFORMS, INC.", "US", phase="post_reject"),
+    ]
+    s = build_summary(_analysis(cons), cons, "ES")
+    assert (
+        s.non_eu_owned == 1 and s.contacted == 1 and s.persisting_hosts == ["connect.facebook.net"]
+    )
+    assert "META PLATFORMS, INC." in s.headline and "Spain" in s.headline
+    assert s.after_reject.startswith("You rejected cookies, but 1 service still received data")
+
+
+def test_summary_does_not_claim_a_reject_test_without_one():
+    from app.domain.labels import build_summary
+
+    cons = [_owned("site.es", "ES", "RED.ES", "ES")]
+    s = build_summary(_analysis(cons, "no_banner"), cons, "ES")
+    assert s.persisting_count is None and "could not be tested" in s.after_reject
+
+
+def test_status_reports_partial_and_stale_in_plain_words():
+    from app.domain.labels import build_status
+
+    cons = [conn("x.com", "US", city=None)]
+    partial = build_status(_analysis(cons), 3600 * 5, stale=False)
+    assert partial.kind == "partial" and "pinned to a city" in partial.reason
+    assert build_status(_analysis(cons), 3600 * 50, stale=True).kind == "stale"

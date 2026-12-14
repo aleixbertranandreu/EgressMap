@@ -2,6 +2,7 @@
 
 from collections import defaultdict
 from collections.abc import Iterable
+from dataclasses import asdict
 from datetime import UTC, date, datetime, timedelta
 from typing import cast
 
@@ -18,6 +19,7 @@ from app.domain.analysis import (
     group_by_sector,
     origin_of,
 )
+from app.domain.labels import build_status, build_summary
 from app.domain.regions import country_centroid
 from app.domain.scoring import classify, grade, sovereignty_score
 from app.repositories import analytics as repo
@@ -26,8 +28,10 @@ from app.schemas.analytics import (
     AnycastGap,
     AnycastGapPoint,
     DataMeta,
+    DataStatus,
     DomainDossier,
     DomainSummaryRow,
+    DossierSummary,
     EgressArc,
     ScoreBreakdown,
     TrendPoint,
@@ -197,8 +201,9 @@ class AnalyticsService:
             if c.precision == "none"
         ]
         pre_cats = [c.category for c in connections if c.phase == "pre_consent" and c.located]
+        meta = self._meta(analyses)
         return DomainDossier(
-            **self._meta(analyses).model_dump(),
+            **meta.model_dump(),
             domain=domain,
             sector=a.sector,
             origin_city=origin.city if origin else None,
@@ -221,6 +226,10 @@ class AnalyticsService:
             last_scanned_at=a.scanned_at,
             arcs=arcs,
             unlocated=unlocated,
+            summary=DossierSummary(
+                **asdict(build_summary(a, connections, origin.country if origin else None))
+            ),
+            status=DataStatus(**asdict(build_status(a, meta.data_age_seconds, meta.stale))),
         )
 
     async def anycast_gap(self) -> AnycastGap:
