@@ -12,6 +12,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Full fetch by branch name: a bare commit-id fetch fails on this repository.
+          fetch-depth: 0
+          ref: ${{ github.head_ref || github.ref_name }}
       - uses: bufbuild/buf-setup-action@v1
       - run: buf lint proto
 
@@ -33,6 +37,10 @@ jobs:
       TEST_VALKEY_URL: valkey://localhost:6390/15
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Full fetch by branch name: a bare commit-id fetch fails on this repository.
+          fetch-depth: 0
+          ref: ${{ github.head_ref || github.ref_name }}
       # Real CockroachDB for the integration tests (the suites skip cleanly without it).
       - name: Start CockroachDB
         run: |
@@ -63,6 +71,10 @@ jobs:
         working-directory: apps/web
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Full fetch by branch name: a bare commit-id fetch fails on this repository.
+          fetch-depth: 0
+          ref: ${{ github.head_ref || github.ref_name }}
       - uses: pnpm/action-setup@v4
         with:
           version: 12.15.0
@@ -81,5 +93,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Full fetch by branch name: a bare commit-id fetch fails on this repository.
+          fetch-depth: 0
+          ref: ${{ github.head_ref || github.ref_name }}
       - run: cp .env.example .env
       - run: docker compose build

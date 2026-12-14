@@ -27,8 +27,8 @@ services:
     volumes:
       - crdb_1_data:/cockroach/cockroach-data
     ports:
-      - "26257:26257"
-      - "8081:8080"
+      - "127.0.0.1:${CRDB_SQL_HOST_PORT:-26257}:26257"
+      - "127.0.0.1:${CRDB_UI_HOST_PORT:-8081}:8080"
     networks:
       - internal_net
       - public_net

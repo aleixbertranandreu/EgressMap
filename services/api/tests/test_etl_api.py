@@ -127,10 +127,7 @@ async def test_grpc_failures_use_the_error_envelope(wired, api, admin_headers, l
     assert r.status_code == 502 and "secret" not in r.text.lower()
 
 
-async def test_scan_requires_login_and_surfaces_validation_text(wired, api, admin_headers):
-    assert (
-        await api.post("/analytics/scan", json={"url": "https://example.com"})
-    ).status_code == 401
+async def test_scan_surfaces_validation_text(wired, api, admin_headers):
     ok = await api.post(
         "/analytics/scan", json={"url": "https://example.com"}, headers=admin_headers
     )
@@ -139,6 +136,15 @@ async def test_scan_requires_login_and_surfaces_validation_text(wired, api, admi
         "/analytics/scan", json={"url": "http://169.254.169.254/"}, headers=admin_headers
     )
     assert bad.status_code == 422 and "non-public" in bad.json()["error"]["message"]
+
+
+async def test_a_bad_token_is_a_401_not_a_guest(wired, api):
+    r = await api.post(
+        "/analytics/scan",
+        json={"url": "https://example.com"},
+        headers={"Authorization": "Bearer not-a-token"},
+    )
+    assert r.status_code == 401
 
 
 async def test_stream_emits_sse_progress_until_finished(wired, api, admin_headers):
@@ -191,3 +197,84 @@ async def test_usage_stats_are_admin_only_and_computed_from_events(live_app, api
     assert r.status_code == 200
     stat = next(s for s in r.json() if s["endpoint"] == "GET /analytics/summary")
     assert stat["requests"] >= 3 and stat["errorRatePct"] == 0 and stat["p95Ms"] > 0
+
+
+# --- Free trial for anonymous visitors ---------------------------------------------------------
+
+SCAN = {"url": "https://example.com"}
+
+
+async def test_guest_gets_one_free_scan_then_is_asked_to_sign_in(wired, api):
+    quota = (await api.get("/analytics/scan/quota")).json()
+    assert quota["authenticated"] is False and quota["limit"] == 1 and quota["remaining"] == 1
+
+    assert (await api.post("/analytics/scan", json=SCAN)).status_code == 202
+    again = await api.post("/analytics/scan", json=SCAN)
+    assert again.status_code == 403 and again.json()["error"]["code"] == "TRIAL_EXHAUSTED"
+    assert again.json()["error"]["details"]["resetsInSeconds"] > 0
+
+    quota = (await api.get("/analytics/scan/quota")).json()
+    assert quota["remaining"] == 0 and quota["resetsInSeconds"] > 0
+
+
+async def test_signed_in_users_are_not_limited(wired, api, admin_headers):
+    for _ in range(3):
+        r = await api.post("/analytics/scan", json=SCAN, headers=admin_headers)
+        assert r.status_code == 202
+    quota = (await api.get("/analytics/scan/quota", headers=admin_headers)).json()
+    assert quota == {
+        "authenticated": True,
+        "limit": None,
+        "remaining": None,
+        "resetsInSeconds": None,
+    }
+
+
+async def test_a_refused_scan_does_not_burn_the_free_try(wired, api):
+    bad = await api.post("/analytics/scan", json={"url": "http://169.254.169.254/"})
+    assert bad.status_code == 422
+    assert (await api.get("/analytics/scan/quota")).json()["remaining"] == 1
+    assert (await api.post("/analytics/scan", json=SCAN)).status_code == 202
+
+
+async def test_guest_can_follow_only_their_own_run(wired, api, live_app):
+    started = await api.post("/analytics/scan", json=SCAN)
+    run_id = started.json()["runId"]
+    async with api.stream("GET", f"/etl/runs/{run_id}/stream") as r:
+        assert r.status_code == 200
+        body = "".join([c async for c in r.aiter_text()])
+    assert '"finished": true' in body
+    assert (await api.get(f"/etl/runs/{run_id}")).status_code == 200
+
+    # a run the guest did not start (e.g. an admin ETL) is not theirs to read
+    await live_app.state.valkey.delete(f"trial:run:{run_id}")
+    assert (await api.get(f"/etl/runs/{run_id}")).status_code == 401
+    assert (await api.get(f"/etl/runs/{uuid.uuid4()}/stream")).status_code == 401
+
+
+async def test_forwarded_for_is_ignored_unless_proxies_are_trusted(wired, api, live_app):
+    assert (await api.post("/analytics/scan", json=SCAN)).status_code == 202
+    spoofed = {"X-Forwarded-For": "203.0.113.9"}
+    # a forged header must not grant a fresh trial...
+    assert (await api.post("/analytics/scan", json=SCAN, headers=spoofed)).status_code == 403
+
+    # ...but behind one trusted proxy, the address that proxy saw is the visitor
+    live_app.state.settings.trusted_proxy_hops = 1
+    assert (await api.post("/analytics/scan", json=SCAN, headers=spoofed)).status_code == 202
+    assert (await api.post("/analytics/scan", json=SCAN, headers=spoofed)).status_code == 403
+    other = {"X-Forwarded-For": "198.51.100.7"}
+    assert (await api.post("/analytics/scan", json=SCAN, headers=other)).status_code == 202
+
+
+async def test_trial_has_a_platform_wide_daily_cap(wired, api, live_app):
+    live_app.state.settings.guest_scans_per_day_global = 0
+    r = await api.post("/analytics/scan", json=SCAN)
+    assert r.status_code == 429 and r.json()["error"]["code"] == "TRIAL_CAPACITY"
+    assert r.headers["retry-after"] == "3600"
+    assert (await api.get("/analytics/scan/quota")).json()["remaining"] == 1  # not charged
+
+
+async def test_trial_can_be_disabled(wired, api, live_app):
+    live_app.state.settings.guest_scan_limit = 0
+    r = await api.post("/analytics/scan", json=SCAN)
+    assert r.status_code == 403 and r.json()["error"]["code"] == "TRIAL_EXHAUSTED"

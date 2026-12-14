@@ -1,0 +1,353 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 900" width="1440" height="900" role="img" aria-labelledby="svg-title svg-desc">
+  <title id="svg-title">EgressMap Distributed Architecture Draft</title>
+  <desc id="svg-desc">Distributed system architecture for EgressMap showing Browser Client, Next.js 16.5 web app, FastAPI 0.165 REST gateway with Module F Quantum QAOA worker, isolated internal Docker network with Module E gRPC ingestion service, CockroachDB v26.2 3-node Raft cluster, Valkey 9.2 cache, and external RIPEstat, GLEIF LEI, and IBM Quantum dependencies.</desc>
+
+  <defs>
+    <style>
+      .sans { font-family: 'Plus Jakarta Sans', 'Inter', 'Liberation Sans', 'DejaVu Sans', system-ui, sans-serif; }
+      .serif { font-family: 'Instrument Serif', Georgia, 'Liberation Serif', serif; }
+      .mono { font-family: 'JetBrains Mono', 'Liberation Mono', 'DejaVu Sans Mono', monospace; }
+      .node-card { transition: opacity 200ms ease, filter 200ms ease; cursor: pointer; }
+      .edge-group { transition: opacity 200ms ease; }
+    </style>
+
+    <!-- Arrowheads -->
+    <marker id="arrow-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#2F3437" />
+    </marker>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#956400" />
+    </marker>
+    <marker id="arrow-amber-start" viewBox="0 0 10 10" refX="1.5" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 9 1.5 L 1 5 L 9 8.5 z" fill="#956400" />
+    </marker>
+    <marker id="arrow-crimson" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#9F2F2D" />
+    </marker>
+    <marker id="arrow-cobalt" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#1F6C9F" />
+    </marker>
+  </defs>
+
+  <!-- Warm Editorial Canvas -->
+  <rect x="0" y="0" width="1440" height="900" fill="#F7F6F3" />
+
+  <!-- Subtle Dot Grid -->
+  <pattern id="dot-grid" width="24" height="24" patternUnits="userSpaceOnUse">
+    <circle cx="2" cy="2" r="0.8" fill="#DCDAD5" />
+  </pattern>
+  <rect x="0" y="0" width="1440" height="900" fill="url(#dot-grid)" opacity="0.6" />
+
+  <!-- Top Header Strip -->
+  <rect x="28" y="20" width="1384" height="58" rx="8" fill="#FFFFFF" stroke="#DCDAD5" stroke-width="1" />
+  <rect x="44" y="35" width="28" height="28" rx="6" fill="#111111" />
+  <text x="58" y="54" text-anchor="middle" class="mono" font-size="14" font-weight="600" fill="#FFFFFF">E</text>
+  <text x="84" y="48" class="serif" font-size="22" fill="#111111">EgressMap — Distributed System Architecture</text>
+  <text x="84" y="65" class="mono" font-size="10.5" fill="#787774">UdL Distributed Computing P2 · Milestone: Thu 10 Dec 2026 · Team: Aleix &amp; Bru</text>
+
+  <!-- Declared Optional Modules Header Badges -->
+  <rect x="978" y="34" width="204" height="30" rx="6" fill="#FBF3DB" stroke="#956400" stroke-width="1" />
+  <text x="1080" y="53" text-anchor="middle" class="mono" font-size="10.5" font-weight="600" fill="#956400">DECLARED: MODULE E (gRPC)</text>
+  <rect x="1192" y="34" width="204" height="30" rx="6" fill="#E1F3FE" stroke="#1F6C9F" stroke-width="1" />
+  <text x="1294" y="53" text-anchor="middle" class="mono" font-size="10.5" font-weight="600" fill="#1F6C9F">DECLARED: MODULE F (QAOA)</text>
+
+  <!-- ==================== ZONE CONTAINERS ==================== -->
+
+  <!-- Zone 1: Public Internet / Client -->
+  <rect x="28" y="96" width="200" height="486" rx="10" fill="#FBFBFA" stroke="#DCDAD5" stroke-width="1" stroke-dasharray="5 4" />
+  <text x="42" y="117" class="mono" font-size="10" font-weight="600" letter-spacing="0.8" fill="#787774">PUBLIC EDGE · :3000</text>
+
+  <!-- Zone 2: Public Docker Network (services/api) -->
+  <rect x="310" y="96" width="338" height="486" rx="10" fill="#FBFBFA" stroke="#DCDAD5" stroke-width="1" stroke-dasharray="5 4" />
+  <text x="326" y="117" class="mono" font-size="10" font-weight="600" letter-spacing="0.8" fill="#787774">DOCKER · public_net (:8000)</text>
+
+  <!-- Zone 3: Internal Isolated Docker Network -->
+  <rect x="750" y="96" width="356" height="698" rx="10" fill="#FFFFFF" fill-opacity="0.7" stroke="#956400" stroke-width="1.25" stroke-dasharray="6 4" />
+  <text x="766" y="117" class="mono" font-size="10" font-weight="600" letter-spacing="0.6" fill="#956400">DOCKER · internal_net</text>
+  <rect x="942" y="104" width="152" height="18" rx="4" fill="#FBF3DB" />
+  <text x="1018" y="116" text-anchor="middle" class="mono" font-size="8.5" font-weight="600" fill="#956400">ISOLATED · 0 HOST PORTS</text>
+
+  <!-- Zone 4: External Untrusted Dependencies -->
+  <rect x="1186" y="96" width="226" height="698" rx="10" fill="#FDEBEC" fill-opacity="0.35" stroke="#9F2F2D" stroke-width="1" stroke-dasharray="5 4" />
+  <text x="1202" y="117" class="mono" font-size="10" font-weight="600" letter-spacing="0.8" fill="#9F2F2D">EXTERNAL / UNTRUSTED</text>
+
+  <!-- ==================== NODES ==================== -->
+
+  <!-- Node: Browser Client -->
+  <g class="node-card" data-node-id="browser" data-modules="C,B">
+    <rect x="40" y="136" width="176" height="132" rx="8" fill="#FFFFFF" stroke="#DCDAD5" stroke-width="1.2" />
+    <rect x="40" y="136" width="176" height="28" rx="8" fill="#F7F6F3" />
+    <rect x="40" y="156" width="176" height="8" fill="#F7F6F3" />
+    <line x1="40" y1="164" x2="216" y2="164" stroke="#EAEAEA" stroke-width="1" />
+    <text x="52" y="154" class="sans" font-size="12" font-weight="700" fill="#111111">Browser Client</text>
+    <text x="52" y="186" class="sans" font-size="11" fill="#2F3437">• Public Domain Dossiers</text>
+    <text x="52" y="205" class="sans" font-size="11" fill="#2F3437">• C1 User Arc Map + Charts</text>
+    <text x="52" y="224" class="sans" font-size="11" fill="#2F3437">• C2 Admin ETL + Telemetry</text>
+    <text x="52" y="248" class="mono" font-size="9.5" fill="#787774">Auth: JWT Bearer + SSE</text>
+  </g>
+
+  <!-- Node: apps/web -->
+  <g class="node-card" data-node-id="web" data-modules="C,D">
+    <rect x="40" y="346" width="176" height="218" rx="8" fill="#FFFFFF" stroke="#111111" stroke-width="1.3" />
+    <rect x="40" y="346" width="176" height="32" rx="8" fill="#111111" />
+    <rect x="40" y="368" width="176" height="10" fill="#111111" />
+    <text x="52" y="367" class="mono" font-size="11.5" font-weight="600" fill="#FFFFFF">apps/web</text>
+    <rect x="150" y="353" width="56" height="18" rx="4" fill="#2F3437" />
+    <text x="178" y="365" text-anchor="middle" class="mono" font-size="9.5" fill="#F7F6F3">:3000</text>
+
+    <text x="52" y="398" class="sans" font-size="11" font-weight="600" fill="#111111">Module C · Editorial UI</text>
+    <text x="52" y="418" class="sans" font-size="10.5" fill="#2F3437">Next.js 16.5 · React 19.3</text>
+    <text x="52" y="436" class="sans" font-size="10.5" fill="#2F3437">Tailwind v4.3 · Base UI</text>
+    <line x1="52" y1="450" x2="204" y2="450" stroke="#EAEAEA" stroke-width="1" />
+    <text x="52" y="468" class="sans" font-size="10.5" fill="#2F3437">MapLibre v6 Globe View</text>
+    <text x="52" y="486" class="sans" font-size="10.5" fill="#2F3437">deck.gl v9 ArcLayer</text>
+    <text x="52" y="504" class="sans" font-size="10.5" fill="#2F3437">Recharts v3 Overlay</text>
+    <line x1="52" y1="518" x2="204" y2="518" stroke="#EAEAEA" stroke-width="1" />
+    <text x="52" y="536" class="mono" font-size="9.5" fill="#787774">openapi-fetch · TanStack Q5</text>
+    <text x="52" y="551" class="mono" font-size="9.5" fill="#787774">Biome 2.6 · TS 7 strict</text>
+  </g>
+
+  <!-- Node: services/api -->
+  <g class="node-card" data-node-id="api" data-modules="A,B,D,E,F,N1,N2,N3">
+    <rect x="324" y="136" width="310" height="428" rx="8" fill="#FFFFFF" stroke="#111111" stroke-width="1.4" />
+    <rect x="324" y="136" width="310" height="34" rx="8" fill="#111111" />
+    <rect x="324" y="160" width="310" height="10" fill="#111111" />
+    <text x="338" y="158" class="mono" font-size="12" font-weight="600" fill="#FFFFFF">services/api</text>
+    <rect x="556" y="144" width="66" height="18" rx="4" fill="#2F3437" />
+    <text x="589" y="156" text-anchor="middle" class="mono" font-size="9.5" fill="#F7F6F3">:8000</text>
+
+    <text x="338" y="190" class="sans" font-size="11.5" font-weight="700" fill="#111111">Public REST Gateway &amp; Quantum Worker</text>
+    <text x="338" y="206" class="mono" font-size="10" fill="#787774">FastAPI 0.165 · Python 3.14 · uv / Ruff / ty</text>
+
+    <!-- Sub-strip B1 -->
+    <rect x="338" y="220" width="282" height="58" rx="6" fill="#FBFBFA" stroke="#DCDAD5" stroke-width="1" />
+    <text x="350" y="239" class="sans" font-size="11" font-weight="700" fill="#111111">B1 · Auth &amp; RBAC</text>
+    <text x="350" y="255" class="mono" font-size="9.5" fill="#2F3437">PyJWT (access + refresh) · Argon2id</text>
+    <text x="350" y="270" class="mono" font-size="9.5" fill="#787774">Indistinguishable 401 · Soft-delete · Admin</text>
+
+    <!-- Sub-strip B2 -->
+    <rect x="338" y="288" width="282" height="62" rx="6" fill="#EDF3EC" stroke="#346538" stroke-width="1" />
+    <text x="350" y="307" class="sans" font-size="10.5" font-weight="700" fill="#346538">B2 · 6 Analytical Endpoints (4 Cross-Source)</text>
+    <text x="350" y="323" class="mono" font-size="9.5" fill="#2F3437">summary · domains · map · anycast-gap</text>
+    <text x="350" y="338" class="mono" font-size="9.5" fill="#346538">trends · scan · OpenAPI · stale meta</text>
+
+    <!-- Sub-strip A3/E2/N1/N3 -->
+    <rect x="338" y="360" width="282" height="68" rx="6" fill="#FBFBFA" stroke="#DCDAD5" stroke-width="1" />
+    <text x="350" y="379" class="sans" font-size="11" font-weight="700" fill="#111111">A3/E2 · gRPC Client + SSE + N1/N3</text>
+    <text x="350" y="395" class="mono" font-size="9.5" fill="#2F3437">/etl/{source}/run, results, history, stream</text>
+    <text x="350" y="410" class="mono" font-size="9.5" fill="#2F3437">1-place gRPC→HTTP map · GET /health</text>
+    <text x="350" y="423" class="mono" font-size="9.5" fill="#787774">structlog JSON (request_id) · Telemetry</text>
+
+    <!-- Sub-strip Module F -->
+    <rect x="338" y="438" width="282" height="74" rx="6" fill="#E1F3FE" stroke="#1F6C9F" stroke-width="1.2" />
+    <text x="350" y="457" class="sans" font-size="11" font-weight="700" fill="#1F6C9F">Module F ★ · Quantum QAOA Worker</text>
+    <text x="350" y="473" class="mono" font-size="9.5" fill="#111111">POST /quantum/jobs (202) · GET /{id}</text>
+    <text x="350" y="488" class="mono" font-size="9.5" fill="#2F3437">Qiskit 2.6 · Max-Cut (4–10 nodes, p=1..2)</text>
+    <text x="350" y="503" class="mono" font-size="9.5" fill="#1F6C9F">Local opt + Brute-force exact baseline</text>
+
+    <!-- Footer inside api -->
+    <text x="338" y="534" class="mono" font-size="9.5" fill="#787774">Unified Error Envelope · Strict CORS</text>
+    <text x="338" y="550" class="mono" font-size="9.5" fill="#787774">≥10 pytest tests (auth, ETL, analytics)</text>
+  </g>
+
+  <!-- Node: services/ingestion (Module E) -->
+  <g class="node-card" data-node-id="ingestion" data-modules="A,D,E,N1">
+    <rect x="766" y="136" width="324" height="304" rx="8" fill="#FFFFFF" stroke="#956400" stroke-width="1.5" />
+    <rect x="766" y="136" width="324" height="34" rx="8" fill="#FBF3DB" />
+    <rect x="766" y="160" width="324" height="10" fill="#FBF3DB" />
+    <line x1="766" y1="170" x2="1090" y2="170" stroke="#956400" stroke-width="1" />
+    <text x="780" y="158" class="mono" font-size="11.5" font-weight="700" fill="#956400">services/ingestion · Module E ★</text>
+    <rect x="1008" y="144" width="70" height="18" rx="4" fill="#956400" />
+    <text x="1043" y="156" text-anchor="middle" class="mono" font-size="9" font-weight="600" fill="#FFFFFF">:50051 INT</text>
+
+    <text x="780" y="191" class="sans" font-size="10.5" font-weight="700" fill="#111111">Internal gRPC DISL Service (grpc.aio · Python 3.14)</text>
+    <text x="780" y="207" class="mono" font-size="9.5" fill="#787774">Contract: proto/ingestion.proto (Buf lint)</text>
+
+    <rect x="780" y="218" width="296" height="58" rx="6" fill="#FBFBFA" stroke="#DCDAD5" stroke-width="1" />
+    <text x="792" y="236" class="mono" font-size="10" font-weight="600" fill="#956400">5 gRPC RPCs (x-internal-secret):</text>
+    <text x="792" y="252" class="mono" font-size="9.2" fill="#2F3437">StartRun(request_key) · GetRun · ScanDomain</text>
+    <text x="792" y="267" class="mono" font-size="9.2" fill="#2F3437">WatchRun(stream RunEvent) · HealthCheck</text>
+
+    <rect x="780" y="286" width="296" height="72" rx="6" fill="#FBFBFA" stroke="#DCDAD5" stroke-width="1" />
+    <text x="792" y="304" class="sans" font-size="10.5" font-weight="700" fill="#111111">Playwright 1.65 + @duckduckgo/autoconsent</text>
+    <text x="792" y="320" class="sans" font-size="10" fill="#2F3437">Phase 1: pre_consent (0 clicks) → Reject All</text>
+    <text x="792" y="335" class="sans" font-size="10" fill="#2F3437">Phase 2: post_reject leak audit · Anti-SSRF</text>
+    <text x="792" y="350" class="mono" font-size="9.5" fill="#787774">APScheduler · Idempotent UPSERT ETLs</text>
+
+    <rect x="780" y="368" width="296" height="56" rx="6" fill="#FDEBEC" stroke="#9F2F2D" stroke-width="1" />
+    <text x="792" y="386" class="sans" font-size="10.5" font-weight="700" fill="#9F2F2D">N1 Resilience Guardrails</text>
+    <text x="792" y="402" class="mono" font-size="9.2" fill="#2F3437">Explicit Timeouts · Exp. Backoff (5xx/429)</text>
+    <text x="792" y="416" class="mono" font-size="9.2" fill="#2F3437">Per-Source Circuit Breakers (closed/open/half)</text>
+  </g>
+
+  <!-- Node: CockroachDB v26.2 LTS -->
+  <g class="node-card" data-node-id="crdb" data-modules="A,B,D,E,F,N2">
+    <rect x="766" y="492" width="290" height="142" rx="8" fill="#FFFFFF" stroke="#111111" stroke-width="1.3" />
+    <rect x="766" y="492" width="290" height="30" rx="8" fill="#F7F6F3" />
+    <rect x="766" y="512" width="290" height="10" fill="#F7F6F3" />
+    <line x1="766" y1="522" x2="1056" y2="522" stroke="#DCDAD5" stroke-width="1" />
+    <text x="780" y="512" class="sans" font-size="11.5" font-weight="700" fill="#111111">CockroachDB v26.2 LTS</text>
+    <rect x="962" y="498" width="84" height="18" rx="4" fill="#EDF3EC" />
+    <text x="1004" y="510" text-anchor="middle" class="mono" font-size="9" font-weight="600" fill="#346538">3-NODE RAFT</text>
+
+    <text x="780" y="542" class="mono" font-size="10" fill="#2F3437">crdb-1 · crdb-2 · crdb-3 (:26257)</text>
+    <text x="780" y="562" class="sans" font-size="10.5" fill="#2F3437">users · monitored_domains · etl_runs</text>
+    <text x="780" y="580" class="sans" font-size="10.5" fill="#2F3437">scan_observations · asn_records · gleif</text>
+    <text x="780" y="598" class="sans" font-size="10.5" fill="#2F3437">api_usage_events · quantum_jobs</text>
+    <text x="780" y="620" class="mono" font-size="9.5" fill="#787774">Idempotent UPSERT · N2 Composite Indexes</text>
+  </g>
+
+  <!-- Node: Valkey 9.2 -->
+  <g class="node-card" data-node-id="valkey" data-modules="A,B,D,E,N2">
+    <rect x="766" y="658" width="290" height="118" rx="8" fill="#FFFFFF" stroke="#111111" stroke-width="1.3" />
+    <rect x="766" y="658" width="290" height="30" rx="8" fill="#F7F6F3" />
+    <rect x="766" y="678" width="290" height="10" fill="#F7F6F3" />
+    <line x1="766" y1="688" x2="1056" y2="688" stroke="#DCDAD5" stroke-width="1" />
+    <text x="780" y="678" class="sans" font-size="11.5" font-weight="700" fill="#111111">Valkey 9.2 (Open-Source)</text>
+    <rect x="984" y="664" width="62" height="18" rx="4" fill="#F7F6F3" stroke="#DCDAD5" stroke-width="1" />
+    <text x="1015" y="676" text-anchor="middle" class="mono" font-size="9" fill="#2F3437">:6379</text>
+
+    <text x="780" y="708" class="mono" font-size="9.5" fill="#2F3437">IP Cache (24h) · ASN (7d) · GLEIF (30d)</text>
+    <text x="780" y="726" class="mono" font-size="9.5" fill="#2F3437">Analytics N2 Cache · Rate Limit Buckets</text>
+    <text x="780" y="744" class="mono" font-size="9.5" fill="#787774">JWT Refresh Token JTI Denylist</text>
+    <text x="780" y="762" class="mono" font-size="9.5" fill="#346538">Key to N2 Before/After Latency Gain</text>
+  </g>
+
+  <!-- Node: RIPEstat -->
+  <g class="node-card" data-node-id="ripestat" data-modules="A,N1">
+    <rect x="1198" y="136" width="202" height="148" rx="8" fill="#FFFFFF" stroke="#9F2F2D" stroke-width="1.2" />
+    <rect x="1198" y="136" width="202" height="28" rx="8" fill="#FDEBEC" />
+    <rect x="1198" y="156" width="202" height="8" fill="#FDEBEC" />
+    <line x1="1198" y1="164" x2="1400" y2="164" stroke="#9F2F2D" stroke-width="0.8" />
+    <text x="1210" y="154" class="sans" font-size="11" font-weight="700" fill="#9F2F2D">API 1 · RIPEstat</text>
+    <text x="1210" y="184" class="mono" font-size="9.5" fill="#111111">stat.ripe.net/data/*</text>
+    <text x="1210" y="203" class="mono" font-size="9.5" fill="#2F3437">• network-info (ASN/BGP)</text>
+    <text x="1210" y="219" class="mono" font-size="9.5" fill="#2F3437">• maxmind-geo-lite</text>
+    <text x="1210" y="235" class="mono" font-size="9.5" fill="#2F3437">• as-overview (holder)</text>
+    <line x1="1210" y1="247" x2="1388" y2="247" stroke="#EAEAEA" stroke-width="1" />
+    <text x="1210" y="263" class="mono" font-size="9.5" font-weight="600" fill="#9F2F2D">&lt;6 concurrent · No key</text>
+    <text x="1210" y="276" class="sans" font-size="9.5" fill="#787774">Open w/ RIPE NCC attr.</text>
+  </g>
+
+  <!-- Node: GLEIF Global LEI -->
+  <g class="node-card" data-node-id="gleif" data-modules="A,N1">
+    <rect x="1198" y="302" width="202" height="148" rx="8" fill="#FFFFFF" stroke="#9F2F2D" stroke-width="1.2" />
+    <rect x="1198" y="302" width="202" height="28" rx="8" fill="#FDEBEC" />
+    <rect x="1198" y="322" width="202" height="8" fill="#FDEBEC" />
+    <line x1="1198" y1="330" x2="1400" y2="330" stroke="#9F2F2D" stroke-width="0.8" />
+    <text x="1210" y="320" class="sans" font-size="11" font-weight="700" fill="#9F2F2D">API 2 · GLEIF LEI</text>
+    <text x="1210" y="350" class="mono" font-size="9.5" fill="#111111">api.gleif.org/api/v1/*</text>
+    <text x="1210" y="369" class="mono" font-size="9.5" fill="#2F3437">• lei-records?filter</text>
+    <text x="1210" y="385" class="mono" font-size="9.5" fill="#2F3437">• /{LEI}/ultimate-parent</text>
+    <text x="1210" y="401" class="sans" font-size="9.5" fill="#2F3437">Exposes US CLOUD Act</text>
+    <line x1="1210" y1="413" x2="1388" y2="413" stroke="#EAEAEA" stroke-width="1" />
+    <text x="1210" y="429" class="mono" font-size="9.5" font-weight="600" fill="#9F2F2D">≤60 req/min · No key</text>
+    <text x="1210" y="442" class="sans" font-size="9.5" fill="#787774">CC0 Public Domain</text>
+  </g>
+
+  <!-- Node: IBM Quantum Runtime -->
+  <g class="node-card" data-node-id="ibm_quantum" data-modules="F,N1">
+    <rect x="1198" y="616" width="202" height="160" rx="8" fill="#FFFFFF" stroke="#1F6C9F" stroke-width="1.2" stroke-dasharray="5 3" />
+    <rect x="1198" y="616" width="202" height="28" rx="8" fill="#E1F3FE" />
+    <rect x="1198" y="636" width="202" height="8" fill="#E1F3FE" />
+    <line x1="1198" y1="644" x2="1400" y2="644" stroke="#1F6C9F" stroke-width="0.8" />
+    <text x="1210" y="634" class="sans" font-size="11" font-weight="700" fill="#1F6C9F">IBM Quantum Runtime</text>
+    <text x="1210" y="665" class="sans" font-size="10" font-weight="600" fill="#111111">Default: Local Simulator</text>
+    <text x="1210" y="681" class="mono" font-size="9" fill="#2F3437">ENABLE_IBM_QUANTUM=false</text>
+    <line x1="1210" y1="694" x2="1388" y2="694" stroke="#EAEAEA" stroke-width="1" />
+    <text x="1210" y="712" class="sans" font-size="10" font-weight="600" fill="#1F6C9F">Optional Hardware Mode:</text>
+    <text x="1210" y="728" class="mono" font-size="9" fill="#2F3437">SamplerV2 (final shot only)</text>
+    <text x="1210" y="743" class="mono" font-size="9" fill="#2F3437">Cap: ≤5 jobs · ≤4,000 shots</text>
+    <text x="1210" y="761" class="mono" font-size="9" fill="#346538">Auto-fallback to Simulator</text>
+  </g>
+
+  <!-- ==================== CONNECTORS & PROTOCOL PILLS ==================== -->
+
+  <!-- 1. Browser -> apps/web -->
+  <g class="edge-group" data-modules="C,B">
+    <path d="M 128 268 L 128 344" fill="none" stroke="#2F3437" stroke-width="1.5" marker-end="url(#arrow-ink)" />
+    <rect x="70" y="294" width="116" height="22" rx="4" fill="#FFFFFF" stroke="#DCDAD5" stroke-width="1" />
+    <text x="128" y="309" text-anchor="middle" class="mono" font-size="9.5" font-weight="600" fill="#2F3437">HTTPS · SSE</text>
+  </g>
+
+  <!-- 2. apps/web -> services/api -->
+  <g class="edge-group" data-modules="C,B,A">
+    <path d="M 216 456 L 322 456" fill="none" stroke="#2F3437" stroke-width="1.5" marker-end="url(#arrow-ink)" />
+    <rect x="226" y="424" width="88" height="36" rx="5" fill="#FFFFFF" stroke="#DCDAD5" stroke-width="1" />
+    <text x="270" y="439" text-anchor="middle" class="mono" font-size="9.5" font-weight="600" fill="#111111">REST + JWT</text>
+    <text x="270" y="453" text-anchor="middle" class="mono" font-size="9" fill="#787774">JSON + SSE</text>
+  </g>
+
+  <!-- 3. services/api <-> services/ingestion (Module E gRPC) -->
+  <g class="edge-group" data-modules="E,A,N1">
+    <path d="M 636 250 L 764 250" fill="none" stroke="#956400" stroke-width="2" marker-start="url(#arrow-amber-start)" marker-end="url(#arrow-amber)" />
+    <rect x="646" y="196" width="108" height="48" rx="5" fill="#FBF3DB" stroke="#956400" stroke-width="1" />
+    <text x="700" y="212" text-anchor="middle" class="mono" font-size="9.5" font-weight="700" fill="#956400">gRPC · Protobuf v3</text>
+    <text x="700" y="225" text-anchor="middle" class="mono" font-size="8.5" fill="#2F3437">x-internal-secret</text>
+    <text x="700" y="237" text-anchor="middle" class="mono" font-size="8.5" fill="#956400">Deadline · Stream</text>
+  </g>
+
+  <!-- 4. services/api -> CockroachDB -->
+  <g class="edge-group" data-modules="B,F,N2">
+    <path d="M 430 564 L 430 598 L 764 598" fill="none" stroke="#2F3437" stroke-width="1.5" marker-end="url(#arrow-ink)" />
+    <rect x="498" y="586" width="194" height="22" rx="4" fill="#FFFFFF" stroke="#DCDAD5" stroke-width="1" />
+    <text x="595" y="601" text-anchor="middle" class="mono" font-size="9.5" fill="#2F3437">SQLAlchemy 2.1 Async + psycopg3</text>
+  </g>
+
+  <!-- 5. services/api -> Valkey -->
+  <g class="edge-group" data-modules="B,N2">
+    <path d="M 384 564 L 384 716 L 764 716" fill="none" stroke="#2F3437" stroke-width="1.5" marker-end="url(#arrow-ink)" />
+    <rect x="518" y="704" width="154" height="22" rx="4" fill="#FFFFFF" stroke="#DCDAD5" stroke-width="1" />
+    <text x="595" y="719" text-anchor="middle" class="mono" font-size="9.5" fill="#2F3437">valkey-py async (:6379)</text>
+  </g>
+
+  <!-- 6. services/ingestion -> CockroachDB -->
+  <g class="edge-group" data-modules="A,E">
+    <path d="M 880 440 L 880 490" fill="none" stroke="#2F3437" stroke-width="1.5" marker-end="url(#arrow-ink)" />
+    <rect x="816" y="454" width="128" height="20" rx="4" fill="#FFFFFF" stroke="#DCDAD5" stroke-width="1" />
+    <text x="880" y="468" text-anchor="middle" class="mono" font-size="9" fill="#2F3437">psycopg3 UPSERT</text>
+  </g>
+
+  <!-- 7. services/ingestion -> Valkey (routed cleanly down right channel x=1080) -->
+  <g class="edge-group" data-modules="A,E,N1">
+    <path d="M 1080 440 L 1080 716 L 1058 716" fill="none" stroke="#2F3437" stroke-width="1.5" marker-end="url(#arrow-ink)" />
+    <rect x="1044" y="560" width="66" height="32" rx="4" fill="#FFFFFF" stroke="#DCDAD5" stroke-width="1" />
+    <text x="1077" y="574" text-anchor="middle" class="mono" font-size="8.5" fill="#2F3437">valkey-py</text>
+    <text x="1077" y="586" text-anchor="middle" class="mono" font-size="8.5" fill="#787774">IP/LEI</text>
+  </g>
+
+  <!-- 8. services/ingestion -> RIPEstat & GLEIF -->
+  <g class="edge-group" data-modules="A,N1">
+    <path d="M 1090 210 L 1196 210" fill="none" stroke="#9F2F2D" stroke-width="1.6" marker-end="url(#arrow-crimson)" />
+    <path d="M 1090 374 L 1196 374" fill="none" stroke="#9F2F2D" stroke-width="1.6" marker-end="url(#arrow-crimson)" />
+    <rect x="1102" y="274" width="84" height="44" rx="5" fill="#FDEBEC" stroke="#9F2F2D" stroke-width="1" />
+    <text x="1144" y="290" text-anchor="middle" class="mono" font-size="9" font-weight="600" fill="#9F2F2D">httpx async</text>
+    <text x="1144" y="302" text-anchor="middle" class="mono" font-size="8.5" fill="#2F3437">Exp. Backoff</text>
+    <text x="1144" y="313" text-anchor="middle" class="mono" font-size="8.5" fill="#9F2F2D">Breaker</text>
+  </g>
+
+  <!-- 9. services/api (Module F) -> IBM Quantum Runtime (routed cleanly under Valkey at y=812) -->
+  <g class="edge-group" data-modules="F,N1">
+    <path d="M 348 564 L 348 812 L 1299 812 L 1299 778" fill="none" stroke="#1F6C9F" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#arrow-cobalt)" />
+    <rect x="688" y="800" width="388" height="24" rx="5" fill="#E1F3FE" stroke="#1F6C9F" stroke-width="1" />
+    <text x="882" y="816" text-anchor="middle" class="mono" font-size="9.5" font-weight="600" fill="#1F6C9F">Module F Optional · SamplerV2 (≤5 jobs, ≤4k shots) · Fallback Local</text>
+  </g>
+
+  <!-- ==================== FOOTER LEGEND ==================== -->
+  <rect x="28" y="838" width="1384" height="44" rx="8" fill="#FFFFFF" stroke="#DCDAD5" stroke-width="1" />
+  <text x="46" y="864" class="mono" font-size="10" font-weight="700" fill="#111111">LEGEND:</text>
+
+  <line x1="112" y1="860" x2="146" y2="860" stroke="#2F3437" stroke-width="1.6" marker-end="url(#arrow-ink)" />
+  <text x="154" y="864" class="sans" font-size="10.5" fill="#2F3437">HTTP / SQL / Valkey</text>
+
+  <line x1="286" y1="860" x2="320" y2="860" stroke="#956400" stroke-width="2" marker-end="url(#arrow-amber)" />
+  <text x="328" y="864" class="sans" font-size="10.5" fill="#956400">Module E Internal gRPC</text>
+
+  <line x1="478" y1="860" x2="512" y2="860" stroke="#9F2F2D" stroke-width="1.6" marker-end="url(#arrow-crimson)" />
+  <text x="520" y="864" class="sans" font-size="10.5" fill="#9F2F2D">External API (N1 Guardrails)</text>
+
+  <line x1="696" y1="860" x2="730" y2="860" stroke="#1F6C9F" stroke-width="1.6" stroke-dasharray="5 3" marker-end="url(#arrow-cobalt)" />
+  <text x="738" y="864" class="sans" font-size="10.5" fill="#1F6C9F">Module F Optional Hardware</text>
+
+  <text x="1394" y="864" text-anchor="end" class="mono" font-size="10" fill="#787774">1-Command Deploy: docker compose up --build (Module D)</text>
+</svg>

@@ -2,6 +2,7 @@
 
 import { keepPreviousData, type UseQueryResult, useQuery } from "@tanstack/react-query";
 import { ApiRequestError, fetchApiJson } from "@/lib/api/client";
+import { useAuthSession } from "@/lib/api/use-auth";
 import type {
   AnalyticsSummary,
   AnycastGap,
@@ -9,6 +10,7 @@ import type {
   DomainSummaryRow,
   EtlRunRecord,
   HealthResponse,
+  ScanQuota,
   Trends,
   UserRecord,
 } from "@/lib/types";
@@ -102,3 +104,14 @@ export const useEtlHistory = (source: "ripestat" | "gleif") =>
 
 export const useUsersList = () =>
   useApi<UserRecord[]>(["admin", "users"], "/users?page=1&limit=25", { staleTime: 30_000 });
+
+/**
+ * How many scans the caller may still run. Keyed by the signed-in user so it refetches on
+ * login/logout. `undefined` while loading or if the API is unreachable: the server still decides.
+ */
+export function useScanQuota(): ApiState<ScanQuota> {
+  const session = useAuthSession();
+  return useApi<ScanQuota>(["scan-quota", session?.userId ?? "guest"], "/analytics/scan/quota", {
+    staleTime: 15_000,
+  });
+}

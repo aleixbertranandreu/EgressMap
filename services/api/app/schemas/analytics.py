@@ -20,6 +20,7 @@ class AnalyticsSummary(DataMeta):
     avg_score: int | None
     eu_sovereign_pct: int | None
     anycast_illusion_pct: int | None
+    eu_edge_unconfirmed_pct: int | None
     non_eu_direct_pct: int | None
 
 
@@ -44,8 +45,11 @@ class ScoreBreakdown(ApiModel):
     located_endpoints: int
     eu_sovereign: int
     eu_edge_us_parent: int
+    eu_edge_unconfirmed: int
     non_eu_direct: int
     unlocated_endpoints: int
+    # Located to country level only (MaxMind fallback to the registered country): not scored.
+    approximate_endpoints: int
     formula: str
 
 

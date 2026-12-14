@@ -1,6 +1,10 @@
 import type { SovereigntyGrade } from "@/lib/grades";
 
-export type SovereigntyCategory = "EU_SOVEREIGN" | "EU_EDGE_US_PARENT" | "NON_EU_DIRECT";
+export type SovereigntyCategory =
+  | "EU_SOVEREIGN"
+  | "EU_EDGE_US_PARENT"
+  | "EU_EDGE_UNCONFIRMED"
+  | "NON_EU_DIRECT";
 
 export type ScanPhase = "pre_consent" | "post_reject";
 
@@ -40,8 +44,11 @@ export interface ScoreBreakdown {
   locatedEndpoints: number;
   euSovereign: number;
   euEdgeUsParent: number;
+  euEdgeUnconfirmed: number;
   nonEuDirect: number;
   unlocatedEndpoints: number;
+  /** Located to country level only (not scored: it says where the owner is registered). */
+  approximateEndpoints: number;
   formula: string;
 }
 
@@ -81,6 +88,7 @@ export interface AnalyticsSummary extends DataMeta {
   avgScore: number | null;
   euSovereignPct: number | null;
   anycastIllusionPct: number | null;
+  euEdgeUnconfirmedPct: number | null;
   nonEuDirectPct: number | null;
 }
 
@@ -176,4 +184,12 @@ export interface EndpointUsageStat {
   requests: number;
   errorRatePct: number;
   p95Ms: number;
+}
+
+/** Remaining scans for the caller: unlimited when signed in, a free trial per IP otherwise. */
+export interface ScanQuota {
+  authenticated: boolean;
+  limit: number | null;
+  remaining: number | null;
+  resetsInSeconds: number | null;
 }

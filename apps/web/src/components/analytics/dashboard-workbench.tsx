@@ -34,6 +34,7 @@ const DASHBOARD_GLOBE_CENTER: [number, number] = [-18, 41];
 const CATEGORY_SHORT: Record<SovereigntyCategory, { label: string; className: string }> = {
   EU_SOVEREIGN: { label: "EU", className: "text-eu-ink" },
   EU_EDGE_US_PARENT: { label: "CLOUD Act", className: "text-amber-ink" },
+  EU_EDGE_UNCONFIRMED: { label: "EU edge", className: "text-cobalt-ink" },
   NON_EU_DIRECT: { label: "Non-EU", className: "text-crimson-ink" },
 };
 
@@ -161,7 +162,7 @@ export function DashboardWorkbench() {
                     </span>{" "}
                     of flows across{" "}
                     <span className="font-mono tabular-nums">{summary.scannedDomains}</span>{" "}
-                    European sites hide US control behind EU edges.
+                    European sites sit on EU servers owned from outside the EU.
                   </>
                 ) : (
                   <>
@@ -184,6 +185,10 @@ export function DashboardWorkbench() {
                     className="h-full bg-amber-ink"
                   />
                   <div
+                    style={{ width: `${summary.euEdgeUnconfirmedPct ?? 0}%` }}
+                    className="h-full bg-cobalt-ink"
+                  />
+                  <div
                     style={{ width: `${summary.nonEuDirectPct ?? 0}%` }}
                     className="h-full bg-crimson-ink"
                   />
@@ -191,6 +196,7 @@ export function DashboardWorkbench() {
                 <div className="flex items-center justify-between font-mono text-[11px] tabular-nums">
                   <span className="text-eu-ink">{summary.euSovereignPct ?? "—"}% EU</span>
                   <span className="text-amber-ink">{summary.anycastIllusionPct ?? "—"}% Edge</span>
+                  <span className="text-cobalt-ink">{summary.euEdgeUnconfirmedPct ?? "—"}% ?</span>
                   <span className="text-crimson-ink">{summary.nonEuDirectPct ?? "—"}% Non-EU</span>
                 </div>
               </div>

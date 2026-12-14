@@ -59,6 +59,12 @@
   - *Known limit:* `no_banner` means autoconsent recognised no banner (e.g. El País uses a pay-or-consent wall with no reject option), not that none exists.
   - *Tests:* API 76, ingestion 104 (real CockroachDB/Valkey/Chromium/gRPC), biome + tsc + `next build` clean.
 
+## Free trial for anonymous visitors (Aleix + Claude)
+
+- **Prompt Summary:** Let a visitor try the app before signing in: one free scan per IP.
+- **Generated Artifacts / Code:** `services/api/app/services/trial.py`, `GET /analytics/scan/quota`, optional-auth `POST /analytics/scan`, `apps/web` dossier scan states.
+- **Evaluation:** Counters live in Valkey (atomic, expiring, shared across replicas) and hold only a keyed hash of the IP. `X-Forwarded-For` is ignored unless `TRUSTED_PROXY_HOPS` is set, since the header is forgeable. A refused scan (SSRF, invalid URL) refunds the try; a platform-wide daily cap protects RIPEstat/GLEIF. Guests can follow only the run they started. 8 new API tests plus a real anonymous scan through Docker and a browser check of both UI states.
+
 ### 2026-12-12 — Strict Anti-Slop Frontend Redesign Over Live API Wiring (Bru)
 - **Tool & Model:** Antigravity CLI
 - **Skills / MCPs Used:** `egressmap-frontend-craft`, `web-design-guidelines`
@@ -67,3 +73,10 @@
 - **Evaluation (What Worked / What Did Not):**
   - *Key design changes:* Removed animated starfields from reading/analytics/admin pages in favor of a flat matte-obsidian canvas, eliminated uppercase monospace eyebrows and `font-serif` remnants, restricted `Geist Mono` strictly to machine/numeric telemetry, replaced pill buttons and floating map badges with crisp architectural `rounded-md`/`rounded-lg` framing and flush hairline dividers, and right-aligned all tabular numeric columns.
   - *Verification:* Passed `biome check .` (47 files, 0 errors), `tsc --noEmit`, and `next build` (8/8 routes) with zero diff on `/` (`orbital-landing.tsx` / `page.tsx`).
+
+## Scoring honesty fixes (Aleix + Claude)
+
+- **Prompt Summary:** A first-party-only site (Wikipedia) was graded F, and the score panel looked overloaded.
+- **Finding (verified against RIPEstat):** 55 % of stored observations pointed to MaxMind's generic US centroid (37.751, -97.822): a country-level fallback to the block's registered country, not a server location. Separately, the dashboard headline counted *unresolved* GLEIF owners as "US control".
+- **Changes:** country-only fixes are reported as `approximateEndpoints` and not scored; a new `EU_EDGE_UNCONFIRMED` category (weight 0.5) keeps unresolved owners from being called US-controlled; sites with nothing located are "not graded"; the dossier score panel drops the duplicated S–F bar, jargon multipliers and repeated consent rows.
+- **Effect on the 28-site watchlist:** average 24 → 48, non-EU direct 56 % → 11 %. The numbers moved because the earlier ones were partly an artefact, not because sites changed. 3 new API tests.

@@ -117,11 +117,11 @@ const columns = columnHelper.columns([
     header: "Exposure",
     cell: (info) => {
       const exposed = info.getValue();
-      return (
-        <SovereigntyBadge
-          category={exposed ? "EU_EDGE_US_PARENT" : "EU_SOVEREIGN"}
-          label={exposed ? "CLOUD Act" : "EU Sovereign"}
-        />
+      // No US owner confirmed is not the same as sovereign: GLEIF may simply not know the owner.
+      return exposed ? (
+        <SovereigntyBadge category="EU_EDGE_US_PARENT" label="CLOUD Act" />
+      ) : (
+        <span className="text-xs text-muted">None confirmed</span>
       );
     },
   }),

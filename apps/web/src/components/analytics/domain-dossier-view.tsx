@@ -7,11 +7,12 @@ import { useRouter } from "next/navigation";
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { OrbitalGlobeDynamic } from "@/components/globe/orbital-globe-dynamic";
 import { DataNotice, FreshnessNotice } from "@/components/ui/data-state";
-import { GradeBadge, GradeSpectrumBar } from "@/components/ui/grade-scale";
+import { GradeBadge } from "@/components/ui/grade-scale";
 import { DOT_COLOR } from "@/components/ui/sovereignty-category";
-import { ApiRequestError, fetchApiJson, getStoredAccessToken } from "@/lib/api/client";
-import { useAnalyticsDomains, useDomainDossier } from "@/lib/api/hooks";
+import { ApiRequestError, fetchApiJson } from "@/lib/api/client";
+import { useAnalyticsDomains, useDomainDossier, useScanQuota } from "@/lib/api/hooks";
 import { followRun, startDomainScan } from "@/lib/api/stream";
+import { useAuthSession } from "@/lib/api/use-auth";
 import { GRADE_META } from "@/lib/grades";
 import type {
   DomainDossier,
@@ -30,12 +31,14 @@ type ViewMode = "grouped" | "flat";
 const CATEGORY_META: Record<SovereigntyCategory, { label: string; textClass: string }> = {
   NON_EU_DIRECT: { label: "Non-EU", textClass: "text-crimson-ink" },
   EU_EDGE_US_PARENT: { label: "CLOUD Act", textClass: "text-amber-ink" },
+  EU_EDGE_UNCONFIRMED: { label: "Owner unconfirmed", textClass: "text-cobalt-ink" },
   EU_SOVEREIGN: { label: "EU Sovereign", textClass: "text-eu-ink" },
 };
 
 const CATEGORY_ORDER: readonly SovereigntyCategory[] = [
   "NON_EU_DIRECT",
   "EU_EDGE_US_PARENT",
+  "EU_EDGE_UNCONFIRMED",
   "EU_SOVEREIGN",
 ];
 
@@ -57,6 +60,14 @@ export function DomainDossierView({ domain }: DomainDossierViewProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const query = useDomainDossier(domain, { keepPrevious: true });
+  const signedIn = useAuthSession() !== null;
+  const quota = useScanQuota();
+  // Unknown quota (loading/offline) lets the click through: the server is the one that decides.
+  const scanAccess: ScanAccess = signedIn
+    ? "member"
+    : quota.data && (quota.data.remaining ?? 0) <= 0
+      ? "trial_used"
+      : "free_trial";
   const domainsListQuery = useAnalyticsDomains(25);
   // If an unscanned domain returns 404, don't show the previous domain's dossier behind it
   const dossier = query.error === "not_found" ? undefined : query.data;
@@ -140,6 +151,7 @@ export function DomainDossierView({ domain }: DomainDossierViewProps) {
     const counts: Record<SovereigntyCategory, number> = {
       NON_EU_DIRECT: 0,
       EU_EDGE_US_PARENT: 0,
+      EU_EDGE_UNCONFIRMED: 0,
       EU_SOVEREIGN: 0,
     };
     for (const arc of phaseArcs) {
@@ -224,15 +236,18 @@ export function DomainDossierView({ domain }: DomainDossierViewProps) {
       await queryClient.invalidateQueries({ queryKey: ["analytics"] });
       setScan({ running: false, message: null });
     } catch (err) {
-      const needsLogin = err instanceof ApiRequestError && err.status === 401;
       setScan({
         running: false,
-        message: needsLogin
-          ? "Sign in to run a scan."
-          : err instanceof ApiRequestError
-            ? err.message
+        message:
+          err instanceof ApiRequestError
+            ? err.status === 401
+              ? "Sign in to run a scan."
+              : err.message
             : "Could not reach the scan service.",
       });
+    } finally {
+      // the free try may have just been spent (or refused): refresh what the buttons show
+      void queryClient.invalidateQueries({ queryKey: ["scan-quota"] });
     }
   }
 
@@ -267,13 +282,7 @@ export function DomainDossierView({ domain }: DomainDossierViewProps) {
             <DataNotice
               kind="empty"
               title={`${domain} has not been scanned yet`}
-              action={
-                <ScanButton
-                  running={scan.running}
-                  signedIn={getStoredAccessToken() !== null}
-                  onScan={runScan}
-                />
-              }
+              action={<ScanButton running={scan.running} access={scanAccess} onScan={runScan} />}
             >
               {scan.running
                 ? (scan.message ?? "Scanning…")
@@ -369,10 +378,12 @@ export function DomainDossierView({ domain }: DomainDossierViewProps) {
                       <strong className="text-ink">{dossier.score}</strong>/100
                     </span>
                   </div>
-                ) : null}
+                ) : (
+                  <span className="shrink-0 pt-1 text-right font-mono text-[11px] text-muted">
+                    Not graded
+                  </span>
+                )}
               </div>
-
-              {dossier.grade ? <GradeSpectrumBar grade={dossier.grade} /> : null}
 
               <p className="text-xs leading-relaxed text-body">
                 Contacts{" "}
@@ -380,6 +391,13 @@ export function DomainDossierView({ domain }: DomainDossierViewProps) {
                   {preConsentArcs.length}
                 </span>{" "}
                 located endpoints before consent.{" "}
+                {dossier.breakdown.approximateEndpoints > 0 ? (
+                  <>
+                    {dossier.breakdown.approximateEndpoints} more could only be placed by country
+                    (where the owner is registered, not where the server is), so they are not
+                    scored.{" "}
+                  </>
+                ) : null}
                 <RejectSentence
                   outcome={dossier.rejectOutcome}
                   persisting={persisting}
@@ -414,55 +432,66 @@ export function DomainDossierView({ domain }: DomainDossierViewProps) {
               </div>
             </div>
 
-            {/* Compact Score Formula & Consent Audit */}
-            <div className="space-y-3 border-t border-border pt-5">
-              <div className="flex h-[3px] w-full overflow-hidden bg-border">
-                <div
-                  style={{ width: `${(dossier.breakdown.euSovereign / locatedTotal) * 100}%` }}
-                  className="h-full bg-eu-ink"
-                />
-                <div
-                  style={{ width: `${(dossier.breakdown.euEdgeUsParent / locatedTotal) * 100}%` }}
-                  className="h-full bg-amber-ink"
-                />
-                <div
-                  style={{ width: `${(dossier.breakdown.nonEuDirect / locatedTotal) * 100}%` }}
-                  className="h-full bg-crimson-ink"
-                />
+            {/* Score: only what was measured, one line per outcome that occurred */}
+            {dossier.breakdown.locatedEndpoints > 0 ? (
+              <div className="space-y-3 border-t border-border pt-5">
+                <div className="flex h-[3px] w-full overflow-hidden bg-border">
+                  <div
+                    style={{ width: `${(dossier.breakdown.euSovereign / locatedTotal) * 100}%` }}
+                    className="h-full bg-eu-ink"
+                  />
+                  <div
+                    style={{ width: `${(dossier.breakdown.euEdgeUsParent / locatedTotal) * 100}%` }}
+                    className="h-full bg-amber-ink"
+                  />
+                  <div
+                    style={{
+                      width: `${(dossier.breakdown.euEdgeUnconfirmed / locatedTotal) * 100}%`,
+                    }}
+                    className="h-full bg-cobalt-ink"
+                  />
+                  <div
+                    style={{ width: `${(dossier.breakdown.nonEuDirect / locatedTotal) * 100}%` }}
+                    className="h-full bg-crimson-ink"
+                  />
+                </div>
+                <dl className="space-y-1.5 text-xs">
+                  {[
+                    ["EU servers, EU owner", dossier.breakdown.euSovereign, "text-eu-ink"],
+                    [
+                      "EU servers, non-EU owner",
+                      dossier.breakdown.euEdgeUsParent,
+                      "text-amber-ink",
+                    ],
+                    [
+                      "EU servers, owner unconfirmed",
+                      dossier.breakdown.euEdgeUnconfirmed,
+                      "text-cobalt-ink",
+                    ],
+                    ["Servers outside the EEA", dossier.breakdown.nonEuDirect, "text-crimson-ink"],
+                  ]
+                    .filter(([, count]) => (count as number) > 0)
+                    .map(([label, count, tone]) => (
+                      <div key={label as string} className="flex items-center justify-between">
+                        <dt className="text-muted">{label}</dt>
+                        <dd className={cn("font-mono font-semibold tabular-nums", tone as string)}>
+                          {count}
+                        </dd>
+                      </div>
+                    ))}
+                </dl>
+                <details className="group text-[11px] text-muted">
+                  <summary className="cursor-pointer select-none hover:text-ink">
+                    How is this scored?
+                  </summary>
+                  <p className="mt-1.5 leading-relaxed">
+                    Share of located servers, weighted 1 (EU servers, EU owner), 0.5 (EU servers
+                    with a non-EU or unconfirmed owner) and 0 (outside the EEA). Servers placed only
+                    by country are left out.
+                  </p>
+                </details>
               </div>
-
-              <dl className="space-y-1.5 text-xs">
-                <div className="flex items-center justify-between">
-                  <dt className="text-muted">EU edge &amp; parent (×1.0)</dt>
-                  <dd className="font-mono font-semibold text-eu-ink tabular-nums">
-                    {dossier.breakdown.euSovereign}
-                  </dd>
-                </div>
-                <div className="flex items-center justify-between">
-                  <dt className="text-muted">EU edge, non-EU parent (×0.5)</dt>
-                  <dd className="font-mono font-semibold text-amber-ink tabular-nums">
-                    {dossier.breakdown.euEdgeUsParent}
-                  </dd>
-                </div>
-                <div className="flex items-center justify-between">
-                  <dt className="text-muted">Outside EEA (×0)</dt>
-                  <dd className="font-mono font-semibold text-crimson-ink tabular-nums">
-                    {dossier.breakdown.nonEuDirect}
-                  </dd>
-                </div>
-              </dl>
-
-              <div className="space-y-1 border-t border-border pt-3 text-xs">
-                <div className="flex items-center justify-between">
-                  <span className="text-muted">CMP</span>
-                  <span className="font-mono text-ink">{dossier.cmpName ?? "None"}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-muted">Reject flow</span>
-                  <span className="font-mono text-ink">{dossier.rejectOutcome}</span>
-                </div>
-              </div>
-            </div>
+            ) : null}
 
             {/* Live Switcher for Previously Scanned Sites */}
             {scannedSites.length > 1 ? (
@@ -523,15 +552,28 @@ export function DomainDossierView({ domain }: DomainDossierViewProps) {
               </p>
             ) : null}
             <div className="flex items-center gap-2">
-              <button
-                type="button"
-                disabled={scan.running}
-                onClick={runScan}
-                className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[4px] bg-ink px-3 py-1.5 text-xs font-medium text-canvas transition-opacity hover:opacity-85 disabled:opacity-45"
-              >
-                <RefreshCw className={cn("size-3.5", scan.running && "animate-spin")} />
-                {scan.running ? "Scanning…" : "Rescan"}
-              </button>
+              {scanAccess === "trial_used" ? (
+                <Link
+                  href="/login"
+                  className="inline-flex flex-1 items-center justify-center rounded-[4px] bg-ink px-3 py-1.5 text-xs font-medium text-canvas transition-opacity hover:opacity-85"
+                >
+                  Sign in to rescan
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  disabled={scan.running}
+                  onClick={runScan}
+                  className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[4px] bg-ink px-3 py-1.5 text-xs font-medium text-canvas transition-opacity hover:opacity-85 disabled:opacity-45"
+                >
+                  <RefreshCw className={cn("size-3.5", scan.running && "animate-spin")} />
+                  {scan.running
+                    ? "Scanning…"
+                    : scanAccess === "free_trial"
+                      ? "Rescan (free try)"
+                      : "Rescan"}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={exportJsonReport}
@@ -620,6 +662,17 @@ export function DomainDossierView({ domain }: DomainDossierViewProps) {
                   onClick={() =>
                     setCategoryFilter(
                       categoryFilter === "EU_EDGE_US_PARENT" ? "ALL" : "EU_EDGE_US_PARENT",
+                    )
+                  }
+                />
+                <InlineFilterButton
+                  label="Unconfirmed"
+                  count={categoryCounts.EU_EDGE_UNCONFIRMED}
+                  active={categoryFilter === "EU_EDGE_UNCONFIRMED"}
+                  toneClass="text-cobalt-ink"
+                  onClick={() =>
+                    setCategoryFilter(
+                      categoryFilter === "EU_EDGE_UNCONFIRMED" ? "ALL" : "EU_EDGE_UNCONFIRMED",
                     )
                   }
                 />
@@ -962,35 +1015,45 @@ function ForensicDrawer({
   );
 }
 
+type ScanAccess = "member" | "free_trial" | "trial_used";
+
 function ScanButton({
   running,
-  signedIn,
+  access,
   onScan,
 }: {
   running: boolean;
-  signedIn: boolean;
+  access: ScanAccess;
   onScan: () => void;
 }) {
-  if (!signedIn) {
+  if (access === "trial_used") {
     return (
-      <Link
-        href="/login"
-        className="inline-flex rounded-[4px] bg-ink px-4 py-2 text-xs font-medium text-canvas transition-opacity hover:opacity-85"
-      >
-        Sign in to scan this site
-      </Link>
+      <div className="flex flex-col items-center gap-1.5">
+        <Link
+          href="/login"
+          className="inline-flex rounded-[4px] bg-ink px-4 py-2 text-xs font-medium text-canvas transition-opacity hover:opacity-85"
+        >
+          Sign in to scan this site
+        </Link>
+        <span className="text-[11px] text-muted">Your free scan has been used.</span>
+      </div>
     );
   }
   return (
-    <button
-      type="button"
-      disabled={running}
-      onClick={onScan}
-      className="inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] bg-ink px-4 py-2 text-xs font-medium text-canvas transition-opacity hover:opacity-85 disabled:opacity-50"
-    >
-      <RefreshCw className={cn("size-3.5", running && "animate-spin")} />
-      {running ? "Scanning…" : "Scan now"}
-    </button>
+    <div className="flex flex-col items-center gap-1.5">
+      <button
+        type="button"
+        disabled={running}
+        onClick={onScan}
+        className="inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] bg-ink px-4 py-2 text-xs font-medium text-canvas transition-opacity hover:opacity-85 disabled:opacity-50"
+      >
+        <RefreshCw className={cn("size-3.5", running && "animate-spin")} />
+        {running ? "Scanning…" : access === "free_trial" ? "Run your free scan" : "Scan now"}
+      </button>
+      {access === "free_trial" && !running ? (
+        <span className="text-[11px] text-muted">No account needed · 1 free scan per visitor</span>
+      ) : null}
+    </div>
   );
 }
 

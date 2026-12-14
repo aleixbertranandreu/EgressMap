@@ -46,6 +46,7 @@ Amplify Hosting runs the **web app**. Amplify's backend tooling (Gen 2) is built
 | `DATABASE_URL`, `VALKEY_URL` | API + ingestion | Managed endpoints (TLS) |
 | `INGESTION_GRPC_TARGET` | API | Ingestion's private DNS name `:50051` |
 | `INTERNAL_GRPC_SECRET` | API + ingestion | Same random value |
+| `TRUSTED_PROXY_HOPS` | API | `1` behind a single ALB. Without it every visitor shares the load balancer's IP and the per-IP free trial would be shared by everyone |
 | `ETL_RIPESTAT_INTERVAL_MINUTES` / `ETL_GLEIF_INTERVAL_MINUTES` | Ingestion | `0` disables the schedule |
 
 ## Before going live

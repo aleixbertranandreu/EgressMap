@@ -39,8 +39,24 @@ class Connection:
     scanned_at: datetime
 
     @property
+    def located(self) -> bool:
+        """Resolved to a city. A country-only fix is MaxMind's fallback to the block's registered
+        country (e.g. Wikimedia's Amsterdam servers come back as the US centroid), so it says
+        where the owner is registered, not where the server is: it is reported, never scored."""
+        return bool(self.country and self.city)
+
+    @property
+    def approximate(self) -> bool:
+        return bool(self.country and not self.city)
+
+    @property
+    def confirmed_parent_country(self) -> str | None:
+        """The parent's country only when GLEIF actually resolved it."""
+        return self.parent_country if self.parent_known else None
+
+    @property
     def category(self) -> Category | None:
-        return classify(self.country, self.parent_country)
+        return classify(self.country, self.confirmed_parent_country) if self.located else None
 
     @property
     def parent_known(self) -> bool:
@@ -62,6 +78,7 @@ class DomainAnalysis:
     physical_eu_pct: int | None
     legal_eu_pct: int | None
     anycast_illusion_pct: int | None
+    eu_edge_unconfirmed_pct: int | None
     non_eu_direct_pct: int | None
     eu_sovereign_pct: int | None
     cloud_act_exposed: bool
@@ -69,6 +86,7 @@ class DomainAnalysis:
     reject_outcome: RejectOutcome
     scanned_at: datetime | None
     unlocated: int
+    approximate: int  # located to country level only: shown, not scored
     unresolved_parents: int
     incomplete: list[str] = field(default_factory=list)
 
@@ -83,9 +101,9 @@ def analyse(
 ) -> DomainAnalysis:
     pre = [c for c in connections if c.phase == "pre_consent"]
     post = [c for c in connections if c.phase == "post_reject"]
-    located = [c for c in pre if c.country]
+    located = [c for c in pre if c.located]
     value = sovereignty_score(c.category for c in pre)
-    sh = shares((c.country, c.parent_country) for c in pre)
+    sh = shares((c.country, c.confirmed_parent_country) for c in located)
 
     third_pre = {c.host for c in pre if not is_first_party(c.host, domain)}
     persisting = (
@@ -94,9 +112,10 @@ def analyse(
         else None
     )
     unlocated = len({(c.host, c.ip) for c in pre if not c.country})
+    approximate = len({(c.host, c.ip) for c in pre if c.approximate})
     unresolved = len({c.asn for c in located if c.asn and not c.parent_known})
     incomplete = []
-    if unlocated:
+    if unlocated or approximate:
         incomplete.append("ripestat")
     if unresolved:
         incomplete.append("gleif")
@@ -110,6 +129,7 @@ def analyse(
         physical_eu_pct=sh.physical_eu if sh else None,
         legal_eu_pct=sh.legal_eu if sh else None,
         anycast_illusion_pct=sh.anycast_illusion if sh else None,
+        eu_edge_unconfirmed_pct=sh.eu_edge_unconfirmed if sh else None,
         non_eu_direct_pct=sh.non_eu_direct if sh else None,
         eu_sovereign_pct=sh.eu_sovereign if sh else None,
         # US CLOUD Act reach: an endpoint operated by a US-parented entity (GLEIF-evidenced only).
@@ -118,6 +138,7 @@ def analyse(
         reject_outcome=reject_outcome,
         scanned_at=max((c.scanned_at for c in connections), default=None),
         unlocated=unlocated,
+        approximate=approximate,
         unresolved_parents=unresolved,
         incomplete=incomplete,
     )
@@ -127,7 +148,7 @@ def origin_of(domain: str, connections: list[Connection]) -> Connection | None:
     """The site's own server: the located endpoint serving the apex or www host."""
     for host in (domain, f"www.{domain}"):
         for c in connections:
-            if c.host == host and c.country and c.lat is not None:
+            if c.host == host and c.located and c.lat is not None:
                 return c
     return None
 

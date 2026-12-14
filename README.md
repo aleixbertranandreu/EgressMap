@@ -45,12 +45,14 @@ make smoke     # (other terminal) health + login + analytics check
 | :-- | :-- |
 | Web app | http://localhost:3000 |
 | API + interactive docs | http://localhost:8000/docs |
-| CockroachDB console | http://localhost:8081 |
+| CockroachDB console | http://localhost:8081 (all host ports are picked free by `make setup` and printed there) |
 | Admin login | `admin@egressmap.local`, password in `.env` (`BOOTSTRAP_ADMIN_PASSWORD`) |
 
 The database starts empty on purpose. Sign in as admin → **Admin → Scan watchlist** to scan the 28 monitored sites (about 6 minutes), then **Resolve legal owners**. Any signed-in user can also scan a single URL on demand from its report page.
 
-Port clash with another project? `API_HOST_PORT=8100 WEB_HOST_PORT=3100 make up`.
+**Try it without an account:** every visitor gets one free scan per IP (the report page offers it when a site hasn't been scanned). After that, sign in to keep scanning. The limit lives in Valkey, stores only a keyed hash of the IP, and is configurable (`GUEST_SCAN_LIMIT`, `GUEST_SCANS_PER_DAY_GLOBAL`, `TRUSTED_PROXY_HOPS`; see `.env.example`).
+
+Port clash with another project? `make setup` already picks free ports when it creates `.env`; to change them later, edit `API_HOST_PORT`, `WEB_HOST_PORT`, `CRDB_*_HOST_PORT` in `.env`.
 
 ---
 
@@ -126,11 +128,14 @@ No hidden penalties. For each server contacted **before consent** whose location
 
 | Verdict | Weight |
 | :-- | :-: |
-| 🟢 EU/EEA server **and** EU/EEA ultimate parent | **1.0** |
-| 🟠 EU/EEA server, non-EU or unknown parent | **0.5** |
+| 🟢 EU/EEA server **and** EU/EEA owner confirmed by GLEIF | **1.0** |
+| 🟠 EU/EEA server, owner confirmed **outside** the EEA | **0.5** |
+| 🔵 EU/EEA server, owner **not resolved** (we make no claim either way) | **0.5** |
 | 🔴 Server outside the EEA | **0** |
 
 `score = 100 × (sum of weights) ÷ (number of located servers)` → grade **S** (≥95) · **A** (≥85) · **B** (≥70) · **C** (≥55) · **D** (≥35) · **F**.
+
+A server only counts as *located* when the geolocation reaches a **city**. Country-only fixes are shown as "approximate" and left out of the score: geolocation databases fall back to the country where the IP block is *registered*, which says where the owner is, not where the server is (e.g. Wikimedia's servers in Amsterdam come back as "United States"). A site with no located servers is shown as *not graded* rather than given a number.
 
 Consent behaviour is reported separately (how many third parties are *still* contacted after *Reject all*) and is shown as "not evaluated" when no cookie banner was recognised. Note that *not recognised* does not prove *absent*: custom banners and pay-or-consent walls with no reject button exist.
 
