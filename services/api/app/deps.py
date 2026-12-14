@@ -14,6 +14,7 @@ from app.errors import ApiError
 from app.repositories import users as users_repo
 from app.security import TokenError, decode_token
 from app.services.auth import AuthService
+from app.services.trial import TrialService
 
 _bearer = HTTPBearer(auto_error=False, description="Access token from POST /auth/login")
 
@@ -61,6 +62,22 @@ async def get_current_user(
     return user
 
 
+async def get_optional_user(
+    request: Request,
+    db: DbSession,
+    creds: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
+) -> User | None:
+    """The signed-in user, or None for anonymous callers. A bad token is still a 401, so an
+    expired session is refreshed by the client instead of silently becoming a guest."""
+    if creds is None:
+        return None
+    return await get_current_user(request, db, creds)
+
+
+def get_trial_service(request: Request) -> TrialService:
+    return TrialService(request.app.state.valkey, request.app.state.settings)
+
+
 async def require_admin(user: Annotated[User, Depends(get_current_user)]) -> User:
     if user.role != "admin":
         raise ApiError(403, "FORBIDDEN", "Administrator role required.")
@@ -70,3 +87,5 @@ async def require_admin(user: Annotated[User, Depends(get_current_user)]) -> Use
 AuthSvc = Annotated[AuthService, Depends(get_auth_service)]
 CurrentUser = Annotated[User, Depends(get_current_user)]
 AdminUser = Annotated[User, Depends(require_admin)]
+OptionalUser = Annotated[User | None, Depends(get_optional_user)]
+Trial = Annotated[TrialService, Depends(get_trial_service)]

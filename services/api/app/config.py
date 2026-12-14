@@ -28,6 +28,14 @@ class Settings(BaseSettings):
     jwt_refresh_token_expire_days: int = 7
     cors_origins: list[str] = ["http://localhost:3000"]
 
+    # Free trial for anonymous visitors (per client IP, kept in Valkey). 0 disables it.
+    guest_scan_limit: int = 1
+    guest_scan_window_seconds: int = 86_400
+    # Platform-wide daily cap on anonymous scans, to protect the RIPEstat/GLEIF budget.
+    guest_scans_per_day_global: int = 100
+    # Trusted reverse proxies in front of the API (ALB, Amplify...). 0 = ignore X-Forwarded-For.
+    trusted_proxy_hops: int = 0
+
     bootstrap_admin_email: str = "admin@egressmap.local"
     bootstrap_admin_password: str = ""
 

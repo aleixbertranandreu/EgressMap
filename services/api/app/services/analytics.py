@@ -36,7 +36,7 @@ from app.schemas.analytics import (
 SOURCES = ["probe", "ripestat", "gleif"]
 FORMULA = (
     "100 × Σ weight / located endpoints; "
-    "weight: EU_SOVEREIGN 1, EU_EDGE_US_PARENT 0.5, NON_EU_DIRECT 0"
+    "weight: EU_SOVEREIGN 1, EU_EDGE_US_PARENT 0.5, EU_EDGE_UNCONFIRMED 0.5, NON_EU_DIRECT 0"
 )
 
 
@@ -90,6 +90,7 @@ class AnalyticsService:
             avg_score=_mean(a.score for a in analyses),
             eu_sovereign_pct=_mean(a.eu_sovereign_pct for a in analyses),
             anycast_illusion_pct=_mean(a.anycast_illusion_pct for a in analyses),
+            eu_edge_unconfirmed_pct=_mean(a.eu_edge_unconfirmed_pct for a in analyses),
             non_eu_direct_pct=_mean(a.non_eu_direct_pct for a in analyses),
         )
 
@@ -172,10 +173,10 @@ class AnalyticsService:
                 advice=advice_for(domain, c),
             )
             for c in sorted(connections, key=lambda c: (c.phase, -c.requests, c.host))
-            if c.country and c.lat is not None and c.lon is not None
+            if c.located and c.country and c.lat is not None and c.lon is not None
             if (category := c.category) is not None
         ]
-        pre_cats = [c.category for c in connections if c.phase == "pre_consent" and c.country]
+        pre_cats = [c.category for c in connections if c.phase == "pre_consent" and c.located]
         return DomainDossier(
             **self._meta(analyses).model_dump(),
             domain=domain,
@@ -189,8 +190,10 @@ class AnalyticsService:
                 located_endpoints=len(pre_cats),
                 eu_sovereign=pre_cats.count("EU_SOVEREIGN"),
                 eu_edge_us_parent=pre_cats.count("EU_EDGE_US_PARENT"),
+                eu_edge_unconfirmed=pre_cats.count("EU_EDGE_UNCONFIRMED"),
                 non_eu_direct=pre_cats.count("NON_EU_DIRECT"),
                 unlocated_endpoints=a.unlocated,
+                approximate_endpoints=a.approximate,
                 formula=FORMULA,
             ),
             cmp_name=a.cmp_name,

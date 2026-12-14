@@ -10,7 +10,7 @@ NOW = datetime(2026, 12, 12, tzinfo=UTC)
 
 def conn(host, country, parent=None, *, phase="pre_consent", asn=1, match="exact", cookies=0, **kw):
     return Connection(
-        phase=phase, host=host, ip="1.1.1.1", asn=asn, holder="H", country=country, city=None,
+        phase=phase, host=host, ip="1.1.1.1", asn=asn, holder="H", country=country, city=kw.get("city", "City"),
         lat=kw.get("lat"), lon=kw.get("lon"), requests=1, cookies=cookies, initiator=None,
         lei=None, parent_name=None, parent_country=parent, gleif_match=match, scanned_at=NOW,
     )  # fmt: skip
@@ -22,7 +22,11 @@ def conn(host, country, parent=None, *, phase="pre_consent", asn=1, match="exact
         ("DE", "DE", "EU_SOVEREIGN"),
         ("NO", "IS", "EU_SOVEREIGN"),  # EEA, not only EU
         ("FR", "US", "EU_EDGE_US_PARENT"),
-        ("FR", None, "EU_EDGE_US_PARENT"),  # unknown parent is never claimed sovereign
+        (
+            "FR",
+            None,
+            "EU_EDGE_UNCONFIRMED",
+        ),  # unresolved owner: neither sovereign nor "US-controlled"
         ("US", "DE", "NON_EU_DIRECT"),
         ("GB", "GB", "NON_EU_DIRECT"),  # UK is not EEA
         (None, "DE", None),  # unknown location: no claim
@@ -67,7 +71,8 @@ def test_grade_boundaries(value, letter):
 def test_shares_separate_physical_from_legal():
     s = shares([("DE", "DE"), ("DE", "US"), ("US", "US"), ("FR", None)])
     assert s is not None
-    assert (s.physical_eu, s.eu_sovereign, s.anycast_illusion, s.non_eu_direct) == (75, 25, 50, 25)
+    assert (s.physical_eu, s.eu_sovereign, s.anycast_illusion, s.non_eu_direct) == (75, 25, 25, 25)
+    assert s.eu_edge_unconfirmed == 25  # an unresolved owner is not counted as US control
     assert s.legal_eu == 25  # only the known EEA parent counts as legal EU
     assert shares([(None, "US")]) is None
 
@@ -117,3 +122,27 @@ def test_origin_is_the_located_apex_or_www_endpoint():
     origin = origin_of("s.com", cs)
     assert origin is not None and origin.host == "www.s.com"
     assert origin_of("s.com", [conn("www.s.com", "ES")]) is None  # no coordinates: unknown
+
+
+def test_country_level_fixes_are_reported_but_never_scored():
+    # Wikimedia-style case: only fix is the registered country (no city), so it must not become
+    # a verdict about where the server is.
+    only_approx = [conn("wikipedia.org", "US", None, city=None)]
+    a = analyse("wikipedia.org", "Media", only_approx, cmp_name=None, reject_outcome="no_banner")
+    assert a.score is None and a.grade is None
+    assert a.approximate == 1 and a.unlocated == 0 and "ripestat" in a.incomplete
+    assert origin_of("wikipedia.org", only_approx) is None  # no fake origin on the map
+
+    mixed = [conn("a.es", "ES", "ES"), conn("b.com", "US", "US", city=None)]
+    b = analyse("a.es", "Media", mixed, cmp_name=None, reject_outcome="no_banner")
+    assert b.score == 100 and b.approximate == 1  # the approximate endpoint changes nothing
+    assert b.non_eu_direct_pct == 0
+
+
+def test_unresolved_owner_is_not_reported_as_us_control():
+    # GLEIF never resolved this holder: even if a country were stored, it must not be used.
+    unresolved = conn("a.es", "ES", "US", match="unresolved")
+    a = analyse("a.es", "Media", [unresolved], cmp_name=None, reject_outcome="no_banner")
+    assert unresolved.category == "EU_EDGE_UNCONFIRMED"
+    assert a.anycast_illusion_pct == 0 and a.eu_edge_unconfirmed_pct == 100
+    assert a.score == 50 and not a.cloud_act_exposed
