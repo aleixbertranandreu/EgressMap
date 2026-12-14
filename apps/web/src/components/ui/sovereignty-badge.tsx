@@ -14,6 +14,11 @@ const VARIANT_MAP: Record<BadgeVariant, { label: string; textClass: string; dot:
     textClass: "text-amber-ink",
     dot: "bg-amber-ink",
   },
+  EU_EDGE_UNCONFIRMED: {
+    label: "EU Edge · Owner unconfirmed",
+    textClass: "text-cobalt-ink",
+    dot: "bg-cobalt-ink",
+  },
   NON_EU_DIRECT: {
     label: "Non-EU Direct",
     textClass: "text-crimson-ink",

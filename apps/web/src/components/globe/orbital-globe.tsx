@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils";
 const ARC_COLORS: Record<SovereigntyCategory, [number, number, number]> = {
   EU_SOVEREIGN: [74, 222, 128],
   EU_EDGE_US_PARENT: [245, 158, 11],
+  EU_EDGE_UNCONFIRMED: [96, 165, 250],
   NON_EU_DIRECT: [248, 113, 113],
 };
 
