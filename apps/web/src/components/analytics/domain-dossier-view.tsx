@@ -30,8 +30,8 @@ const CATEGORY_ORDER: readonly (SovereigntyCategory | null)[] = [
   "NON_EU_DIRECT",
   "EU_EDGE_US_PARENT",
   "EU_EDGE_UNCONFIRMED",
-  null,
   "EU_SOVEREIGN",
+  null,
 ];
 
 interface CompanyGroup {
@@ -471,10 +471,12 @@ export function DomainDossierView({ domain }: DomainDossierViewProps) {
               How is the grade calculated?
             </summary>
             <p className="mt-2 max-w-[640px] leading-relaxed">
-              Each service whose server we could place in a city scores 1 (EU server, EU company),
-              0.5 (EU server, company outside the EU or unknown) or 0 (server outside the EU). The
-              grade is the average. Services placed only by country are left out because the country
-              often only shows where the owner is registered.
+              Half the grade comes from the website&rsquo;s own servers and half from the unique
+              third-party companies it loads (or 100% from its own servers if no third party was
+              placed). Each located server scores 1 (EU server, EU company), 0.5 (EU server, company
+              outside the EU or unconfirmed) or 0 (server outside the EU). Services placed only by
+              country are left out because the country often only shows where the owner is
+              registered.
             </p>
           </details>
           {scan.message ? (

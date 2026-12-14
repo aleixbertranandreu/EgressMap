@@ -218,21 +218,23 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
   const [hoverInfo, setHoverInfo] = useState<HoverState | null>(null);
   const [mapReady, setMapReady] = useState(false);
 
-  const ownerArcs = useMemo(() => arcs.filter(hasOwnerLeg), [arcs]);
+  const ownerArcs = useMemo(() => allArcs.filter(hasOwnerLeg), [allArcs]);
 
   const cityNodes = useMemo<CityNode[]>(() => {
     const byKey = new Map<string, CityNode>();
 
-    for (const arc of arcs) {
-      const originKey = `origin:${arc.sourceCoords[0].toFixed(2)},${arc.sourceCoords[1].toFixed(2)}`;
-      if (!byKey.has(originKey)) {
-        byKey.set(originKey, {
-          id: originKey,
-          coords: arc.sourceCoords,
-          color: [244, 244, 245],
-          radius: 75000,
-          label: arc.sourceDomain,
-        });
+    for (const arc of allArcs) {
+      if (arc.sourceCoords !== null) {
+        const originKey = `origin:${arc.sourceCoords[0].toFixed(2)},${arc.sourceCoords[1].toFixed(2)}`;
+        if (!byKey.has(originKey)) {
+          byKey.set(originKey, {
+            id: originKey,
+            coords: arc.sourceCoords,
+            color: [244, 244, 245],
+            radius: 75000,
+            label: arc.sourceDomain,
+          });
+        }
       }
 
       const targetKey = `target:${arc.targetCoords[0].toFixed(2)},${arc.targetCoords[1].toFixed(2)}:${arc.category}`;
@@ -264,7 +266,7 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
     }
 
     return Array.from(byKey.values());
-  }, [arcs, selectedArcId]);
+  }, [allArcs, selectedArcId]);
 
   // Mount MapLibre WebGL Globe ONCE for the lifetime of this component — never recreated on parent updates
   useEffect(() => {
