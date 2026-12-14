@@ -95,3 +95,12 @@
   - `services/ingestion`: added verified GLEIF mappings in `data/holder_aliases.json`, added `data/public_eu_operators.json` (CSUC/CESCA, CTTI/GENCAT, IMI, BOE, Ministerio Transformación Digital, SURF B.V.), and expanded `data/watchlist.json` with `boe.es`, `ine.es`, `europa.eu`, `debian.org`, `nextcloud.com`, `proton.me`, `hetzner.com`, `ovhcloud.com`.
   - `apps/web/src/components/globe/orbital-globe.tsx` & `domain-dossier-view.tsx`: render target nodes and owner HQ legs even when origin coordinates are missing, and update the scoring explanation & company verdict priority.
 - **Verification:** `services/api` (`ruff`, `ty`, `50 passed, 44 skipped`), `services/ingestion` (`ruff`, `ty`, `105 passed`), `apps/web` (`biome`, `tsc`, `next build`), live scans across the new batch + `udl.cat`/`correos.es`, and Chrome DevTools inspection on `/domains/hetzner.com`, `/domains/correos.es`, and `/dashboard`.
+
+## Visitor-to-server first hop and branch rule update (Aleix + Gemini)
+
+- **Prompt Summary:** Add the missing first-hop arc from the visiting user's PC to the website's main server, remove the personal-name branch rule in `AGENTS.md`, and verify the full integration test suite before opening the PR.
+- **Changes:**
+  - `services/api/app/services/viewer.py` & `app/routers/analytics.py`: added `GET /analytics/viewer` using `client_ip()` and RIPEstat `maxmind-geo-lite` (Valkey cached under an HMAC-SHA256 digest; private/loopback IPs return `source="local"` without upstream calls).
+  - `apps/web/src/lib/viewer-location.ts`, `components/globe/orbital-globe.tsx`, `components/analytics/domain-dossier-view.tsx`: added `useDeviceLocation()` (server IP in production; silent granted-permission geolocation or time-zone fallback + opt-in "Use exact device location" button locally), rendered the sky-blue `Your device -> website server` arc layer and legend entry.
+  - `AGENTS.md`: updated feature-branch guidance to `feat/...`, `fix/...` without requiring personal names.
+- **Verification:** `services/api` (`ruff`, `ty`, `pytest -v` -> 101 passed including CockroachDB + Valkey integration suite), `services/ingestion` (`ruff`, `ty`, `105 passed`), `apps/web` (`biome check`, `tsc --noEmit`, `next build`), and Chrome DevTools inspection on `/domains/udl.cat` and `/domains/bbva.es` with 0 console errors.

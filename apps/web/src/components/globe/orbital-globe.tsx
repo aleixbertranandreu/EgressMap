@@ -23,6 +23,8 @@ const ARC_COLORS: Record<SovereigntyCategory, [number, number, number]> = {
   NON_EU_DIRECT: [248, 113, 113],
 };
 
+/** First leg (visitor's PC -> website server): sky-blue so it never blends with data flows. */
+const VIEWER_COLOR: [number, number, number] = [56, 189, 248];
 /** Second leg (edge node -> owner's country): a colour no sovereignty category uses. */
 const OWNER_COLOR: [number, number, number] = [20, 184, 166];
 /** Country-only contacts: the category is unknown, so they stay neutral. */
@@ -142,14 +144,27 @@ interface CityNode {
   label: string;
 }
 
-interface HoverState {
-  arc: EgressArc;
-  x: number;
-  y: number;
+interface ViewerLeg {
+  sourceCoords: [number, number];
+  targetCoords: [number, number];
+  viewerLabel: string;
+  domainLabel: string;
+}
+
+type HoverState =
+  | { kind: "egress"; arc: EgressArc; x: number; y: number }
+  | { kind: "viewer"; leg: ViewerLeg; x: number; y: number };
+
+export interface GlobeViewer {
+  coords: [number, number];
+  label: string;
 }
 
 export interface OrbitalGlobeProps {
   arcs?: EgressArc[];
+  viewer?: GlobeViewer | null;
+  originCoords?: [number, number] | null;
+  originLabel?: string;
   initialCenter?: [number, number];
   initialZoom?: number;
   focusCenter?: [number, number] | null;
@@ -174,6 +189,9 @@ const DEFAULT_CENTER: [number, number] = [6, 36];
 
 export const OrbitalGlobe = memo(function OrbitalGlobe({
   arcs: allArcs = EMPTY_ARCS,
+  viewer = null,
+  originCoords = null,
+  originLabel,
   initialCenter = DEFAULT_CENTER,
   initialZoom = 1.65,
   focusCenter = null,
@@ -220,8 +238,32 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
 
   const ownerArcs = useMemo(() => allArcs.filter(hasOwnerLeg), [allArcs]);
 
+  const viewerLegs = useMemo<ViewerLeg[]>(() => {
+    if (!viewer) return [];
+    const dst = originCoords ?? arcs[0]?.sourceCoords ?? null;
+    if (!dst) return [];
+    return [
+      {
+        sourceCoords: viewer.coords,
+        targetCoords: dst,
+        viewerLabel: viewer.label,
+        domainLabel: originLabel ?? allArcs[0]?.sourceDomain ?? "Website server",
+      },
+    ];
+  }, [viewer, originCoords, originLabel, arcs, allArcs]);
+
   const cityNodes = useMemo<CityNode[]>(() => {
     const byKey = new Map<string, CityNode>();
+
+    if (viewer) {
+      byKey.set("viewer", {
+        id: "viewer",
+        coords: viewer.coords,
+        color: VIEWER_COLOR,
+        radius: 95000,
+        label: viewer.label,
+      });
+    }
 
     for (const arc of allArcs) {
       if (arc.sourceCoords !== null) {
@@ -266,7 +308,7 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
     }
 
     return Array.from(byKey.values());
-  }, [allArcs, selectedArcId]);
+  }, [allArcs, selectedArcId, viewer]);
 
   // Mount MapLibre WebGL Globe ONCE for the lifetime of this component — never recreated on parent updates
   useEffect(() => {
@@ -470,7 +512,7 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
       onHover: (info) => {
         if (info.object) {
           isInteractingRef.current = true;
-          setHoverInfo({ arc: info.object as EgressArc, x: info.x, y: info.y });
+          setHoverInfo({ kind: "egress", arc: info.object as EgressArc, x: info.x, y: info.y });
         } else {
           setHoverInfo(null);
           isInteractingRef.current = false;
@@ -479,6 +521,32 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
       onClick: (info) => {
         if (info.object && onSelectArcRef.current) {
           onSelectArcRef.current(info.object as EgressArc);
+        }
+      },
+    });
+
+    const viewerLayer = new ArcLayer<ViewerLeg>({
+      id: "egressmap-viewer-arc",
+      data: viewerLegs,
+      greatCircle: true,
+      pickable: true,
+      autoHighlight: true,
+      highlightColor: [255, 255, 255, 240],
+      getSourcePosition: (d) => d.sourceCoords,
+      getTargetPosition: (d) => d.targetCoords,
+      getSourceColor: [...VIEWER_COLOR, 240],
+      getTargetColor: [240, 249, 255, 240],
+      getWidth: 2.5,
+      getHeight: 0.34,
+      widthMinPixels: 2,
+      widthMaxPixels: 4.5,
+      onHover: (info) => {
+        if (info.object) {
+          isInteractingRef.current = true;
+          setHoverInfo({ kind: "viewer", leg: info.object as ViewerLeg, x: info.x, y: info.y });
+        } else {
+          setHoverInfo(null);
+          isInteractingRef.current = false;
         }
       },
     });
@@ -503,8 +571,8 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
       },
     });
 
-    overlay.setProps({ layers: [nodesLayer, ownerLayer, arcLayer] });
-  }, [arcs, ownerArcs, cityNodes, mapReady, selectedArcId]);
+    overlay.setProps({ layers: [nodesLayer, ownerLayer, viewerLayer, arcLayer] });
+  }, [arcs, ownerArcs, viewerLegs, cityNodes, mapReady, selectedArcId]);
 
   function handleZoom(delta: number) {
     const map = mapRef.current;
@@ -607,30 +675,46 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
           }}
           className="pointer-events-none absolute z-30 w-68 rounded-[4px] border border-white/16 bg-[#0b0e15]/95 p-3 text-xs text-white"
         >
-          <div className="flex items-center justify-between gap-2">
-            <span className="truncate font-mono font-medium text-white">
-              {hoverInfo.arc.targetDomain}
-            </span>
-            <span className="font-mono text-[10px] text-white/60">{hoverInfo.arc.asn}</span>
-          </div>
-          <div className="mt-1.5 space-y-1 font-mono text-[11px] text-white/65">
-            <p>
-              Server:{" "}
-              <span className="text-white/90">
-                {hoverInfo.arc.physicalCity ? `${hoverInfo.arc.physicalCity}, ` : ""}
-                {hoverInfo.arc.physicalCountry}
-                {hoverInfo.arc.precision === "country" ? " (approximate)" : ""}
-              </span>
-            </p>
-            <p>
-              Owner:{" "}
-              <span className="text-white/90">
-                {hoverInfo.arc.legalParent
-                  ? `${hoverInfo.arc.legalParent} (${hoverInfo.arc.legalJurisdiction})`
-                  : "Not confirmed"}
-              </span>
-            </p>
-          </div>
+          {hoverInfo.kind === "viewer" ? (
+            <>
+              <div className="truncate font-mono font-medium text-white">Your connection</div>
+              <div className="mt-1.5 space-y-1 font-mono text-[11px] text-white/65">
+                <p>
+                  From: <span className="text-white/90">{hoverInfo.leg.viewerLabel}</span>
+                </p>
+                <p>
+                  To: <span className="text-white/90">{hoverInfo.leg.domainLabel}</span>
+                </p>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="flex items-center justify-between gap-2">
+                <span className="truncate font-mono font-medium text-white">
+                  {hoverInfo.arc.targetDomain}
+                </span>
+                <span className="font-mono text-[10px] text-white/60">{hoverInfo.arc.asn}</span>
+              </div>
+              <div className="mt-1.5 space-y-1 font-mono text-[11px] text-white/65">
+                <p>
+                  Server:{" "}
+                  <span className="text-white/90">
+                    {hoverInfo.arc.physicalCity ? `${hoverInfo.arc.physicalCity}, ` : ""}
+                    {hoverInfo.arc.physicalCountry}
+                    {hoverInfo.arc.precision === "country" ? " (approximate)" : ""}
+                  </span>
+                </p>
+                <p>
+                  Owner:{" "}
+                  <span className="text-white/90">
+                    {hoverInfo.arc.legalParent
+                      ? `${hoverInfo.arc.legalParent} (${hoverInfo.arc.legalJurisdiction})`
+                      : "Not confirmed"}
+                  </span>
+                </p>
+              </div>
+            </>
+          )}
         </div>
       ) : null}
     </div>

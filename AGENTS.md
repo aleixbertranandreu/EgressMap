@@ -74,7 +74,7 @@ Read the nearest scoped `AGENTS.md` before editing files in a package:
 - Respect external API rate limits (`RIPEstat`: <6 concurrent; `GLEIF`: ≤60 req/min) with explicit timeouts, exponential backoff (timeouts/5xx/429 only, never other 4xx), circuit breakers, and Valkey caching.
 - Log every backend request as structured JSON (`structlog`) containing `request_id`; degrade gracefully with `data_age_seconds` and `stale: true` when upstream fails.
 - Append a concise entry to `docs/ai-usage-log.md` whenever generating non-trivial UI components or architecture changes (mandatory for the UdL report).
-- Use Conventional Commits (`feat:`, `fix:`, `chore:`, `docs:`, `test:`) on feature branches (`feat/aleix-...` or `feat/bru-...`) branched from `development`.
+- Use Conventional Commits (`feat:`, `fix:`, `chore:`, `docs:`, `test:`) on feature branches (`feat/...`, `fix/...`) branched from `development`.
 - **Branching model:** Open all feature PRs against `development` (integration branch). Reserve `main` strictly for verified, stable releases merged from `development`.
 
 ### ASK FIRST

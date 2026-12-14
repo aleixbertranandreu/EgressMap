@@ -1,7 +1,7 @@
 import re
 from typing import Annotated
 
-from fastapi import APIRouter, Query, Response
+from fastapi import APIRouter, Query, Request, Response
 from pydantic import BaseModel
 
 from app.deps import AppSettings, Cache, DbSession
@@ -12,8 +12,11 @@ from app.schemas.analytics import (
     DomainDossier,
     DomainSummaryRow,
     Trends,
+    ViewerLocation,
 )
 from app.services.analytics import AnalyticsService
+from app.services.trial import client_ip
+from app.services.viewer import resolve_viewer_location
 
 router = APIRouter(prefix="/analytics", tags=["analytics"], responses=ERROR_RESPONSES)
 
@@ -115,3 +118,13 @@ async def trends(
     return await _cached(
         cache, settings.analytics_cache_ttl_seconds, f"trends:{days}", Trends, build
     )
+
+
+@router.get(
+    "/viewer",
+    response_model=ViewerLocation,
+    summary="Approximate city/country of the caller IP for the map's first hop",
+)
+async def viewer(request: Request, cache: Cache, settings: AppSettings) -> ViewerLocation:
+    ip = client_ip(request, settings.trusted_proxy_hops)
+    return await resolve_viewer_location(ip, cache, settings)

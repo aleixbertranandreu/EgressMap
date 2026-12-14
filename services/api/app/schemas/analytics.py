@@ -149,3 +149,11 @@ class TrendPoint(ApiModel):
 
 class Trends(DataMeta):
     points: list[TrendPoint]
+
+
+class ViewerLocation(ApiModel):
+    source: Literal["ip", "local"]
+    city: str | None
+    country: str | None
+    coords: tuple[float, float] | None
+    approximate: bool

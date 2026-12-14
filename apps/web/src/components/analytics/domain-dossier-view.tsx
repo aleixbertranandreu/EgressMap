@@ -14,6 +14,7 @@ import { useAuthSession } from "@/lib/api/use-auth";
 import { GRADE_META } from "@/lib/grades";
 import type { EgressArc, ScanPhase, SovereigntyCategory } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { useDeviceLocation } from "@/lib/viewer-location";
 
 const DOSSIER_GLOBE_CENTER: [number, number] = [-18, 41];
 
@@ -53,6 +54,7 @@ interface DomainDossierViewProps {
 export function DomainDossierView({ domain }: DomainDossierViewProps) {
   const queryClient = useQueryClient();
   const query = useDomainDossier(domain, { keepPrevious: true });
+  const { viewer, requestExactLocation } = useDeviceLocation();
   const signedIn = useAuthSession() !== null;
   const quota = useScanQuota();
   // Unknown quota (loading/offline) lets the click through: the server is the one that decides.
@@ -310,14 +312,28 @@ export function DomainDossierView({ domain }: DomainDossierViewProps) {
         {/* 2. Where the data goes */}
         <section aria-labelledby="map-title" className="space-y-3">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 id="map-title" className="text-sm font-semibold text-ink">
-              Where the data goes
-            </h2>
+            <div className="flex flex-wrap items-baseline gap-3">
+              <h2 id="map-title" className="text-sm font-semibold text-ink">
+                Where the data goes
+              </h2>
+              {viewer?.canRequestExact ? (
+                <button
+                  type="button"
+                  onClick={requestExactLocation}
+                  className="cursor-pointer text-[11px] text-muted underline underline-offset-4 transition-colors hover:text-ink"
+                >
+                  Use exact device location
+                </button>
+              ) : null}
+            </div>
             <MapLegend />
           </div>
           <div className="h-[440px] overflow-hidden border border-border">
             <OrbitalGlobeDynamic
               arcs={phaseArcs}
+              viewer={viewer ? { coords: viewer.coords, label: viewer.label } : null}
+              originCoords={dossier.originCoords}
+              originLabel={placeLine ? `${dossier.domain} (${placeLine})` : dossier.domain}
               initialCenter={DOSSIER_GLOBE_CENTER}
               initialZoom={1.5}
               focusCenter={selectedArc ? selectedArc.targetCoords : null}
@@ -545,6 +561,7 @@ function Figure({
 
 function MapLegend() {
   const items: [string, string][] = [
+    ["bg-[rgb(56,189,248)]", "Your device to website server"],
     ["bg-eu-ink", "EU server, EU company"],
     ["bg-amber-ink", "EU server, non-EU company"],
     ["bg-crimson-ink", "Server outside the EU"],

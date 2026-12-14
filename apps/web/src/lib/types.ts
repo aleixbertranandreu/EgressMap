@@ -103,6 +103,14 @@ export interface DataStatus {
   dataAgeHours: number | null;
 }
 
+export interface ViewerLocation {
+  source: "ip" | "local";
+  city: string | null;
+  country: string | null;
+  coords: [number, number] | null;
+  approximate: boolean;
+}
+
 export interface DomainSummaryRow {
   domain: string;
   sector: string;
