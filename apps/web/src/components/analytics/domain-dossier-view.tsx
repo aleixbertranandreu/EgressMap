@@ -34,6 +34,14 @@ const CATEGORY_ORDER: readonly (SovereigntyCategory | null)[] = [
   "EU_SOVEREIGN",
 ];
 
+interface CompanyGroup {
+  key: string;
+  company: string;
+  country: string | null;
+  worstCategory: SovereigntyCategory | null;
+  arcs: EgressArc[];
+}
+
 function verdictOf(arc: EgressArc) {
   return arc.category ? CATEGORY_META[arc.category] : APPROXIMATE_META;
 }
@@ -86,6 +94,37 @@ export function DomainDossierView({ domain }: DomainDossierViewProps) {
         return diff !== 0 ? diff : b.requests - a.requests;
       }),
     [phaseArcs],
+  );
+  const companyGroups = useMemo<CompanyGroup[]>(() => {
+    const byCompany = new Map<string, CompanyGroup>();
+    for (const arc of rows) {
+      const company = arc.legalParent ?? "Owner not confirmed";
+      const key = `${company}::${arc.ownerCountry ?? ""}`;
+      const existing = byCompany.get(key);
+      if (existing) {
+        existing.arcs.push(arc);
+        if (CATEGORY_ORDER.indexOf(arc.category) < CATEGORY_ORDER.indexOf(existing.worstCategory)) {
+          existing.worstCategory = arc.category;
+        }
+      } else {
+        byCompany.set(key, {
+          key,
+          company,
+          country: arc.ownerCountry,
+          worstCategory: arc.category,
+          arcs: [arc],
+        });
+      }
+    }
+    return Array.from(byCompany.values()).sort((a, b) => {
+      const diff =
+        CATEGORY_ORDER.indexOf(a.worstCategory) - CATEGORY_ORDER.indexOf(b.worstCategory);
+      return diff !== 0 ? diff : b.arcs.length - a.arcs.length;
+    });
+  }, [rows]);
+  const phaseUnlocated = useMemo(
+    () => dossier?.unlocated.filter((u) => u.phase === phase) ?? [],
+    [dossier?.unlocated, phase],
   );
   const persisting = useMemo(
     () => new Set(dossier?.summary.persistingHosts ?? []),
@@ -190,7 +229,7 @@ export function DomainDossierView({ domain }: DomainDossierViewProps) {
 
   const { summary, status } = dossier;
   const gradeMeta = dossier.grade ? GRADE_META[dossier.grade] : null;
-  const visibleRows = showAll ? rows : rows.slice(0, 8);
+  const visibleGroups = showAll ? companyGroups : companyGroups.slice(0, 4);
   const placeLine = [dossier.originCity, dossier.originCountry].filter(Boolean).join(", ");
 
   return (
@@ -252,7 +291,7 @@ export function DomainDossierView({ domain }: DomainDossierViewProps) {
               value={summary.nonEuOwned}
               label="owned by non-EU companies"
               tone={summary.nonEuOwned > 0 ? "text-amber-ink" : undefined}
-              hint="Servers in the EU whose company is based outside the EU, so a foreign government can order the data."
+              hint="Located third-party services whose parent company is based outside the EU."
             />
             <Figure
               value={summary.approximate + summary.unlocated}
@@ -349,47 +388,73 @@ export function DomainDossierView({ domain }: DomainDossierViewProps) {
                 : "No outside service was recorded for this scan."}
             </p>
           ) : (
-            <div>
-              <div className="hidden grid-cols-[minmax(0,1.6fr)_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1.3fr)_20px] gap-3 border-b border-border pb-2.5 text-[11px] font-medium text-muted md:grid">
-                <span>Service</span>
-                <span>Company</span>
-                <span>Server in</span>
-                <span>What it means</span>
-                <span className="sr-only">Details</span>
-              </div>
-              <div className="divide-y divide-border">
-                {visibleRows.map((arc) => (
-                  <ServiceRow
-                    key={arc.id}
-                    arc={arc}
-                    stillContacted={phase === "pre_consent" && persisting.has(arc.targetDomain)}
-                    expanded={selectedArcId === arc.id}
-                    copiedKey={copiedKey}
-                    onToggle={() => setSelectedArcId(selectedArcId === arc.id ? null : arc.id)}
-                    onCopy={copyValue}
-                  />
-                ))}
-              </div>
-              {rows.length > 8 ? (
+            <div className="space-y-6">
+              {visibleGroups.map((group) => {
+                const groupVerdict = group.worstCategory
+                  ? CATEGORY_META[group.worstCategory]
+                  : APPROXIMATE_META;
+                return (
+                  <div key={group.key} className="space-y-1">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border pb-2">
+                      <div className="flex items-baseline gap-2">
+                        <h3 className="text-sm font-semibold text-ink">{group.company}</h3>
+                        {group.country ? (
+                          <span className="font-mono text-xs text-muted">{group.country}</span>
+                        ) : null}
+                      </div>
+                      <div className="flex items-center gap-3 text-xs">
+                        <span className={cn("font-medium", groupVerdict.textClass)}>
+                          {groupVerdict.label}
+                        </span>
+                        <span className="font-mono text-muted tabular-nums">
+                          {group.arcs.length} {group.arcs.length === 1 ? "service" : "services"}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="divide-y divide-border">
+                      {group.arcs.map((arc) => (
+                        <ServiceRow
+                          key={arc.id}
+                          arc={arc}
+                          stillContacted={
+                            phase === "pre_consent" && persisting.has(arc.targetDomain)
+                          }
+                          expanded={selectedArcId === arc.id}
+                          copiedKey={copiedKey}
+                          onToggle={() =>
+                            setSelectedArcId(selectedArcId === arc.id ? null : arc.id)
+                          }
+                          onCopy={copyValue}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+
+              {companyGroups.length > 4 ? (
                 <button
                   type="button"
                   onClick={() => setShowAll((v) => !v)}
-                  className="mt-3 cursor-pointer text-xs font-medium text-ink underline underline-offset-4"
+                  className="cursor-pointer text-xs font-medium text-ink underline underline-offset-4"
                 >
-                  {showAll ? "Show fewer" : `Show all ${rows.length} services`}
+                  {showAll
+                    ? "Show fewer companies"
+                    : `Show all ${companyGroups.length} companies (${rows.length} services)`}
                 </button>
               ) : null}
             </div>
           )}
 
-          {dossier.unlocated.length > 0 ? (
+          {phaseUnlocated.length > 0 ? (
             <details className="text-xs text-muted">
               <summary className="cursor-pointer select-none hover:text-ink">
-                {dossier.unlocated.length} contact{dossier.unlocated.length === 1 ? "" : "s"} could
-                not be placed on the map
+                {phaseUnlocated.length} contact{phaseUnlocated.length === 1 ? "" : "s"} could not be
+                placed on the map
               </summary>
               <ul className="mt-2 space-y-1 font-mono">
-                {dossier.unlocated.map((u) => (
+                {phaseUnlocated.map((u) => (
                   <li key={`${u.phase}:${u.host}:${u.ip}`}>
                     {u.host} <span className="text-muted/70">({u.ip})</span>
                   </li>
@@ -522,7 +587,7 @@ function ServiceRow({
         type="button"
         aria-expanded={expanded}
         onClick={onToggle}
-        className="grid w-full cursor-pointer grid-cols-1 items-center gap-1 py-3 text-left transition-colors hover:bg-subtle/70 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1.3fr)_20px] md:gap-3"
+        className="grid w-full cursor-pointer grid-cols-1 items-center gap-1 py-2.5 text-left transition-colors hover:bg-subtle/70 md:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)_minmax(0,1.3fr)_20px] md:gap-3"
       >
         <div className="flex min-w-0 items-center gap-2.5">
           <span
@@ -542,16 +607,6 @@ function ServiceRow({
               </span>
             ) : null}
           </span>
-        </div>
-        <div className="min-w-0 truncate text-xs text-body">
-          {arc.legalParent ? (
-            <>
-              {arc.legalParent}
-              {arc.ownerCountry ? <span className="text-muted"> · {arc.ownerCountry}</span> : null}
-            </>
-          ) : (
-            <span className="text-muted">Owner not confirmed</span>
-          )}
         </div>
         <div className="truncate text-xs text-body">
           {place}

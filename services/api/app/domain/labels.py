@@ -61,6 +61,29 @@ def _after_reject(outcome: RejectOutcome, persisting: list[str]) -> str:
     )
 
 
+def _origin_phrase(
+    connections: list[Connection], domain: str, origin_country: str | None
+) -> tuple[str, bool]:
+    """Describe where the site's own servers are and whether a non-EU company runs them."""
+    if not origin_country:
+        return "", False
+    first_party = [
+        c
+        for c in connections
+        if c.phase == "pre_consent" and is_first_party(c.host, domain) and c.located
+    ]
+    non_eu_hosts = [c for c in first_party if c.parent_known and not is_eea(c.parent_country)]
+    if non_eu_hosts:
+        owners = sorted({c.parent_name or "an unnamed company" for c in non_eu_hosts})
+        return (
+            f"its own servers are in {country_name(origin_country)} but run by {_names(owners)}",
+            True,
+        )
+    if first_party and all(not c.parent_known for c in first_party):
+        return f"its own servers are in {country_name(origin_country)} (owner unconfirmed)", False
+    return f"its own servers are in {country_name(origin_country)}", False
+
+
 def build_summary(
     a: DomainAnalysis, connections: list[Connection], origin_country: str | None
 ) -> Summary:
@@ -76,7 +99,7 @@ def build_summary(
     if a.grade is None:
         headline = f"{a.domain} could not be graded: no server location was confirmed."
     else:
-        where = f"its own servers are in {country_name(origin_country)}" if origin_country else ""
+        where, own_non_eu = _origin_phrase(connections, a.domain, origin_country)
         if non_eu:
             owners = sorted({c.parent_name or "an unnamed company" for c in non_eu.values()})
             tail = (
@@ -84,9 +107,12 @@ def build_summary(
                 f"belong{'s' if len(non_eu) == 1 else ''} to companies outside the EU "
                 f"({_names(owners)})"
             )
+            joiner = " and " if own_non_eu else ", but "
             headline = f"{a.domain} is graded {a.grade}: " + (
-                f"{where}, but {tail}." if where else f"{tail}."
+                f"{where}{joiner}{tail}." if where else f"{tail}."
             )
+        elif own_non_eu:
+            headline = f"{a.domain} is graded {a.grade}: {where}."
         else:
             tail = "none of the services it loads with a confirmed owner belong to a non-EU company"
             headline = f"{a.domain} is graded {a.grade}: " + (

@@ -204,3 +204,12 @@ def test_status_reports_partial_and_stale_in_plain_words():
     partial = build_status(_analysis(cons), 3600 * 5, stale=False)
     assert partial.kind == "partial" and "pinned to a city" in partial.reason
     assert build_status(_analysis(cons), 3600 * 50, stale=True).kind == "stale"
+
+
+def test_summary_mentions_non_eu_operator_when_first_party_runs_on_us_cdn():
+    from app.domain.labels import build_summary
+
+    cons = [_owned("site.es", "ES", "AKAMAI TECHNOLOGIES, INC.", "US")]
+    s = build_summary(_analysis(cons), cons, "ES")
+    assert "AKAMAI TECHNOLOGIES, INC." in s.headline
+    assert "none of the services" not in s.headline
