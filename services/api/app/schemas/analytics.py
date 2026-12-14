@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Literal
 
 from app.domain.analysis import Phase, RejectOutcome
 from app.domain.scoring import Category, Grade
@@ -53,6 +54,16 @@ class ScoreBreakdown(ApiModel):
     formula: str
 
 
+Precision = Literal["city", "country"]
+
+
+class UnlocatedEndpoint(ApiModel):
+    phase: Phase
+    host: str
+    ip: str
+    requests: int
+
+
 class EgressArc(ApiModel):
     id: str
     source_domain: str
@@ -65,10 +76,14 @@ class EgressArc(ApiModel):
     asn_holder: str | None
     physical_city: str | None
     physical_country: str
+    precision: Precision
+    owner_country: str | None
+    owner_coords: tuple[float, float] | None
+    owner_coords_approximate: bool
     legal_parent: str | None
     legal_jurisdiction: str | None
     lei: str | None
-    category: Category
+    category: Category | None  # None when only the country is known
     requests: int
     cookies_set: int
     js_initiator: str | None
@@ -88,6 +103,7 @@ class DomainDossier(DataMeta):
     reject_outcome: RejectOutcome
     last_scanned_at: datetime | None
     arcs: list[EgressArc]
+    unlocated: list[UnlocatedEndpoint]
 
 
 class AnycastGapPoint(ApiModel):

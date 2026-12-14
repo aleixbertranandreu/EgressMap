@@ -146,3 +146,18 @@ def test_unresolved_owner_is_not_reported_as_us_control():
     assert unresolved.category == "EU_EDGE_UNCONFIRMED"
     assert a.anycast_illusion_pct == 0 and a.eu_edge_unconfirmed_pct == 100
     assert a.score == 50 and not a.cloud_act_exposed
+
+
+def test_precision_city_country_or_none():
+    assert conn("a.com", "DE", city="Berlin", lat=52.5, lon=13.4).precision == "city"
+    assert conn("a2.com", "DE", city="Berlin").precision == "none"  # city but no coordinates
+    assert conn("b.com", "US", city=None).precision == "country"  # registered-country fallback
+    assert conn("c.com", None, city=None).precision == "none"
+    assert conn("d.com", "ZZ", city=None).precision == "none"  # no centroid: nothing to draw
+
+
+def test_country_centroid_lookup_is_case_insensitive():
+    from app.domain.regions import country_centroid
+
+    assert country_centroid("us") == country_centroid("US") is not None
+    assert country_centroid(None) is None

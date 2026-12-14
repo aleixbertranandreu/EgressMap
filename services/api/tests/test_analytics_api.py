@@ -125,6 +125,10 @@ async def test_dossier_has_arcs_breakdown_and_only_located_connections(data, api
     )
     assert d["breakdown"]["formula"]
     assert d["incompleteSources"] == ["ripestat"]
+    assert {a["precision"] for a in d["arcs"]} == {"city"}
+    assert us["ownerCountry"] == "US" and us["ownerCoordsApproximate"] is True
+    assert us["ownerCoords"] is not None
+    assert [u["host"] for u in d["unlocated"]] == ["mystery.net"]  # reported, not hidden
 
 
 async def test_dossier_validates_and_404s(data, api):

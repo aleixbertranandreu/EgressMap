@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Literal
 
-from app.domain.regions import is_eea
+from app.domain.regions import country_centroid, is_eea
 from app.domain.scoring import Category, Grade, classify, grade, shares, sovereignty_score
 
 Phase = Literal["pre_consent", "post_reject"]
@@ -48,6 +48,12 @@ class Connection:
     @property
     def approximate(self) -> bool:
         return bool(self.country and not self.city)
+
+    @property
+    def precision(self) -> Literal["city", "country", "none"]:
+        if self.located and self.lat is not None and self.lon is not None:
+            return "city"
+        return "country" if self.approximate and country_centroid(self.country) else "none"
 
     @property
     def confirmed_parent_country(self) -> str | None:

@@ -18,6 +18,7 @@ from app.domain.analysis import (
     group_by_sector,
     origin_of,
 )
+from app.domain.regions import country_centroid
 from app.domain.scoring import classify, grade, sovereignty_score
 from app.repositories import analytics as repo
 from app.schemas.analytics import (
@@ -31,6 +32,7 @@ from app.schemas.analytics import (
     ScoreBreakdown,
     TrendPoint,
     Trends,
+    UnlocatedEndpoint,
 )
 
 SOURCES = ["probe", "ripestat", "gleif"]
@@ -139,6 +141,43 @@ class AnalyticsService:
             last_scanned_at=a.scanned_at,
         )
 
+    @staticmethod
+    def _arc(domain: str, src: tuple[float, float] | None, c: Connection) -> EgressArc:
+        """One contact. City-resolved contacts sit at the server; country-only contacts sit at the
+        country centre and are flagged so the map can draw them as approximate."""
+        target = (c.lon, c.lat) if c.precision == "city" else country_centroid(c.country)
+        owner_country = c.parent_country if c.parent_known else None
+        category = c.category  # None for country-only fixes: reported, never classified
+        if c.precision == "none" or target is None or c.country is None:
+            raise ValueError(f"{c.host} has no drawable location")
+        if target[0] is None or target[1] is None:
+            raise ValueError(f"{c.host} has no coordinates")
+        return EgressArc(
+            id=f"{c.phase}:{c.host}:{c.ip}",
+            source_domain=domain,
+            target_domain=c.host,
+            phase=c.phase,
+            source_coords=src,
+            target_coords=(target[0], target[1]),
+            ip=c.ip,
+            asn=f"AS{c.asn}" if c.asn else None,
+            asn_holder=c.holder,
+            physical_city=c.city if c.precision == "city" else None,
+            physical_country=c.country,
+            precision=c.precision,
+            owner_country=owner_country,
+            owner_coords=country_centroid(owner_country),
+            owner_coords_approximate=True,
+            legal_parent=c.parent_name if c.parent_known else None,
+            legal_jurisdiction=owner_country,
+            lei=c.lei if c.parent_known else None,
+            category=category,
+            requests=c.requests,
+            cookies_set=c.cookies,
+            js_initiator=c.initiator,
+            advice=advice_for(domain, c),
+        )
+
     async def dossier(self, domain: str) -> DomainDossier | None:
         analyses, conns, _ = await self._load(only=domain)
         if not analyses:
@@ -150,31 +189,12 @@ class AnalyticsService:
             if origin and origin.lat is not None and origin.lon is not None
             else None
         )
-        arcs = [
-            EgressArc(
-                id=f"{c.phase}:{c.host}:{c.ip}",
-                source_domain=domain,
-                target_domain=c.host,
-                phase=c.phase,
-                source_coords=src,
-                target_coords=(c.lon, c.lat),  # type: ignore[arg-type]
-                ip=c.ip,
-                asn=f"AS{c.asn}" if c.asn else None,
-                asn_holder=c.holder,
-                physical_city=c.city,
-                physical_country=c.country,  # type: ignore[arg-type]
-                legal_parent=c.parent_name if c.parent_known else None,
-                legal_jurisdiction=c.parent_country if c.parent_known else None,
-                lei=c.lei if c.parent_known else None,
-                category=category,
-                requests=c.requests,
-                cookies_set=c.cookies,
-                js_initiator=c.initiator,
-                advice=advice_for(domain, c),
-            )
-            for c in sorted(connections, key=lambda c: (c.phase, -c.requests, c.host))
-            if c.located and c.country and c.lat is not None and c.lon is not None
-            if (category := c.category) is not None
+        ordered = sorted(connections, key=lambda c: (c.phase, -c.requests, c.host))
+        arcs = [self._arc(domain, src, c) for c in ordered if c.precision != "none"]
+        unlocated = [
+            UnlocatedEndpoint(phase=c.phase, host=c.host, ip=c.ip, requests=c.requests)
+            for c in ordered
+            if c.precision == "none"
         ]
         pre_cats = [c.category for c in connections if c.phase == "pre_consent" and c.located]
         return DomainDossier(
@@ -200,6 +220,7 @@ class AnalyticsService:
             reject_outcome=a.reject_outcome,
             last_scanned_at=a.scanned_at,
             arcs=arcs,
+            unlocated=unlocated,
         )
 
     async def anycast_gap(self) -> AnycastGap:
