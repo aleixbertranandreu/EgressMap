@@ -1,6 +1,5 @@
 "use client";
 
-import { ArrowRight, Check, Eye, EyeOff } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -118,7 +117,7 @@ export function AuthCard() {
         initial={{ opacity: 0, y: 6 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.2, ease: "easeOut" }}
-        className="relative z-20 w-full max-w-[380px] rounded-[4px] border border-border-strong bg-surface-solid/92 p-6 backdrop-blur-md"
+        className="relative z-20 w-full max-w-[380px] rounded-[4px] border border-border-strong bg-surface-solid p-6"
       >
         {session ? (
           <div className="space-y-5">
@@ -144,10 +143,9 @@ export function AuthCard() {
             <div className="flex flex-col gap-2">
               <Link
                 href={session.role === "admin" ? "/admin" : "/dashboard"}
-                className="inline-flex items-center justify-center gap-2 rounded-[4px] bg-ink py-2 text-xs font-medium text-canvas transition-opacity hover:opacity-85"
+                className="inline-flex items-center justify-center rounded-[4px] bg-ink py-2 text-xs font-medium text-canvas transition-opacity hover:opacity-85"
               >
                 Continue to {session.role === "admin" ? "Admin" : "Analytics"}
-                <ArrowRight className="size-3.5" />
               </Link>
               <Link
                 href="/account"
@@ -243,15 +241,15 @@ export function AuthCard() {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••••••"
-                    className="w-full rounded-[4px] border border-border-strong bg-canvas py-2 pr-9 pl-3 text-xs text-ink placeholder:text-muted/65 focus:border-ink focus:outline-none"
+                    className="w-full rounded-[4px] border border-border-strong bg-canvas py-2 pr-14 pl-3 text-xs text-ink placeholder:text-muted/65 focus:border-ink focus:outline-none"
                   />
                   <button
                     type="button"
                     aria-label={showPassword ? "Hide password" : "Show password"}
                     onClick={() => setShowPassword((prev) => !prev)}
-                    className="absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer text-muted transition-colors hover:text-ink"
+                    className="absolute top-1/2 right-3 -translate-y-1/2 cursor-pointer text-[11px] font-medium text-muted transition-colors hover:text-ink"
                   >
-                    {showPassword ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
+                    {showPassword ? "Hide" : "Show"}
                   </button>
                 </div>
               </div>
@@ -281,29 +279,23 @@ export function AuthCard() {
                   <ul className="space-y-1 pt-0.5 text-xs">
                     <li
                       className={cn(
-                        "flex items-center gap-2 transition-colors",
+                        "transition-colors",
                         hasMinLength ? "text-eu-ink" : "text-muted",
                       )}
                     >
-                      <Check className="size-3.5" />
                       At least 8 characters
                     </li>
                     <li
-                      className={cn(
-                        "flex items-center gap-2 transition-colors",
-                        hasNumber ? "text-eu-ink" : "text-muted",
-                      )}
+                      className={cn("transition-colors", hasNumber ? "text-eu-ink" : "text-muted")}
                     >
-                      <Check className="size-3.5" />
                       Includes a number
                     </li>
                     <li
                       className={cn(
-                        "flex items-center gap-2 transition-colors",
+                        "transition-colors",
                         passwordsMatch ? "text-eu-ink" : "text-muted",
                       )}
                     >
-                      <Check className="size-3.5" />
                       Passwords match
                     </li>
                   </ul>
@@ -325,10 +317,9 @@ export function AuthCard() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="mt-1 inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-[4px] bg-ink py-2 text-xs font-medium text-canvas transition-opacity hover:opacity-85 disabled:opacity-50"
+                className="mt-1 inline-flex w-full cursor-pointer items-center justify-center rounded-[4px] bg-ink py-2 text-xs font-medium text-canvas transition-opacity hover:opacity-85 disabled:opacity-50"
               >
                 {submitting ? "Authenticating…" : mode === "login" ? "Sign in" : "Create account"}
-                {!submitting ? <ArrowRight className="size-3.5" /> : null}
               </button>
             </form>
           </>

@@ -1,6 +1,5 @@
 "use client";
 
-import { Moon, Sun } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTheme } from "@/components/providers/theme-provider";
@@ -91,18 +90,17 @@ export function TopNav() {
               type="button"
               onClick={toggleTheme}
               aria-label={theme === "dark" ? "Switch to day mode" : "Switch to night mode"}
-              title={theme === "dark" ? "Day mode (Sun)" : "Night mode (Moon)"}
+              title={theme === "dark" ? "Switch to day mode" : "Switch to night mode"}
               className={cn(
-                "inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] px-2 py-1 text-xs transition-colors",
+                "cursor-pointer px-1.5 py-1 text-xs transition-colors",
                 isFloatingHero
                   ? isLightHero
-                    ? "text-[#3f444e] hover:bg-[#141413]/8 hover:text-[#141413]"
-                    : "text-white/75 hover:bg-white/10 hover:text-white"
-                  : "text-muted hover:bg-subtle hover:text-ink",
+                    ? "text-[#3f444e] hover:text-[#141413]"
+                    : "text-white/75 hover:text-white"
+                  : "text-muted hover:text-ink",
               )}
             >
-              {theme === "dark" ? <Sun className="size-3.5" /> : <Moon className="size-3.5" />}
-              <span className="hidden sm:inline">{theme === "dark" ? "Day" : "Night"}</span>
+              {theme === "dark" ? "Day" : "Night"}
             </button>
           ) : null}
 
@@ -110,7 +108,7 @@ export function TopNav() {
             <Link
               href="/account"
               className={cn(
-                "inline-flex items-center gap-2 text-xs transition-colors",
+                "text-xs transition-colors",
                 isFloatingHero
                   ? isLightHero
                     ? "text-[#2c3038] hover:text-[#141413]"
@@ -120,14 +118,9 @@ export function TopNav() {
                     : "text-body hover:text-ink",
               )}
             >
-              <span
-                aria-hidden="true"
-                className={cn(
-                  "size-1.5 rounded-full",
-                  session.role === "admin" ? "bg-cobalt-ink" : "bg-eu-ink",
-                )}
-              />
-              <span className="max-w-[140px] truncate">{session.email}</span>
+              <span className="inline-block max-w-[150px] truncate align-bottom">
+                {session.email}
+              </span>
             </Link>
           ) : (
             <Link

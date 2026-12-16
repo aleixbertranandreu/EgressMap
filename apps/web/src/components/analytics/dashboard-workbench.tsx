@@ -1,7 +1,6 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useMemo, useState } from "react";
 import { AnycastGapChart } from "@/components/analytics/anycast-gap-chart";
@@ -10,7 +9,6 @@ import { TrendsChart } from "@/components/analytics/trends-chart";
 import { OrbitalGlobeDynamic } from "@/components/globe/orbital-globe-dynamic";
 import { DataNotice, FreshnessNotice } from "@/components/ui/data-state";
 import { GradeBadge } from "@/components/ui/grade-scale";
-import { DOT_COLOR } from "@/components/ui/sovereignty-category";
 import { fetchApiJson } from "@/lib/api/client";
 import {
   useAnalyticsDomains,
@@ -196,7 +194,9 @@ export function DashboardWorkbench() {
                 <div className="flex items-center justify-between font-mono text-[11px] tabular-nums">
                   <span className="text-eu-ink">{summary.euSovereignPct ?? "—"}% EU</span>
                   <span className="text-amber-ink">{summary.anycastIllusionPct ?? "—"}% Edge</span>
-                  <span className="text-cobalt-ink">{summary.euEdgeUnconfirmedPct ?? "—"}% ?</span>
+                  <span className="text-cobalt-ink">
+                    {summary.euEdgeUnconfirmedPct ?? "—"}% Unk.
+                  </span>
                   <span className="text-crimson-ink">{summary.nonEuDirectPct ?? "—"}% Non-EU</span>
                 </div>
               </div>
@@ -266,10 +266,9 @@ export function DashboardWorkbench() {
                   ) : null}
                   <Link
                     href={`/domains/${encodeURIComponent(activeDomain)}`}
-                    className="inline-flex items-center gap-1 text-xs font-medium text-cobalt-ink hover:underline"
+                    className="text-xs font-medium text-cobalt-ink hover:underline"
                   >
                     Full report
-                    <ArrowUpRight className="size-3.5" />
                   </Link>
                 </div>
               ) : null}
@@ -362,16 +361,7 @@ export function DashboardWorkbench() {
                       isSelected && "bg-subtle px-2",
                     )}
                   >
-                    <div className="flex min-w-0 items-center gap-2">
-                      <span
-                        aria-hidden="true"
-                        className={cn(
-                          "size-1.5 shrink-0 rounded-full",
-                          arc.category ? DOT_COLOR[arc.category] : "bg-muted",
-                        )}
-                      />
-                      <span className="truncate font-mono text-ink">{arc.targetDomain}</span>
-                    </div>
+                    <span className="min-w-0 truncate font-mono text-ink">{arc.targetDomain}</span>
                     <div className="flex shrink-0 items-center gap-3">
                       <span className="hidden font-mono text-[11px] text-muted sm:inline">
                         {arc.physicalCountry}

@@ -1,18 +1,18 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Check, ChevronDown, Copy, Download, RefreshCw } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { OrbitalGlobeDynamic } from "@/components/globe/orbital-globe-dynamic";
 import { DataNotice } from "@/components/ui/data-state";
-import { DOT_COLOR } from "@/components/ui/sovereignty-category";
-import { ApiRequestError } from "@/lib/api/client";
-import { useDomainDossier, useScanQuota } from "@/lib/api/hooks";
+import { GradeBadge, GradeSpectrumBar } from "@/components/ui/grade-scale";
+import { ApiRequestError, fetchApiJson } from "@/lib/api/client";
+import { useAnalyticsDomains, useDomainDossier, useScanQuota } from "@/lib/api/hooks";
 import { followRun, startDomainScan } from "@/lib/api/stream";
 import { useAuthSession } from "@/lib/api/use-auth";
 import { GRADE_META } from "@/lib/grades";
-import type { EgressArc, ScanPhase, SovereigntyCategory } from "@/lib/types";
+import type { DomainDossier, EgressArc, ScanPhase, SovereigntyCategory } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useDeviceLocation } from "@/lib/viewer-location";
 
@@ -54,6 +54,7 @@ interface DomainDossierViewProps {
 export function DomainDossierView({ domain }: DomainDossierViewProps) {
   const queryClient = useQueryClient();
   const query = useDomainDossier(domain, { keepPrevious: true });
+  const recentDomainsQuery = useAnalyticsDomains(12);
   const { viewer, requestExactLocation } = useDeviceLocation();
   const signedIn = useAuthSession() !== null;
   const quota = useScanQuota();
@@ -75,9 +76,30 @@ export function DomainDossierView({ domain }: DomainDossierViewProps) {
     message: null,
   });
 
+  // Reset per-domain UI state cleanly when switching between scanned sites
+  // biome-ignore lint/correctness/useExhaustiveDependencies: intentionally reset selection state whenever the target domain changes
+  useEffect(() => {
+    setPhase("pre_consent");
+    setSelectedArcId(null);
+    setShowAll(false);
+    setScan({ running: false, message: null });
+  }, [domain]);
+
   const handleSelectArc = useCallback((arc: EgressArc) => {
     setSelectedArcId(arc.id);
   }, []);
+
+  const handlePrefetchDomain = useCallback(
+    (targetDomain: string) => {
+      void queryClient.prefetchQuery({
+        queryKey: ["analytics", "domain-map", targetDomain],
+        queryFn: () =>
+          fetchApiJson<DomainDossier>(`/analytics/domains/${encodeURIComponent(targetDomain)}/map`),
+        staleTime: 60_000,
+      });
+    },
+    [queryClient],
+  );
 
   function copyValue(key: string, value: string) {
     void navigator.clipboard?.writeText(value);
@@ -136,6 +158,10 @@ export function DomainDossierView({ domain }: DomainDossierViewProps) {
     () => phaseArcs.find((arc) => arc.id === selectedArcId) ?? null,
     [phaseArcs, selectedArcId],
   );
+  const otherScanned = useMemo(
+    () => (recentDomainsQuery.data ?? []).filter((row) => row.grade !== null).slice(0, 8),
+    [recentDomainsQuery.data],
+  );
 
   async function runScan() {
     setScan({ running: true, message: "Queuing scan…" });
@@ -186,11 +212,7 @@ export function DomainDossierView({ domain }: DomainDossierViewProps) {
       <main className="min-h-[calc(100dvh-48px)] bg-canvas">
         <div className="mx-auto max-w-[920px] px-6 pt-12 pb-24">
           <div className="mb-8">
-            <Link
-              href="/dashboard"
-              className="inline-flex items-center gap-1.5 text-xs text-muted transition-colors hover:text-ink"
-            >
-              <ArrowLeft className="size-3.5" />
+            <Link href="/dashboard" className="text-xs text-muted transition-colors hover:text-ink">
               Back to rankings
             </Link>
           </div>
@@ -233,329 +255,369 @@ export function DomainDossierView({ domain }: DomainDossierViewProps) {
   const gradeMeta = dossier.grade ? GRADE_META[dossier.grade] : null;
   const visibleGroups = showAll ? companyGroups : companyGroups.slice(0, 4);
   const placeLine = [dossier.originCity, dossier.originCountry].filter(Boolean).join(", ");
+  const unplacedTotal = summary.approximate + summary.unlocated;
 
   return (
     <main className="min-h-[calc(100dvh-48px)] bg-canvas">
-      <div className="mx-auto max-w-[1120px] space-y-10 px-6 pt-8 pb-24">
-        <Link
-          href="/dashboard"
-          className="inline-flex items-center gap-1.5 text-xs text-muted transition-colors hover:text-ink"
-        >
-          <ArrowLeft className="size-3.5" />
-          Back to rankings
-        </Link>
-
-        {/* 1. The answer, in one sentence */}
-        <section aria-labelledby="verdict-title" className="space-y-5">
-          <div className="flex items-start justify-between gap-6">
-            <div className="min-w-0 space-y-2">
-              <h1
-                id="verdict-title"
-                className="truncate text-3xl font-semibold tracking-[-0.03em] text-ink"
-              >
-                {dossier.domain}
-              </h1>
-              <p className="text-xs text-muted">
-                {dossier.sector}
-                {placeLine ? ` · hosted in ${placeLine}` : ""}
-              </p>
-            </div>
-            {dossier.grade && gradeMeta ? (
-              <div className="shrink-0 text-right">
-                <span
-                  className={cn(
-                    "block select-none font-grade text-[4.5rem] leading-[0.82] font-extrabold tracking-[-0.04em]",
-                    gradeMeta.textClass,
-                  )}
-                >
-                  {dossier.grade}
-                </span>
-                <span className="mt-1.5 block text-xs text-muted">
-                  {gradeMeta.label} ·{" "}
-                  <span className="font-mono tabular-nums">{dossier.score}</span>
-                  /100
-                </span>
-              </div>
-            ) : (
-              <span className="shrink-0 pt-2 text-xs text-muted">Not graded</span>
-            )}
-          </div>
-
-          <p className="max-w-[760px] text-lg leading-snug text-ink">{summary.headline}</p>
-
-          <dl className="grid max-w-[760px] grid-cols-3 gap-6 border-y border-border py-4">
-            <Figure
-              value={summary.contacted}
-              label="outside services contacted"
-              hint="Third-party hosts this site loads before you answer the cookie banner."
-            />
-            <Figure
-              value={summary.nonEuOwned}
-              label="owned by non-EU companies"
-              tone={summary.nonEuOwned > 0 ? "text-amber-ink" : undefined}
-              hint="Located third-party services whose parent company is based outside the EU."
-            />
-            <Figure
-              value={summary.approximate + summary.unlocated}
-              label="could not be placed exactly"
-              hint="Drawn only at country level, or not placed at all. They do not count in the grade."
-            />
-          </dl>
-
-          <p
-            className={cn("text-xs", status.kind === "complete" ? "text-muted" : "text-amber-ink")}
-          >
-            {status.reason}
-          </p>
-        </section>
-
-        {/* 2. Where the data goes */}
-        <section aria-labelledby="map-title" className="space-y-3">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <div className="flex flex-wrap items-baseline gap-3">
-              <h2 id="map-title" className="text-sm font-semibold text-ink">
-                Where the data goes
-              </h2>
-              {viewer?.canRequestExact ? (
-                <button
-                  type="button"
-                  onClick={requestExactLocation}
-                  className="cursor-pointer text-[11px] text-muted underline underline-offset-4 transition-colors hover:text-ink"
-                >
-                  Use exact device location
-                </button>
+      <div className="mx-auto grid max-w-[1440px] lg:grid-cols-[330px_1fr]">
+        {/* LEFT STICKY DOSSIER SUMMARY RAIL */}
+        <aside className="border-b border-border px-6 py-7 lg:sticky lg:top-12 lg:h-[calc(100dvh-48px)] lg:overflow-y-auto lg:border-r lg:border-b-0">
+          <div className="space-y-6">
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <Link href="/dashboard" className="text-muted transition-colors hover:text-ink">
+                Back to rankings
+              </Link>
+              {query.isFetching ? (
+                <span className="font-mono text-[11px] text-cobalt-ink">Updating…</span>
               ) : null}
             </div>
-            <MapLegend />
-          </div>
-          <div className="h-[440px] overflow-hidden border border-border">
-            <OrbitalGlobeDynamic
-              arcs={phaseArcs}
-              viewer={viewer ? { coords: viewer.coords, label: viewer.label } : null}
-              originCoords={dossier.originCoords}
-              originLabel={placeLine ? `${dossier.domain} (${placeLine})` : dossier.domain}
-              initialCenter={DOSSIER_GLOBE_CENTER}
-              initialZoom={1.5}
-              focusCenter={selectedArc ? selectedArc.targetCoords : null}
-              autoRotate={false}
-              showControls
-              showAttribution={false}
-              selectedArcId={selectedArcId}
-              onSelectArc={handleSelectArc}
-              className="size-full"
-            />
-          </div>
-        </section>
 
-        {/* 3. What happens when you say no to cookies */}
-        <section aria-labelledby="services-title" className="space-y-4">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div className="space-y-1">
-              <h2 id="services-title" className="text-sm font-semibold text-ink">
-                Who receives the data
-              </h2>
-              <p
-                className={cn(
-                  "max-w-[640px] text-sm",
-                  summary.persistingCount ? "text-crimson-ink" : "text-body",
-                )}
-              >
-                {summary.afterReject}
-              </p>
-            </div>
-            <div
-              role="tablist"
-              aria-label="Cookie choice"
-              className="inline-flex rounded-[4px] border border-border-strong p-0.5 text-xs"
-            >
-              {(
-                [
-                  ["pre_consent", "Before you answer"],
-                  ["post_reject", "After rejecting cookies"],
-                ] as const
-              ).map(([value, label]) => (
-                <button
-                  key={value}
-                  role="tab"
-                  type="button"
-                  aria-selected={phase === value}
-                  onClick={() => {
-                    setPhase(value);
-                    setSelectedArcId(null);
-                    setShowAll(false);
-                  }}
-                  className={cn(
-                    "cursor-pointer rounded-[3px] px-3 py-1.5 transition-colors",
-                    phase === value
-                      ? "bg-ink font-medium text-canvas"
-                      : "text-muted hover:text-ink",
-                  )}
+            {/* Domain identity & Grade */}
+            <section aria-labelledby="verdict-title" className="space-y-4">
+              <div className="space-y-1">
+                <h1
+                  id="verdict-title"
+                  className="truncate text-2xl font-semibold tracking-[-0.03em] text-ink"
                 >
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
+                  {dossier.domain}
+                </h1>
+                <p className="text-xs text-muted">
+                  {dossier.sector}
+                  {placeLine ? ` · hosted in ${placeLine}` : ""}
+                </p>
+              </div>
 
-          {rows.length === 0 ? (
-            <p className="py-8 text-sm text-muted">
-              {phase === "post_reject"
-                ? "No outside service was contacted after rejecting cookies."
-                : "No outside service was recorded for this scan."}
-            </p>
-          ) : (
-            <div className="space-y-6">
-              {visibleGroups.map((group) => {
-                const groupVerdict = group.worstCategory
-                  ? CATEGORY_META[group.worstCategory]
-                  : APPROXIMATE_META;
-                return (
-                  <div key={group.key} className="space-y-1">
-                    <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border pb-2">
-                      <div className="flex items-baseline gap-2">
-                        <h3 className="text-sm font-semibold text-ink">{group.company}</h3>
-                        {group.country ? (
-                          <span className="font-mono text-xs text-muted">{group.country}</span>
-                        ) : null}
-                      </div>
-                      <div className="flex items-center gap-3 text-xs">
-                        <span className={cn("font-medium", groupVerdict.textClass)}>
-                          {groupVerdict.label}
-                        </span>
-                        <span className="font-mono text-muted tabular-nums">
-                          {group.arcs.length} {group.arcs.length === 1 ? "service" : "services"}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="divide-y divide-border">
-                      {group.arcs.map((arc) => (
-                        <ServiceRow
-                          key={arc.id}
-                          arc={arc}
-                          stillContacted={
-                            phase === "pre_consent" && persisting.has(arc.targetDomain)
-                          }
-                          expanded={selectedArcId === arc.id}
-                          copiedKey={copiedKey}
-                          onToggle={() =>
-                            setSelectedArcId(selectedArcId === arc.id ? null : arc.id)
-                          }
-                          onCopy={copyValue}
-                        />
-                      ))}
+              {dossier.grade && gradeMeta ? (
+                <div className="space-y-3 pt-1">
+                  <div className="flex items-end justify-between gap-4">
+                    <span
+                      className={cn(
+                        "block select-none font-grade text-[4.5rem] leading-[0.8] font-extrabold tracking-[-0.04em]",
+                        gradeMeta.textClass,
+                      )}
+                    >
+                      {dossier.grade}
+                    </span>
+                    <div className="pb-1 text-right">
+                      <p className={cn("text-xs font-semibold", gradeMeta.textClass)}>
+                        {gradeMeta.label}
+                      </p>
+                      <p className="font-mono text-xs text-muted tabular-nums">
+                        <strong className="text-ink">{dossier.score}</strong>/100
+                      </p>
                     </div>
                   </div>
-                );
-              })}
+                  <GradeSpectrumBar grade={dossier.grade} />
+                </div>
+              ) : (
+                <p className="text-xs text-muted">Not graded</p>
+              )}
 
-              {companyGroups.length > 4 ? (
+              <p className="text-sm leading-snug text-ink">{summary.headline}</p>
+            </section>
+
+            {/* Compact Editorial Key-Value Ledger (no KPI tile boxes) */}
+            <dl className="divide-y divide-border border-y border-border text-xs">
+              <div
+                className="flex items-baseline justify-between gap-3 py-2.5"
+                title="Third-party hosts this site loads before you answer the cookie banner."
+              >
+                <dt className="text-muted">Outside services</dt>
+                <dd className="font-mono font-medium text-ink tabular-nums">{summary.contacted}</dd>
+              </div>
+              <div
+                className="flex items-baseline justify-between gap-3 py-2.5"
+                title="Located third-party services whose parent company is based outside the EU."
+              >
+                <dt className="text-muted">Non-EU owned</dt>
+                <dd
+                  className={cn(
+                    "font-mono font-medium tabular-nums",
+                    summary.nonEuOwned > 0 ? "text-amber-ink" : "text-ink",
+                  )}
+                >
+                  {summary.nonEuOwned}
+                </dd>
+              </div>
+              <div
+                className="flex items-baseline justify-between gap-3 py-2.5"
+                title="Drawn only at country level, or not placed at all. They do not count in the grade."
+              >
+                <dt className="text-muted">Approximate or unplaced</dt>
+                <dd className="font-mono font-medium text-ink tabular-nums">{unplacedTotal}</dd>
+              </div>
+            </dl>
+
+            {/* Status & Scoring Methodology */}
+            <div className="space-y-3 text-xs">
+              <p className={status.kind === "complete" ? "text-muted" : "text-amber-ink"}>
+                {status.reason}
+              </p>
+
+              <details className="text-muted">
+                <summary className="cursor-pointer select-none hover:text-ink">
+                  How is the grade calculated?
+                </summary>
+                <p className="mt-2 leading-relaxed">
+                  Half the grade comes from the website&rsquo;s own servers and half from the unique
+                  third-party companies it loads (or 100% from its own servers if no third party was
+                  placed). Each located server scores 1 (EU server, EU company), 0.5 (EU server,
+                  company outside the EU or unconfirmed) or 0 (server outside the EU). Services
+                  placed only by country are left out because the country often only shows where the
+                  owner is registered.
+                </p>
+              </details>
+            </div>
+
+            {/* Direct Actions */}
+            <div className="space-y-2.5 border-t border-border pt-5">
+              {scan.message ? (
+                <p className={cn("text-xs", scan.running ? "text-cobalt-ink" : "text-amber-ink")}>
+                  {scan.message}
+                </p>
+              ) : null}
+
+              <div className="flex flex-wrap items-center gap-2">
+                {scanAccess === "trial_used" ? (
+                  <Link
+                    href="/login"
+                    className="inline-flex flex-1 items-center justify-center rounded-[4px] bg-ink px-3.5 py-2 text-xs font-medium text-canvas transition-opacity hover:opacity-85"
+                  >
+                    Sign in to scan again
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={scan.running}
+                    onClick={runScan}
+                    className="flex-1 cursor-pointer rounded-[4px] bg-ink px-3.5 py-2 text-center text-xs font-medium text-canvas transition-opacity hover:opacity-85 disabled:opacity-45"
+                  >
+                    {scan.running
+                      ? "Scanning…"
+                      : scanAccess === "free_trial"
+                        ? "Scan again (free try)"
+                        : "Scan again"}
+                  </button>
+                )}
                 <button
                   type="button"
-                  onClick={() => setShowAll((v) => !v)}
-                  className="cursor-pointer text-xs font-medium text-ink underline underline-offset-4"
+                  onClick={exportJsonReport}
+                  className="cursor-pointer rounded-[4px] border border-border-strong px-3 py-2 text-xs font-medium text-ink transition-colors hover:border-ink"
                 >
-                  {showAll
-                    ? "Show fewer companies"
-                    : `Show all ${companyGroups.length} companies (${rows.length} services)`}
+                  JSON
                 </button>
-              ) : null}
+              </div>
             </div>
-          )}
 
-          {phaseUnlocated.length > 0 ? (
-            <details className="text-xs text-muted">
-              <summary className="cursor-pointer select-none hover:text-ink">
-                {phaseUnlocated.length} contact{phaseUnlocated.length === 1 ? "" : "s"} could not be
-                placed on the map
-              </summary>
-              <ul className="mt-2 space-y-1 font-mono">
-                {phaseUnlocated.map((u) => (
-                  <li key={`${u.phase}:${u.host}:${u.ip}`}>
-                    {u.host} <span className="text-muted/70">({u.ip})</span>
-                  </li>
-                ))}
-              </ul>
-            </details>
-          ) : null}
-        </section>
-
-        {/* 4. How it was graded + actions */}
-        <section className="space-y-4 border-t border-border pt-6">
-          <details className="text-xs text-muted">
-            <summary className="cursor-pointer select-none hover:text-ink">
-              How is the grade calculated?
-            </summary>
-            <p className="mt-2 max-w-[640px] leading-relaxed">
-              Half the grade comes from the website&rsquo;s own servers and half from the unique
-              third-party companies it loads (or 100% from its own servers if no third party was
-              placed). Each located server scores 1 (EU server, EU company), 0.5 (EU server, company
-              outside the EU or unconfirmed) or 0 (server outside the EU). Services placed only by
-              country are left out because the country often only shows where the owner is
-              registered.
-            </p>
-          </details>
-          {scan.message ? (
-            <p className={cn("text-xs", scan.running ? "text-cobalt-ink" : "text-amber-ink")}>
-              {scan.message}
-            </p>
-          ) : null}
-          <div className="flex flex-wrap items-center gap-2">
-            {scanAccess === "trial_used" ? (
-              <Link
-                href="/login"
-                className="inline-flex items-center justify-center rounded-[4px] bg-ink px-3.5 py-1.5 text-xs font-medium text-canvas transition-opacity hover:opacity-85"
-              >
-                Sign in to scan again
-              </Link>
-            ) : (
-              <button
-                type="button"
-                disabled={scan.running}
-                onClick={runScan}
-                className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[4px] bg-ink px-3.5 py-1.5 text-xs font-medium text-canvas transition-opacity hover:opacity-85 disabled:opacity-45"
-              >
-                <RefreshCw className={cn("size-3.5", scan.running && "animate-spin")} />
-                {scan.running
-                  ? "Scanning…"
-                  : scanAccess === "free_trial"
-                    ? "Scan again (free try)"
-                    : "Scan again"}
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={exportJsonReport}
-              className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[4px] border border-border-strong px-3.5 py-1.5 text-xs font-medium text-ink transition-colors hover:border-ink"
-            >
-              <Download className="size-3.5" />
-              Download JSON
-            </button>
+            {/* Quick Domain Switcher */}
+            {otherScanned.length > 1 ? (
+              <nav aria-label="Scanned sites" className="space-y-2 border-t border-border pt-5">
+                <p className="text-[11px] font-medium text-muted">Other scanned sites</p>
+                <ul className="divide-y divide-border">
+                  {otherScanned.map((row) => {
+                    const isCurrent = row.domain === dossier.domain;
+                    return (
+                      <li key={row.domain}>
+                        <Link
+                          href={`/domains/${encodeURIComponent(row.domain)}`}
+                          onMouseEnter={() => handlePrefetchDomain(row.domain)}
+                          className={cn(
+                            "flex items-center justify-between gap-2 py-1.5 text-xs transition-colors",
+                            isCurrent ? "font-medium text-ink" : "text-muted hover:text-ink",
+                          )}
+                        >
+                          <span className="truncate font-mono">{row.domain}</span>
+                          {row.grade ? (
+                            <GradeBadge grade={row.grade} className="shrink-0 text-xs" />
+                          ) : null}
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </nav>
+            ) : null}
           </div>
-        </section>
+        </aside>
+
+        {/* RIGHT MAIN WORKSPACE: PROPORTIONED MAP + COMPANY LEDGER */}
+        <div className="min-w-0 divide-y divide-border">
+          {/* 1. Route Map (proportioned so data stays prominent) */}
+          <section aria-labelledby="map-title" className="space-y-3 px-6 py-7">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <div className="flex flex-wrap items-baseline gap-3">
+                <h2 id="map-title" className="text-sm font-semibold text-ink">
+                  Where the data goes
+                </h2>
+                {viewer?.canRequestExact ? (
+                  <button
+                    type="button"
+                    onClick={requestExactLocation}
+                    className="cursor-pointer text-[11px] text-muted underline underline-offset-4 transition-colors hover:text-ink"
+                  >
+                    Use exact device location
+                  </button>
+                ) : null}
+              </div>
+              <MapLegend />
+            </div>
+
+            <div className="h-[310px] overflow-hidden border border-border">
+              <OrbitalGlobeDynamic
+                arcs={phaseArcs}
+                viewer={viewer ? { coords: viewer.coords, label: viewer.label } : null}
+                originCoords={dossier.originCoords}
+                originLabel={placeLine ? `${dossier.domain} (${placeLine})` : dossier.domain}
+                initialCenter={DOSSIER_GLOBE_CENTER}
+                initialZoom={1.5}
+                focusCenter={selectedArc ? selectedArc.targetCoords : null}
+                autoRotate={false}
+                showControls
+                showAttribution={false}
+                selectedArcId={selectedArcId}
+                onSelectArc={handleSelectArc}
+                className="size-full"
+              />
+            </div>
+          </section>
+
+          {/* 2. Who receives the data */}
+          <section aria-labelledby="services-title" className="space-y-5 px-6 py-7">
+            <div className="space-y-4">
+              <div className="space-y-1">
+                <h2 id="services-title" className="text-sm font-semibold text-ink">
+                  Who receives the data
+                </h2>
+                <p
+                  className={cn(
+                    "max-w-[680px] text-sm",
+                    summary.persistingCount ? "text-crimson-ink" : "text-body",
+                  )}
+                >
+                  {summary.afterReject}
+                </p>
+              </div>
+
+              {/* Flat Underlined Phase Tabs (zero boxed pill toggle) */}
+              <div
+                role="tablist"
+                aria-label="Cookie choice"
+                className="flex gap-6 border-b border-border text-xs"
+              >
+                {(
+                  [
+                    ["pre_consent", "Before you answer"],
+                    ["post_reject", "After rejecting cookies"],
+                  ] as const
+                ).map(([value, label]) => (
+                  <button
+                    key={value}
+                    role="tab"
+                    type="button"
+                    aria-selected={phase === value}
+                    onClick={() => {
+                      setPhase(value);
+                      setSelectedArcId(null);
+                      setShowAll(false);
+                    }}
+                    className={cn(
+                      "-mb-px cursor-pointer border-b-2 pb-2.5 transition-colors",
+                      phase === value
+                        ? "border-ink font-medium text-ink"
+                        : "border-transparent text-muted hover:text-ink",
+                    )}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {rows.length === 0 ? (
+              <p className="py-8 text-sm text-muted">
+                {phase === "post_reject"
+                  ? "No outside service was contacted after rejecting cookies."
+                  : "No outside service was recorded for this scan."}
+              </p>
+            ) : (
+              <div className="space-y-6">
+                {visibleGroups.map((group) => {
+                  const groupVerdict = group.worstCategory
+                    ? CATEGORY_META[group.worstCategory]
+                    : APPROXIMATE_META;
+                  return (
+                    <div key={group.key} className="space-y-1">
+                      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border pb-2">
+                        <div className="flex items-baseline gap-2">
+                          <h3 className="text-sm font-semibold text-ink">{group.company}</h3>
+                          {group.country ? (
+                            <span className="font-mono text-xs text-muted">{group.country}</span>
+                          ) : null}
+                        </div>
+                        <div className="flex items-center gap-3 text-xs">
+                          <span className={cn("font-medium", groupVerdict.textClass)}>
+                            {groupVerdict.label}
+                          </span>
+                          <span className="font-mono text-muted tabular-nums">
+                            {group.arcs.length} {group.arcs.length === 1 ? "service" : "services"}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="divide-y divide-border">
+                        {group.arcs.map((arc) => (
+                          <ServiceRow
+                            key={arc.id}
+                            arc={arc}
+                            stillContacted={
+                              phase === "pre_consent" && persisting.has(arc.targetDomain)
+                            }
+                            expanded={selectedArcId === arc.id}
+                            copiedKey={copiedKey}
+                            onToggle={() =>
+                              setSelectedArcId(selectedArcId === arc.id ? null : arc.id)
+                            }
+                            onCopy={copyValue}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+
+                {companyGroups.length > 4 ? (
+                  <button
+                    type="button"
+                    onClick={() => setShowAll((v) => !v)}
+                    className="cursor-pointer text-xs font-medium text-ink underline underline-offset-4"
+                  >
+                    {showAll
+                      ? "Show fewer companies"
+                      : `Show all ${companyGroups.length} companies (${rows.length} services)`}
+                  </button>
+                ) : null}
+              </div>
+            )}
+
+            {phaseUnlocated.length > 0 ? (
+              <details className="border-t border-border pt-4 text-xs text-muted">
+                <summary className="cursor-pointer select-none hover:text-ink">
+                  {phaseUnlocated.length} contact{phaseUnlocated.length === 1 ? "" : "s"} could not
+                  be placed on the map
+                </summary>
+                <ul className="mt-2 space-y-1 font-mono">
+                  {phaseUnlocated.map((u) => (
+                    <li key={`${u.phase}:${u.host}:${u.ip}`}>
+                      {u.host} <span className="text-muted/70">({u.ip})</span>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            ) : null}
+          </section>
+        </div>
       </div>
     </main>
-  );
-}
-
-function Figure({
-  value,
-  label,
-  hint,
-  tone,
-}: {
-  value: number;
-  label: string;
-  hint: string;
-  tone?: string;
-}) {
-  return (
-    <div className="space-y-1" title={hint}>
-      <dd className={cn("font-mono text-3xl font-semibold tabular-nums", tone ?? "text-ink")}>
-        {value}
-      </dd>
-      <dt className="text-xs leading-snug text-muted">{label}</dt>
-    </div>
   );
 }
 
@@ -565,14 +627,14 @@ function MapLegend() {
     ["bg-eu-ink", "EU server, EU company"],
     ["bg-amber-ink", "EU server, non-EU company"],
     ["bg-crimson-ink", "Server outside the EU"],
-    ["bg-[rgb(20,184,166)]", "From the server to the company's home country (approximate)"],
-    ["bg-[rgb(148,155,168)]", "Only the country is known"],
+    ["bg-[rgb(20,184,166)]", "Server to company HQ (approx.)"],
+    ["bg-[rgb(148,155,168)]", "Country only"],
   ];
   return (
     <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted">
-      {items.map(([dot, label]) => (
+      {items.map(([swatch, label]) => (
         <li key={label} className="inline-flex items-center gap-1.5">
-          <span aria-hidden="true" className={cn("h-0.5 w-4 rounded-full", dot)} />
+          <span aria-hidden="true" className={cn("h-0.5 w-3.5", swatch)} />
           {label}
         </li>
       ))}
@@ -608,24 +670,15 @@ function ServiceRow({
         onClick={onToggle}
         className="grid w-full cursor-pointer grid-cols-1 items-center gap-1 py-2.5 text-left transition-colors hover:bg-subtle/70 md:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)_minmax(0,1.3fr)_20px] md:gap-3"
       >
-        <div className="flex min-w-0 items-center gap-2.5">
-          <span
-            aria-hidden="true"
-            className={cn(
-              "size-1.5 shrink-0 rounded-full",
-              arc.category ? DOT_COLOR[arc.category] : "bg-muted",
-            )}
-          />
-          <span className="min-w-0">
-            <span className="block truncate font-mono text-[12.5px] font-medium text-ink">
-              {arc.targetDomain}
-            </span>
-            {stillContacted ? (
-              <span className="block text-[11px] text-crimson-ink">
-                Still contacted after rejecting cookies
-              </span>
-            ) : null}
+        <div className="min-w-0">
+          <span className="block truncate font-mono text-[12.5px] font-medium text-ink">
+            {arc.targetDomain}
           </span>
+          {stillContacted ? (
+            <span className="block text-[11px] text-crimson-ink">
+              Still contacted after rejecting cookies
+            </span>
+          ) : null}
         </div>
         <div className="truncate text-xs text-body">
           {place}
@@ -664,24 +717,17 @@ function ForensicDrawer({
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="space-y-1">
           <p className="text-[11px] text-muted">IP address</p>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
             <span className="font-mono text-ink">{arc.ip}</span>
             <button
               type="button"
               onClick={() => onCopy(ipKey, arc.ip)}
-              className="inline-flex cursor-pointer items-center gap-1 text-[11px] text-muted transition-colors hover:text-ink"
-            >
-              {copiedKey === ipKey ? (
-                <>
-                  <Check className="size-3 text-eu-ink" />
-                  Copied
-                </>
-              ) : (
-                <>
-                  <Copy className="size-3" />
-                  Copy
-                </>
+              className={cn(
+                "cursor-pointer text-[11px] transition-colors",
+                copiedKey === ipKey ? "text-eu-ink" : "text-muted hover:text-ink",
               )}
+            >
+              {copiedKey === ipKey ? "Copied" : "Copy"}
             </button>
           </div>
         </div>
@@ -694,18 +740,17 @@ function ForensicDrawer({
         <div className="space-y-1">
           <p className="text-[11px] text-muted">GLEIF LEI</p>
           {arc.lei ? (
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2.5">
               <span className="truncate font-mono text-ink">{arc.lei}</span>
               <button
                 type="button"
                 onClick={() => onCopy(leiKey, arc.lei ?? "")}
-                className="inline-flex shrink-0 cursor-pointer items-center text-muted transition-colors hover:text-ink"
-              >
-                {copiedKey === leiKey ? (
-                  <Check className="size-3 text-eu-ink" />
-                ) : (
-                  <Copy className="size-3" />
+                className={cn(
+                  "shrink-0 cursor-pointer text-[11px] transition-colors",
+                  copiedKey === leiKey ? "text-eu-ink" : "text-muted hover:text-ink",
                 )}
+              >
+                {copiedKey === leiKey ? "Copied" : "Copy"}
               </button>
             </div>
           ) : (
@@ -743,7 +788,7 @@ function ScanButton({
 }) {
   if (access === "trial_used") {
     return (
-      <div className="flex flex-col items-center gap-1.5">
+      <div className="flex flex-col items-start gap-1.5">
         <Link
           href="/login"
           className="inline-flex rounded-[4px] bg-ink px-4 py-2 text-xs font-medium text-canvas transition-opacity hover:opacity-85"
@@ -755,14 +800,13 @@ function ScanButton({
     );
   }
   return (
-    <div className="flex flex-col items-center gap-1.5">
+    <div className="flex flex-col items-start gap-1.5">
       <button
         type="button"
         disabled={running}
         onClick={onScan}
-        className="inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] bg-ink px-4 py-2 text-xs font-medium text-canvas transition-opacity hover:opacity-85 disabled:opacity-50"
+        className="cursor-pointer rounded-[4px] bg-ink px-4 py-2 text-xs font-medium text-canvas transition-opacity hover:opacity-85 disabled:opacity-50"
       >
-        <RefreshCw className={cn("size-3.5", running && "animate-spin")} />
         {running ? "Scanning…" : access === "free_trial" ? "Run your free scan" : "Scan now"}
       </button>
       {access === "free_trial" && !running ? (

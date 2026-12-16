@@ -1,4 +1,3 @@
-import { Loader2 } from "lucide-react";
 import type { ReactNode } from "react";
 import type { DataMeta } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -21,9 +20,8 @@ export function DataNotice({ kind, title, children, action, className }: DataNot
       className={cn("border-y border-border py-14", className)}
     >
       <div className="max-w-lg space-y-2.5">
-        <div className="flex items-center gap-2 text-base font-medium text-ink">
-          {kind === "loading" ? <Loader2 className="size-4 animate-spin text-muted" /> : null}
-          <span>{title}</span>
+        <div className="text-base font-medium text-ink">
+          <span className={kind === "loading" ? "animate-pulse" : undefined}>{title}</span>
         </div>
         {children ? <div className="text-sm leading-relaxed text-muted">{children}</div> : null}
         {action ? <div className="pt-2">{action}</div> : null}
