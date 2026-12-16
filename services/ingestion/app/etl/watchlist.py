@@ -19,3 +19,17 @@ def load_watchlist(path: Path = DATA_DIR / "watchlist.json") -> list[dict[str, s
 def load_aliases(path: Path = DATA_DIR / "holder_aliases.json") -> dict[str, str]:
     """normalised ASN-holder organisation -> legal name to search in GLEIF."""
     return {k: v for k, v in json.loads(path.read_text()).items() if not k.startswith("_")}
+
+
+def load_public_eu_operators(
+    path: Path = DATA_DIR / "public_eu_operators.json",
+) -> dict[str, tuple[str, str]]:
+    """normalised EEA public/academic ASN operator -> (verified display name, ISO-2 country)."""
+    if not path.exists():
+        return {}
+    raw = json.loads(path.read_text())
+    return {
+        k: (str(v["name"]), str(v["country"]).upper())
+        for k, v in raw.items()
+        if not k.startswith("_")
+    }

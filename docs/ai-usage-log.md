@@ -80,3 +80,27 @@
 - **Finding (verified against RIPEstat):** 55 % of stored observations pointed to MaxMind's generic US centroid (37.751, -97.822): a country-level fallback to the block's registered country, not a server location. Separately, the dashboard headline counted *unresolved* GLEIF owners as "US control".
 - **Changes:** country-only fixes are reported as `approximateEndpoints` and not scored; a new `EU_EDGE_UNCONFIRMED` category (weight 0.5) keeps unresolved owners from being called US-controlled; sites with nothing located are "not graded"; the dossier score panel drops the duplicated S–F bar, jargon multipliers and repeated consent rows.
 - **Effect on the 28-site watchlist:** average 24 → 48, non-EU direct 56 % → 11 %. The numbers moved because the earlier ones were partly an artefact, not because sites changed. 3 new API tests.
+
+## Dossier clarity and complete map (Aleix + Claude)
+
+- **Prompt Summary:** The domain page showed a wall of jargon and the map skipped most third parties (udl.cat: 14 country-only and 2 unlocated contacts were dropped, and Meta was drawn only at the Barcelona edge node, never at its owner).
+- **Changes:** the API now returns every contact with a `precision` (city or country), an approximate owner leg (centre of the owner's country), the unlocated list, a plain-English `summary` (headline, counts, what still receives data after rejecting cookies) and a `status` explaining partial or stale data. Country-only contacts carry no category and never enter the score. The dossier page now leads with the verdict, a large map with a second-colour owner leg, a before/after-rejecting-cookies switch and a short service table; technical detail is folded away.
+- **Verification:** `ruff`, `ty`, `pytest` (domain tests), `tsc`, `biome`, `next build`, and the live page on `/domains/udl.cat` with 0 console errors. API integration tests could not run locally because the test database would clash with the running stack.
+
+## Fair 50/50 per-provider scoring, public-EU operators, and origin fallback (Aleix + Gemini)
+
+- **Prompt Summary:** No domain could score S/A due to duplicate subdomain weighting, unresolved public/academic EU ASNs, and missing GLEIF aliases; `correos.es`/`infojobs.net` drew zero arcs on the globe when origin lacked city coordinates; added a batch of EU/public/cloud sites.
+- **Changes:**
+  - `services/api/app/domain/analysis.py` & `services/api/app/services/analytics.py`: replaced raw endpoint averaging with 50% first-party + 50% unique third-party company scoring (100% first-party when no third party has city coordinates), unified `trends()` on `domain_score()`, enabled `public_eu` `gleif_match`, and added country-centroid fallback for `origin_of()`/`origin_coords_of()`.
+  - `services/ingestion`: added verified GLEIF mappings in `data/holder_aliases.json`, added `data/public_eu_operators.json` (CSUC/CESCA, CTTI/GENCAT, IMI, BOE, Ministerio Transformación Digital, SURF B.V.), and expanded `data/watchlist.json` with `boe.es`, `ine.es`, `europa.eu`, `debian.org`, `nextcloud.com`, `proton.me`, `hetzner.com`, `ovhcloud.com`.
+  - `apps/web/src/components/globe/orbital-globe.tsx` & `domain-dossier-view.tsx`: render target nodes and owner HQ legs even when origin coordinates are missing, and update the scoring explanation & company verdict priority.
+- **Verification:** `services/api` (`ruff`, `ty`, `50 passed, 44 skipped`), `services/ingestion` (`ruff`, `ty`, `105 passed`), `apps/web` (`biome`, `tsc`, `next build`), live scans across the new batch + `udl.cat`/`correos.es`, and Chrome DevTools inspection on `/domains/hetzner.com`, `/domains/correos.es`, and `/dashboard`.
+
+## Visitor-to-server first hop and branch rule update (Aleix + Gemini)
+
+- **Prompt Summary:** Add the missing first-hop arc from the visiting user's PC to the website's main server, remove the personal-name branch rule in `AGENTS.md`, and verify the full integration test suite before opening the PR.
+- **Changes:**
+  - `services/api/app/services/viewer.py` & `app/routers/analytics.py`: added `GET /analytics/viewer` using `client_ip()` and RIPEstat `maxmind-geo-lite` (Valkey cached under an HMAC-SHA256 digest; private/loopback IPs return `source="local"` without upstream calls).
+  - `apps/web/src/lib/viewer-location.ts`, `components/globe/orbital-globe.tsx`, `components/analytics/domain-dossier-view.tsx`: added `useDeviceLocation()` (server IP in production; silent granted-permission geolocation or time-zone fallback + opt-in "Use exact device location" button locally), rendered the sky-blue `Your device -> website server` arc layer and legend entry.
+  - `AGENTS.md`: updated feature-branch guidance to `feat/...`, `fix/...` without requiring personal names.
+- **Verification:** `services/api` (`ruff`, `ty`, `pytest -v` -> 101 passed including CockroachDB + Valkey integration suite), `services/ingestion` (`ruff`, `ty`, `105 passed`), `apps/web` (`biome check`, `tsc --noEmit`, `next build`), and Chrome DevTools inspection on `/domains/udl.cat` and `/domains/bbva.es` with 0 console errors.

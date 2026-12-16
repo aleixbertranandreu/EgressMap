@@ -13,6 +13,7 @@ import type {
   ScanQuota,
   Trends,
   UserRecord,
+  ViewerLocation,
 } from "@/lib/types";
 
 /** What a screen needs to render an honest state: data, or why there is none. */
@@ -115,3 +116,8 @@ export function useScanQuota(): ApiState<ScanQuota> {
     staleTime: 15_000,
   });
 }
+
+export const useViewerLocation = () =>
+  useApi<ViewerLocation>(["analytics", "viewer"], "/analytics/viewer", {
+    staleTime: 10 * 60_000,
+  });

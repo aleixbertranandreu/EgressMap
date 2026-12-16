@@ -349,7 +349,9 @@ export function DashboardWorkbench() {
               ) : null}
               {visibleArcs.map((arc) => {
                 const isSelected = selectedArcId === arc.id;
-                const shortVerdict = CATEGORY_SHORT[arc.category];
+                const shortVerdict = arc.category
+                  ? CATEGORY_SHORT[arc.category]
+                  : { label: "Approximate", className: "text-muted" };
                 return (
                   <button
                     key={arc.id}
@@ -363,7 +365,10 @@ export function DashboardWorkbench() {
                     <div className="flex min-w-0 items-center gap-2">
                       <span
                         aria-hidden="true"
-                        className={cn("size-1.5 shrink-0 rounded-full", DOT_COLOR[arc.category])}
+                        className={cn(
+                          "size-1.5 shrink-0 rounded-full",
+                          arc.category ? DOT_COLOR[arc.category] : "bg-muted",
+                        )}
                       />
                       <span className="truncate font-mono text-ink">{arc.targetDomain}</span>
                     </div>

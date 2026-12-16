@@ -43,6 +43,9 @@ class Settings(BaseSettings):
     internal_grpc_secret: str = ""
     grpc_default_deadline_seconds: float = 5.0
 
+    ripestat_base_url: str = "https://stat.ripe.net/data"
+    ripestat_sourceapp: str = "egressmap-udl"
+
     enable_ibm_quantum: bool = False
 
 
