@@ -92,6 +92,8 @@ class GleifEtl:
                         "parent_lei": resolution.parent_lei,
                         "parent_name": resolution.parent_name,
                         "parent_country": resolution.parent_country,
+                        "parent_city": resolution.parent_city,
+                        "parent_region": resolution.parent_region,
                     },
                 )
             c.stored += 1
