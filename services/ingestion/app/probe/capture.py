@@ -5,6 +5,7 @@ from copy import deepcopy
 from typing import Any
 from urllib.parse import urlsplit
 
+from app.probe.geo_hints import extract_pop_from_headers
 from app.probe.models import HostStats
 
 GENERIC_INITIATORS = frozenset({"document:html", "browser"})
@@ -65,10 +66,29 @@ class NetworkCollector:
         ):
             stats.initiator = label
 
-    def response(self, url: str, ip: str | None) -> None:
+    def response(
+        self,
+        url: str,
+        ip: str | None,
+        *,
+        headers: Mapping[str, str] | None = None,
+        rtt_ms: float | None = None,
+    ) -> None:
         if (host := host_of(url)) is None or not ip:
             return
-        self._stats(host).ips.add(ip.strip("[]"))
+        clean_ip = ip.strip("[]")
+        stats = self._stats(host)
+        stats.ips.add(clean_ip)
+        if (
+            headers
+            and clean_ip not in stats.edge_pops
+            and (pop := extract_pop_from_headers(headers))
+        ):
+            stats.edge_pops[clean_ip] = pop
+        if rtt_ms is not None and rtt_ms > 0:
+            prev = stats.rtt_ms.get(clean_ip)
+            if prev is None or rtt_ms < prev:
+                stats.rtt_ms[clean_ip] = round(rtt_ms, 2)
 
     def snapshot(self) -> dict[str, HostStats]:
         return deepcopy(self.hosts)

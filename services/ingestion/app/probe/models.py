@@ -17,6 +17,8 @@ class HostStats:
     requests: int = 0
     initiator: str | None = None
     cookies: int = 0
+    edge_pops: dict[str, str] = field(default_factory=dict)
+    rtt_ms: dict[str, float] = field(default_factory=dict)
 
 
 @dataclass(slots=True)

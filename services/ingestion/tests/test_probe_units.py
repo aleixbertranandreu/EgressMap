@@ -149,3 +149,67 @@ async def test_unknown_messages_are_ignored():
     await bridge.handle({"type": "report", "state": {}}, wire.send, no_eval)
     await asyncio.sleep(0)
     assert wire.sent == []
+
+
+# ---- geo hints (CDN PoP headers, rDNS, RTT guard) -----------------------------------------
+def test_extract_pop_from_cdn_headers():
+    from app.probe.geo_hints import extract_pop_from_headers, resolve_pop_code
+
+    assert extract_pop_from_headers({"CF-Ray": "8f123abc98765432-MAD"}) == "MAD"
+    assert extract_pop_from_headers({"x-amz-cf-pop": "BCN50-C1"}) == "BCN"
+    assert (
+        extract_pop_from_headers({"x-served-by": "cache-iad-kiad7000-IAD, cache-fra-etou-FRA"})
+        == "FRA"
+    )
+    assert extract_pop_from_headers({"x-vercel-id": "cdg1::iad1::999"}) == "CDG"
+    assert extract_pop_from_headers({"server": "BunnyCDN-ES1-1042"}) == "bunny:es"
+    assert extract_pop_from_headers({"cf-ray": "not-valid-999"}) is None
+
+    mad = resolve_pop_code("MAD")
+    assert mad is not None and (mad.country, mad.city) == ("ES", "Madrid")
+
+
+def test_extract_geo_from_rdns_patterns():
+    from app.probe.geo_hints import extract_geo_from_rdns
+
+    g = extract_geo_from_rdns("mad07s25-in-f14.1e100.net")
+    assert g is not None and (g.country, g.city) == ("ES", "Madrid")
+    aws = extract_geo_from_rdns("ec2-18-192-1-2.eu-central-1.compute.amazonaws.com")
+    assert aws is not None and (aws.country, aws.city) == ("DE", "Frankfurt")
+    aws_es = extract_geo_from_rdns("ec2-51-1-1-1.eu-south-2.compute.amazonaws.com")
+    assert aws_es is not None and (aws_es.country, aws_es.city) == ("ES", "Zaragoza")
+    ovh = extract_geo_from_rdns("ns1234.ip-51-68-1.rbx1.ovh.net")
+    assert ovh is not None and (ovh.country, ovh.city) == ("FR", "Roubaix")
+    hetzner = extract_geo_from_rdns("static.1.2.3.4.clients.fsn1.your-server.de")
+    assert hetzner is not None and (hetzner.country, hetzner.city) == ("DE", "Falkenstein")
+    assert extract_geo_from_rdns("unknown.host.example") is None
+
+
+def test_rtt_speed_of_light_contradiction_guard():
+    from app.probe.geo_hints import is_rtt_contradicting_country
+
+    assert is_rtt_contradicting_country(12.5, "US") is True
+    assert is_rtt_contradicting_country(28.0, "JP") is True
+    assert is_rtt_contradicting_country(95.0, "US") is False
+    assert is_rtt_contradicting_country(12.5, "ES") is False
+    assert is_rtt_contradicting_country(12.5, "DE") is False
+    assert is_rtt_contradicting_country(None, "US") is False
+
+
+def test_collector_records_edge_pop_and_minimum_rtt_per_ip():
+    c = NetworkCollector()
+    c.response(
+        "https://cdn.example/a.js",
+        "104.18.1.1",
+        headers={"cf-ray": "9a01b2c3-MAD"},
+        rtt_ms=24.3,
+    )
+    c.response(
+        "https://cdn.example/b.js",
+        "104.18.1.1",
+        headers={"cf-ray": "9a01b2c4-FRA"},
+        rtt_ms=11.7,
+    )
+    stats = c.hosts["cdn.example"]
+    assert stats.edge_pops["104.18.1.1"] == "MAD"
+    assert stats.rtt_ms["104.18.1.1"] == 11.7
