@@ -179,7 +179,24 @@ class ProbeRunner:
         async def on_response(response: Response) -> None:
             with contextlib.suppress(PlaywrightError):
                 address = await response.server_addr()
-                collector.response(response.url, address["ipAddress"] if address else None)
+                if not address or not address.get("ipAddress"):
+                    return
+                headers: dict[str, str] | None = None
+                with contextlib.suppress(PlaywrightError):
+                    headers = await response.all_headers()
+                rtt_ms: float | None = None
+                with contextlib.suppress(PlaywrightError, KeyError, TypeError):
+                    timing = response.request.timing
+                    c_start = timing.get("connectStart", -1)
+                    c_end = timing.get("connectEnd", -1)
+                    if c_start >= 0 and c_end > c_start:
+                        rtt_ms = float(c_end - c_start)
+                collector.response(
+                    response.url,
+                    address["ipAddress"],
+                    headers=headers,
+                    rtt_ms=rtt_ms,
+                )
 
         page.on("response", lambda response: asyncio.ensure_future(on_response(response)))
         return page

@@ -26,6 +26,24 @@ const CATEGORY_META: Record<SovereigntyCategory, { label: string; textClass: str
   EU_SOVEREIGN: { label: "EU server, EU company", textClass: "text-eu-ink" },
 };
 const APPROXIMATE_META = { label: "Location approximate", textClass: "text-muted" };
+const GDPR_ADEQUATE_META = { label: "GDPR-adequate country (Art. 45)", textClass: "text-eu-ink" };
+
+const GEO_SOURCE_LABELS: Record<string, string> = {
+  cdn_pop: "CDN PoP header",
+  rdns: "Reverse DNS",
+  ripestat_geoloc: "RIPEstat OpenIPMap",
+  maxmind_city: "RIPEstat GeoLite",
+  anycast_rtt: "Anycast RTT guard",
+  maxmind_country: "Country fallback",
+};
+
+const ROLE_LABELS: Record<string, string> = {
+  first_party: "First-party",
+  public_academic: "Public / academic",
+  cdn_infra: "CDN / static infra",
+  analytics_tracker: "Tracker / adtech",
+  third_party: "Third-party service",
+};
 
 const CATEGORY_ORDER: readonly (SovereigntyCategory | null)[] = [
   "NON_EU_DIRECT",
@@ -44,6 +62,9 @@ interface CompanyGroup {
 }
 
 function verdictOf(arc: EgressArc) {
+  if (arc.jurisdictionTier === "gdpr_adequate" && arc.category === "NON_EU_DIRECT") {
+    return GDPR_ADEQUATE_META;
+  }
   return arc.category ? CATEGORY_META[arc.category] : APPROXIMATE_META;
 }
 
@@ -69,6 +90,7 @@ export function DomainDossierView({ domain }: DomainDossierViewProps) {
 
   const [phase, setPhase] = useState<ScanPhase>("pre_consent");
   const [selectedArcId, setSelectedArcId] = useState<string | null>(null);
+  const [showAllOwnerLegs, setShowAllOwnerLegs] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
   const [scan, setScan] = useState<{ running: boolean; message: string | null }>({
@@ -346,10 +368,37 @@ export function DomainDossierView({ domain }: DomainDossierViewProps) {
                 <dt className="text-muted">Approximate or unplaced</dt>
                 <dd className="font-mono font-medium text-ink tabular-nums">{unplacedTotal}</dd>
               </div>
+              {dossier.breakdown.infrastructureScore != null ? (
+                <div className="flex items-baseline justify-between gap-3 py-2.5">
+                  <dt className="text-muted">Own infrastructure (35%)</dt>
+                  <dd className="font-mono font-medium text-ink tabular-nums">
+                    {dossier.breakdown.infrastructureScore}/100
+                  </dd>
+                </div>
+              ) : null}
+              {dossier.breakdown.thirdPartyScore != null ? (
+                <div className="flex items-baseline justify-between gap-3 py-2.5">
+                  <dt className="text-muted">Third parties (40%)</dt>
+                  <dd className="font-mono font-medium text-ink tabular-nums">
+                    {dossier.breakdown.thirdPartyScore}/100
+                  </dd>
+                </div>
+              ) : null}
+              {dossier.breakdown.consentScore != null ? (
+                <div className="flex items-baseline justify-between gap-3 py-2.5">
+                  <dt className="text-muted">Consent &amp; cookies (25%)</dt>
+                  <dd className="font-mono font-medium text-ink tabular-nums">
+                    {dossier.breakdown.consentScore}/100
+                  </dd>
+                </div>
+              ) : null}
             </dl>
 
             {/* Status & Scoring Methodology */}
             <div className="space-y-3 text-xs">
+              {dossier.breakdown.coherenceNote ? (
+                <p className="text-body">{dossier.breakdown.coherenceNote}</p>
+              ) : null}
               <p className={status.kind === "complete" ? "text-muted" : "text-amber-ink"}>
                 {status.reason}
               </p>
@@ -358,14 +407,7 @@ export function DomainDossierView({ domain }: DomainDossierViewProps) {
                 <summary className="cursor-pointer select-none hover:text-ink">
                   How is the grade calculated?
                 </summary>
-                <p className="mt-2 leading-relaxed">
-                  Half the grade comes from the website&rsquo;s own servers and half from the unique
-                  third-party companies it loads (or 100% from its own servers if no third party was
-                  placed). Each located server scores 1 (EU server, EU company), 0.5 (EU server,
-                  company outside the EU or unconfirmed) or 0 (server outside the EU). Services
-                  placed only by country are left out because the country often only shows where the
-                  owner is registered.
-                </p>
+                <p className="mt-2 leading-relaxed">{dossier.breakdown.formula}</p>
               </details>
             </div>
 
@@ -458,6 +500,13 @@ export function DomainDossierView({ domain }: DomainDossierViewProps) {
                     Use exact device location
                   </button>
                 ) : null}
+                <button
+                  type="button"
+                  onClick={() => setShowAllOwnerLegs((v) => !v)}
+                  className="cursor-pointer text-[11px] text-muted underline underline-offset-4 transition-colors hover:text-ink"
+                >
+                  {showAllOwnerLegs ? "Hide all HQ lines" : "Show all HQ lines"}
+                </button>
               </div>
               <MapLegend />
             </div>
@@ -475,6 +524,7 @@ export function DomainDossierView({ domain }: DomainDossierViewProps) {
                 showControls
                 showAttribution={false}
                 selectedArcId={selectedArcId}
+                showAllOwnerLegs={showAllOwnerLegs}
                 onSelectArc={handleSelectArc}
                 className="size-full"
               />
@@ -624,10 +674,10 @@ export function DomainDossierView({ domain }: DomainDossierViewProps) {
 function MapLegend() {
   const items: [string, string][] = [
     ["bg-[rgb(56,189,248)]", "Your device to website server"],
-    ["bg-eu-ink", "EU server, EU company"],
+    ["bg-eu-ink", "EU server / GDPR-adequate"],
     ["bg-amber-ink", "EU server, non-EU company"],
-    ["bg-crimson-ink", "Server outside the EU"],
-    ["bg-[rgb(20,184,166)]", "Server to company HQ (approx.)"],
+    ["bg-crimson-ink", "Server outside EU/GDPR"],
+    ["bg-[rgb(20,184,166)]", "Company HQ (select service or show all)"],
     ["bg-[rgb(148,155,168)]", "Country only"],
   ];
   return (
@@ -765,6 +815,36 @@ function ForensicDrawer({
           </p>
         </div>
       </div>
+
+      {arc.geoSource || arc.serviceRole || arc.ownerCity ? (
+        <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1 border-t border-border pt-2.5 text-[11px] text-muted">
+          {arc.geoSource ? (
+            <span>
+              Location source:{" "}
+              <span className="font-mono text-ink">
+                {GEO_SOURCE_LABELS[arc.geoSource] ?? arc.geoSource}
+                {arc.edgePop ? ` (${arc.edgePop})` : ""}
+                {arc.rttMs != null ? ` · ${Math.round(arc.rttMs)}ms` : ""}
+              </span>
+            </span>
+          ) : null}
+          {arc.serviceRole ? (
+            <span>
+              Role:{" "}
+              <span className="text-ink">{ROLE_LABELS[arc.serviceRole] ?? arc.serviceRole}</span>
+            </span>
+          ) : null}
+          {arc.ownerCity ? (
+            <span>
+              HQ:{" "}
+              <span className="text-ink">
+                {arc.ownerCity}
+                {arc.ownerRegion ? `, ${arc.ownerRegion}` : ""}
+              </span>
+            </span>
+          ) : null}
+        </div>
+      ) : null}
 
       {arc.advice ? (
         <div className="mt-3 border-t border-border pt-2.5">

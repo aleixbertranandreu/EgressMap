@@ -5,6 +5,7 @@ from dataclasses import asdict, dataclass
 from typing import Any
 
 from app.cache import JsonCache
+from app.probe.geo_hints import GeoFix, extract_geo_from_rdns
 from app.resilience.http import ResilientClient, UpstreamError
 
 _COUNTRY = re.compile(r"[A-Z]{2}")
@@ -19,6 +20,7 @@ class IpInfo:
     city: str | None
     lat: float | None
     lon: float | None
+    geo_source: str | None = None
 
 
 def parse_network_info(payload: dict[str, Any]) -> tuple[int | None, str | None]:
@@ -47,6 +49,38 @@ def parse_geo(payload: dict[str, Any]) -> tuple[str | None, str | None, float | 
     return country, (best.get("city") or None), float(lat), float(lon)
 
 
+def parse_geoloc(
+    payload: dict[str, Any],
+) -> tuple[str | None, str | None, float | None, float | None]:
+    """Parse RIPEstat `/geoloc/data.json` (OpenIPMap + active latency geolocation).
+
+    Prefers city-level entries with highest coverage over country-only entries.
+    """
+    locations = (payload.get("data") or {}).get("locations") or []
+    valid: list[tuple[bool, float, str, str | None, float, float]] = []
+    for loc in locations:
+        country = str(loc.get("country") or "").upper()
+        lat, lon = loc.get("latitude"), loc.get("longitude")
+        if not _COUNTRY.fullmatch(country) or lat is None or lon is None or (lat, lon) == (0, 0):
+            continue
+        city = (loc.get("city") or "").strip() or None
+        cov = float(loc.get("covered_percentage") or 0)
+        valid.append((city is not None, cov, country, city, float(lat), float(lon)))
+    if not valid:
+        return None, None, None, None
+    _, _, country, city, lat, lon = max(valid, key=lambda item: (item[0], item[1]))
+    return country, city, lat, lon
+
+
+def parse_rdns(payload: dict[str, Any]) -> GeoFix | None:
+    """Parse RIPEstat `/reverse-dns-ip/data.json` PTR names into a verified datacenter fix."""
+    names = (payload.get("data") or {}).get("result") or []
+    for name in names:
+        if isinstance(name, str) and (fix := extract_geo_from_rdns(name)) is not None:
+            return fix
+    return None
+
+
 class RipeStatClient:
     def __init__(
         self,
@@ -71,9 +105,40 @@ class RipeStatClient:
             return IpInfo(**hit)
         asn, prefix = parse_network_info(await self._call("network-info", ip))
         country, city, lat, lon = parse_geo(await self._call("maxmind-geo-lite", ip))
-        info = IpInfo(ip, asn, prefix, country, city, lat, lon)
+        geo_source = "maxmind_city" if country and city else "maxmind_country" if country else None
+        info = IpInfo(ip, asn, prefix, country, city, lat, lon, geo_source=geo_source)
         await self._cache.set(key, asdict(info), self._ip_ttl)
         return info
+
+    async def lookup_rdns(self, ip: str) -> GeoFix | None:
+        """Query RIPEstat `/reverse-dns-ip` for PTR datacenter hints (cached)."""
+        key = f"ripestat:rdns:{ip}"
+        if (hit := await self._cache.get(key)) is not None:
+            return GeoFix(**hit) if hit.get("country") else None
+        try:
+            payload = await self._call("reverse-dns-ip", ip)
+        except UpstreamError:
+            return None
+        fix = parse_rdns(payload)
+        await self._cache.set(key, asdict(fix) if fix else {"country": None}, self._ip_ttl)
+        return fix
+
+    async def lookup_geoloc(
+        self, ip: str
+    ) -> tuple[str | None, str | None, float | None, float | None]:
+        """Query RIPEstat `/geoloc` (OpenIPMap active latency geolocation, cached)."""
+        key = f"ripestat:geoloc:{ip}"
+        if (hit := await self._cache.get(key)) is not None:
+            return hit["country"], hit["city"], hit["lat"], hit["lon"]
+        try:
+            payload = await self._call("geoloc", ip)
+        except UpstreamError:
+            return None, None, None, None
+        country, city, lat, lon = parse_geoloc(payload)
+        await self._cache.set(
+            key, {"country": country, "city": city, "lat": lat, "lon": lon}, self._ip_ttl
+        )
+        return country, city, lat, lon
 
     async def asn_holder(self, asn: int) -> str | None:
         key = f"ripestat:asn:{asn}"

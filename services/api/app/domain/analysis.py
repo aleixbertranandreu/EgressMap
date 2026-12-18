@@ -9,8 +9,28 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Literal
 
-from app.domain.regions import country_centroid, is_eea
-from app.domain.scoring import WEIGHTS, Category, Grade, classify, grade, shares
+from app.domain.regions import (
+    country_centroid,
+    is_eea,
+    is_eu_targeted_domain,
+    is_gdpr_adequate,
+)
+from app.domain.reputation import (
+    ROLE_RISK_WEIGHT,
+    ServiceRole,
+    assess_coherence,
+    classify_service_role,
+)
+from app.domain.scoring import (
+    Category,
+    Grade,
+    ScorePillars,
+    classify,
+    consent_pillar_score,
+    endpoint_score,
+    grade,
+    shares,
+)
 
 Phase = Literal["pre_consent", "post_reject"]
 RejectOutcome = Literal["clicked", "no_banner", "failed", "not_attempted"]
@@ -37,6 +57,11 @@ class Connection:
     parent_country: str | None
     gleif_match: str | None  # exact | alias | public_eu | unresolved | None (never looked up)
     scanned_at: datetime
+    geo_source: str | None = None
+    rtt_ms: float | None = None
+    edge_pop: str | None = None
+    parent_city: str | None = None
+    parent_region: str | None = None
 
     @property
     def located(self) -> bool:
@@ -84,32 +109,157 @@ def provider_key(c: Connection) -> str:
     return f"host:{c.host}"
 
 
-def _provider_mean(endpoints: list[Connection]) -> float | None:
-    by_provider: dict[str, list[float]] = defaultdict(list)
+def role_of(domain: str, c: Connection) -> ServiceRole:
+    return classify_service_role(
+        domain,
+        c.host,
+        cookies=c.cookies,
+        gleif_match=c.gleif_match,
+        parent_name=c.parent_name,
+        holder=c.holder,
+    )
+
+
+def coherence_of(domain: str, sector: str, c: Connection) -> bool:
+    role = role_of(domain, c)
+    return assess_coherence(
+        domain,
+        sector,
+        physical_country=c.country,
+        parent_country=c.confirmed_parent_country,
+        parent_known=c.parent_known,
+        role=role,
+    )
+
+
+def _weighted_provider_mean(domain: str, sector: str, endpoints: list[Connection]) -> float | None:
+    """Deduplicate by legal operator and weight providers by their highest functional risk role."""
+    by_provider: dict[str, list[tuple[float, float]]] = defaultdict(list)
     for c in endpoints:
-        if c.category is not None:
-            by_provider[provider_key(c)].append(WEIGHTS[c.category])
+        role = role_of(domain, c)
+        coherent = assess_coherence(
+            domain,
+            sector,
+            physical_country=c.country,
+            parent_country=c.confirmed_parent_country,
+            parent_known=c.parent_known,
+            role=role,
+        )
+        val = endpoint_score(
+            physical_country=c.country,
+            parent_country=c.confirmed_parent_country,
+            parent_known=c.parent_known,
+            role=role,
+            coherent=coherent,
+        )
+        if val is not None:
+            by_provider[provider_key(c)].append((val, ROLE_RISK_WEIGHT[role]))
     if not by_provider:
         return None
-    means = [sum(scores) / len(scores) for scores in by_provider.values()]
-    return sum(means) / len(means)
+
+    weighted_sum = 0.0
+    total_weight = 0.0
+    for items in by_provider.values():
+        mean_val = sum(v for v, _ in items) / len(items)
+        provider_weight = max(w for _, w in items)
+        weighted_sum += mean_val * provider_weight
+        total_weight += provider_weight
+    return weighted_sum / total_weight if total_weight > 0 else None
 
 
-def domain_score(domain: str, pre_connections: list[Connection]) -> int | None:
-    """50% own servers + 50% average across unique third-party companies (0-100).
+def _coherence_note(domain: str, sector: str, fp: list[Connection], tp: list[Connection]) -> str:
+    eu_site = is_eu_targeted_domain(domain, sector)
+    adequate = sum(1 for c in fp + tp if is_gdpr_adequate(c.country))
+    incoherent_fp = any(not coherence_of(domain, sector, c) for c in fp)
+    coherent_non_eu_fp = any(
+        c.country and not is_eea(c.country) and coherence_of(domain, sector, c) for c in fp
+    )
+    if incoherent_fp and eu_site:
+        return "European site hosting core servers outside EEA/GDPR-adequate jurisdictions."
+    if coherent_non_eu_fp and not eu_site:
+        return "Global/non-EU native site hosted coherently in its home jurisdiction."
+    if adequate > 0:
+        return f"Includes {adequate} endpoint(s) in GDPR Art. 45 adequate countries."
+    return "Servers align with European data-residency expectations."
 
-    Falls back to 100% own servers when no third party has a city-level location, or 100%
-    third parties when the site's own server has no city-level location.
-    """
+
+def domain_score_pillars(
+    domain: str,
+    pre_connections: list[Connection],
+    *,
+    sector: str = "Other",
+    post_connections: list[Connection] | None = None,
+    reject_outcome: RejectOutcome = "not_attempted",
+) -> ScorePillars | None:
+    """Compute the 3-pillar score (35% Own Infra + 40% Third Parties + 25% Consent)."""
     located = [c for c in pre_connections if c.located and c.category is not None]
     if not located:
         return None
-    fp = _provider_mean([c for c in located if is_first_party(c.host, domain)])
-    tp = _provider_mean([c for c in located if not is_first_party(c.host, domain)])
-    if fp is not None and tp is not None:
-        return round(100 * (0.5 * fp + 0.5 * tp))
-    only = fp if fp is not None else tp
-    return round(100 * only) if only is not None else None
+
+    fp_located = [c for c in located if is_first_party(c.host, domain)]
+    tp_located = [c for c in located if not is_first_party(c.host, domain)]
+    fp_mean = _weighted_provider_mean(domain, sector, fp_located)
+    tp_mean = _weighted_provider_mean(domain, sector, tp_located)
+
+    # Consent & cookie pillar (25% of total score)
+    pre_tp = [c for c in pre_connections if not is_first_party(c.host, domain)]
+    pre_cookie_hosts = {c.host for c in pre_tp if c.cookies > 0}
+    pre_tp_roles = {c.host: role_of(domain, c) for c in pre_tp}
+    has_trackers = any(r == "analytics_tracker" for r in pre_tp_roles.values())
+
+    persisting_hosts: set[str] = set()
+    if reject_outcome == "clicked" and post_connections is not None:
+        post_tp_hosts = {c.host for c in post_connections if not is_first_party(c.host, domain)}
+        persisting_hosts = set(pre_tp_roles) & post_tp_hosts
+
+    persisting_trackers = sum(
+        1 for h in persisting_hosts if pre_tp_roles.get(h) == "analytics_tracker"
+    )
+    consent = consent_pillar_score(
+        pre_cookie_third_parties=len(pre_cookie_hosts),
+        reject_outcome=reject_outcome,
+        persisting_third_parties=len(persisting_hosts),
+        persisting_trackers=persisting_trackers,
+        has_third_party_trackers=has_trackers,
+    )
+
+    if fp_mean is not None and tp_mean is not None:
+        raw = 0.35 * fp_mean + 0.40 * tp_mean + 0.25 * consent
+    elif fp_mean is not None:
+        raw = 0.75 * fp_mean + 0.25 * consent
+    elif tp_mean is not None:
+        raw = 0.75 * tp_mean + 0.25 * consent
+    else:
+        return None
+
+    adequate_count = sum(1 for c in located if is_gdpr_adequate(c.country))
+    return ScorePillars(
+        total=round(100 * max(0.0, min(1.0, raw))),
+        infrastructure=round(100 * fp_mean) if fp_mean is not None else None,
+        third_parties=round(100 * tp_mean) if tp_mean is not None else None,
+        consent=round(100 * consent),
+        gdpr_adequate_endpoints=adequate_count,
+        coherence_note=_coherence_note(domain, sector, fp_located, tp_located),
+    )
+
+
+def domain_score(
+    domain: str,
+    pre_connections: list[Connection],
+    *,
+    sector: str = "Other",
+    post_connections: list[Connection] | None = None,
+    reject_outcome: RejectOutcome = "not_attempted",
+) -> int | None:
+    """0-100 calibrated sovereignty & privacy score, or None when nothing is located."""
+    pillars = domain_score_pillars(
+        domain,
+        pre_connections,
+        sector=sector,
+        post_connections=post_connections,
+        reject_outcome=reject_outcome,
+    )
+    return pillars.total if pillars is not None else None
 
 
 @dataclass(frozen=True, slots=True)
@@ -133,6 +283,11 @@ class DomainAnalysis:
     unlocated: int
     approximate: int  # located to country level only: shown, not scored
     unresolved_parents: int
+    infrastructure_score: int | None = None
+    third_party_score: int | None = None
+    consent_score: int | None = None
+    gdpr_adequate_endpoints: int = 0
+    coherence_note: str | None = None
     incomplete: list[str] = field(default_factory=list)
 
 
@@ -147,7 +302,14 @@ def analyse(
     pre = [c for c in connections if c.phase == "pre_consent"]
     post = [c for c in connections if c.phase == "post_reject"]
     located = [c for c in pre if c.located]
-    value = domain_score(domain, pre)
+    pillars = domain_score_pillars(
+        domain,
+        pre,
+        sector=sector,
+        post_connections=post,
+        reject_outcome=reject_outcome,
+    )
+    value = pillars.total if pillars is not None else None
     sh = shares((c.country, c.confirmed_parent_country) for c in located)
 
     third_pre = {c.host for c in pre if not is_first_party(c.host, domain)}
@@ -185,6 +347,11 @@ def analyse(
         unlocated=unlocated,
         approximate=approximate,
         unresolved_parents=unresolved,
+        infrastructure_score=pillars.infrastructure if pillars else None,
+        third_party_score=pillars.third_parties if pillars else None,
+        consent_score=pillars.consent if pillars else None,
+        gdpr_adequate_endpoints=pillars.gdpr_adequate_endpoints if pillars else 0,
+        coherence_note=pillars.coherence_note if pillars else None,
         incomplete=incomplete,
     )
 
@@ -223,10 +390,13 @@ __all__ = [
     "Connection",
     "DomainAnalysis",
     "analyse",
+    "coherence_of",
     "domain_score",
+    "domain_score_pillars",
     "group_by_sector",
     "is_eea",
     "is_first_party",
     "origin_coords_of",
     "origin_of",
+    "role_of",
 ]

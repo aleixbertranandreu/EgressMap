@@ -250,3 +250,104 @@ async def test_gleif_sends_name_filter_parameter():
     assert route.calls[0].request.headers["accept"] == "application/vnd.api+json"
     with pytest.raises(KeyError):
         params["filter[fulltext]"]
+
+
+@respx.mock
+async def test_ripestat_rdns_and_geoloc_refinement_endpoints():
+    from app.clients.ripestat import parse_geoloc, parse_rdns
+
+    rdns_payload = {"status": "ok", "data": {"result": ["mad07s25-in-f14.1e100.net"]}}
+    geoloc_payload = {
+        "status": "ok",
+        "data": {
+            "locations": [
+                {
+                    "country": "US",
+                    "city": "",
+                    "latitude": 37.7,
+                    "longitude": -97.8,
+                    "covered_percentage": 100,
+                },
+                {
+                    "country": "DE",
+                    "city": "Frankfurt",
+                    "latitude": 50.11,
+                    "longitude": 8.68,
+                    "covered_percentage": 60,
+                },
+            ]
+        },
+    }
+    fix = parse_rdns(rdns_payload)
+    assert fix is not None and (fix.country, fix.city, fix.code) == ("ES", "Madrid", "MAD")
+    assert parse_geoloc(geoloc_payload)[:2] == ("DE", "Frankfurt")
+
+    respx.get("https://stat.ripe.net/data/reverse-dns-ip/data.json").mock(
+        return_value=httpx.Response(200, json=rdns_payload)
+    )
+    respx.get("https://stat.ripe.net/data/geoloc/data.json").mock(
+        return_value=httpx.Response(200, json=geoloc_payload)
+    )
+    client = ripe()
+    assert (await client.lookup_rdns("142.250.200.14")) == fix
+    assert (await client.lookup_geoloc("104.18.1.1"))[:2] == ("DE", "Frankfurt")
+
+
+def test_resolve_observation_geo_priority_and_rtt_guard():
+    from app.clients.ripestat import IpInfo
+    from app.etl.ripestat import resolve_observation_geo
+    from app.probe.geo_hints import GeoFix
+
+    us_anycast = IpInfo("104.18.1.1", 13335, "104.18.0.0/16", "US", "San Francisco", 37.77, -122.42)
+
+    # 1. Live CDN PoP header wins over misleading MaxMind US anycast
+    country, city, _, _, src = resolve_observation_geo(us_anycast, edge_pop="MAD", rtt_ms=9.2)
+    assert (country, city, src) == ("ES", "Madrid", "cdn_pop")
+
+    # 2. rDNS PTR wins over MaxMind when no CDN PoP header is present
+    rdns = GeoFix("ES", "Madrid", 40.4168, -3.7038, "MAD")
+    country, city, _, _, src = resolve_observation_geo(us_anycast, rtt_ms=11.0, rdns_fix=rdns)
+    assert (country, city, src) == ("ES", "Madrid", "rdns")
+
+    # 3. RIPEstat /geoloc wins when MaxMind contradicts RTT and rDNS is unavailable
+    country, city, _, _, src = resolve_observation_geo(
+        us_anycast, rtt_ms=14.0, geoloc_fix=("DE", "Frankfurt", 50.11, 8.68)
+    )
+    assert (country, city, src) == ("DE", "Frankfurt", "ripestat_geoloc")
+
+    # 4. Speed-of-light RTT guard rejects impossible US claim when <50ms and no other fix exists
+    country, city, _, _, src = resolve_observation_geo(us_anycast, rtt_ms=12.0)
+    assert (country, city, src) == (None, None, "anycast_rtt")
+
+    # 5. Real transatlantic RTT (>=50ms) accepts MaxMind city normally
+    country, city, _, _, src = resolve_observation_geo(us_anycast, rtt_ms=112.0)
+    assert (country, city, src) == ("US", "San Francisco", "maxmind_city")
+
+
+@respx.mock
+async def test_gleif_extracts_headquarters_city_and_region():
+    parent = {
+        "id": "5493006MHB84DD0ZWV18",
+        "attributes": {
+            "entity": {
+                "legalName": {"name": "ALPHABET INC."},
+                "jurisdiction": "US-DE",
+                "headquartersAddress": {
+                    "city": "Mountain View",
+                    "region": "US-CA",
+                    "country": "US",
+                },
+                "legalAddress": {"city": "Wilmington", "region": "US-DE", "country": "US"},
+                "status": "ACTIVE",
+            },
+            "registration": {"status": "ISSUED"},
+        },
+    }
+    respx.get("https://api.gleif.org/api/v1/lei-records").mock(
+        return_value=httpx.Response(200, json={"data": [record("7ZW8", "GOOGLE LLC")]})
+    )
+    respx.get("https://api.gleif.org/api/v1/lei-records/7ZW8/ultimate-parent").mock(
+        return_value=httpx.Response(200, json={"data": parent})
+    )
+    r = await gleif().resolve("Google LLC")
+    assert (r.parent_country, r.parent_city, r.parent_region) == ("US", "Mountain View", "US-CA")

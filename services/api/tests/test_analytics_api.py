@@ -40,7 +40,8 @@ async def data(live_app):
                 GleifEntity(holder_key="euhost - euro host gmbh", match="exact", lei="L" * 20,
                             parent_name="EURO HOST GMBH", parent_country="DE"),
                 GleifEntity(holder_key="bigcloud - big cloud inc", match="exact",
-                            parent_name="BIG CLOUD INC", parent_country="US"),
+                            parent_name="BIG CLOUD INC", parent_country="US",
+                            parent_city="Seattle", parent_region="US-WA"),
             ]
         )  # fmt: skip
         await db.flush()
@@ -82,8 +83,10 @@ async def test_empty_platform_reports_no_data_honestly(live_app, api):
 async def test_summary_counts_only_scanned_domains(data, api):
     body = (await api.get("/analytics/summary")).json()
     assert (body["totalDomains"], body["scannedDomains"]) == (3, 2)
-    # good.es = 100; bad.com = (0 + 1 + 0.5?) -> FR endpoint has a US... parent DE => sovereign
-    assert body["avgScore"] == round((100 + round(100 * (0 + 1) / 2)) / 2)
+    # good.es = 100 (EU sovereign + clean consent);
+    # bad.com = 35% * 0.55 (coherent US native first-party) + 40% * 1.0 (EU third party)
+    #           + 25% * 0.60 (pre-consent cookies + post-reject persistence) = 74
+    assert body["avgScore"] == round((100 + 74) / 2)
     assert body["stale"] is False and body["dataAgeSeconds"] < 60
     assert "ripestat" in body["incompleteSources"]  # mystery.net could not be located
 
@@ -126,8 +129,11 @@ async def test_dossier_has_arcs_breakdown_and_only_located_connections(data, api
     assert d["breakdown"]["formula"]
     assert d["incompleteSources"] == ["ripestat"]
     assert {a["precision"] for a in d["arcs"]} == {"city"}
-    assert us["ownerCountry"] == "US" and us["ownerCoordsApproximate"] is True
-    assert us["ownerCoords"] is not None
+    assert us["ownerCountry"] == "US" and us["ownerCity"] == "Seattle"
+    assert us["ownerCoords"] == [-122.3321, 47.6062] and us["ownerCoordsApproximate"] is False
+    assert d["breakdown"]["infrastructureScore"] == 55
+    assert d["breakdown"]["thirdPartyScore"] == 100
+    assert d["breakdown"]["consentScore"] == 60
     assert [u["host"] for u in d["unlocated"]] == ["mystery.net"]  # reported, not hidden
 
 

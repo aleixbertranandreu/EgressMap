@@ -24,12 +24,27 @@ class Resolution:
     parent_lei: str | None = None
     parent_name: str | None = None
     parent_country: str | None = None
+    parent_city: str | None = None
+    parent_region: str | None = None
 
 
 def _country(entity: dict[str, Any]) -> str | None:
     """Legal jurisdiction (e.g. 'US-DE' -> 'US'); falls back to the registered-address country."""
     jurisdiction = entity.get("jurisdiction") or (entity.get("legalAddress") or {}).get("country")
     return jurisdiction.split("-")[0].upper() if jurisdiction else None
+
+
+def _hq_city_region(entity: dict[str, Any]) -> tuple[str | None, str | None]:
+    """Extract real headquarters city and ISO region (e.g. 'Mountain View', 'US-CA') from GLEIF."""
+    hq = entity.get("headquartersAddress") or {}
+    legal = entity.get("legalAddress") or {}
+    city = (hq.get("city") or legal.get("city") or "").strip() or None
+    region = (
+        hq.get("region") or legal.get("region") or entity.get("jurisdiction") or ""
+    ).strip().upper() or None
+    if region and "-" not in region:
+        region = None  # Keep only ISO-3166-2 subdivisions like US-CA, DE-HE, ES-MD
+    return city, region
 
 
 def pick_exact(records: list[dict[str, Any]], legal_name: str) -> dict[str, Any] | None:
@@ -68,7 +83,13 @@ class GleifClient:
             return Resolution(match="unresolved")
         entity = record["attributes"]["entity"]
         lei, name = record["id"], entity["legalName"]["name"]
-        parent_lei, parent_name, parent_country = await self._ultimate_parent(lei, entity, name)
+        (
+            parent_lei,
+            parent_name,
+            parent_country,
+            parent_city,
+            parent_region,
+        ) = await self._ultimate_parent(lei, entity, name)
         return Resolution(
             match="alias" if via_alias else "exact",
             lei=lei,
@@ -76,18 +97,22 @@ class GleifClient:
             parent_lei=parent_lei,
             parent_name=parent_name,
             parent_country=parent_country,
+            parent_city=parent_city,
+            parent_region=parent_region,
         )
 
     async def _ultimate_parent(
         self, lei: str, entity: dict[str, Any], name: str
-    ) -> tuple[str, str, str | None]:
+    ) -> tuple[str, str, str | None, str | None, str | None]:
         """404 means GLEIF reports no consolidating parent: the entity is its own top."""
         try:
             payload = await self._http.get_json(f"/lei-records/{lei}/ultimate-parent")
         except UpstreamError as exc:
             if exc.status == 404:
-                return lei, name, _country(entity)
+                city, region = _hq_city_region(entity)
+                return lei, name, _country(entity), city, region
             raise
         parent = payload["data"]
         p_entity = parent["attributes"]["entity"]
-        return parent["id"], p_entity["legalName"]["name"], _country(p_entity)
+        city, region = _hq_city_region(p_entity)
+        return parent["id"], p_entity["legalName"]["name"], _country(p_entity), city, region
