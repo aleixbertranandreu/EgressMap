@@ -1,40 +1,37 @@
-"""Classification and the sovereignty score. Pure functions, no I/O.
+"""Classification and multi-pillar sovereignty & privacy scoring. Pure functions, no I/O.
 
-The score is a *proportion*, so every point can be traced to observed connections:
+The calibrated 0-100 score blends three transparent pillars:
 
-    score = 100 × Σ weight(category) / N      over connection endpoints (host, IP) seen
-                                               before any consent, with a known location
+    1. Own Infrastructure (35%) — physical location (RIPEstat/PoP/rDNS) × legal parent (GLEIF)
+       with GDPR Art. 45 adequacy recognition and origin coherence.
+    2. Third-Party Ecosystem (40%) — deduplicated by legal operator and weighted by functional role
+       (cookieless CDN/infrastructure vs. adtech/cookie trackers), jurisdiction tier, and coherence.
+    3. Consent & Cookie Hygiene (25%) — measured directly from pre-consent third-party cookies
+       and whether third parties still receive data after clicking "Reject all".
 
-    weight: EU_SOVEREIGN = 1.0        server in the EEA and ultimate parent confirmed in the EEA
-            EU_EDGE_US_PARENT = 0.5   server in the EEA, parent confirmed outside the EEA
-            EU_EDGE_UNCONFIRMED = 0.5 server in the EEA, parent not resolved (no claim either way)
-            NON_EU_DIRECT = 0.0       server outside the EEA
-
-Endpoints whose location could not be determined are excluded and reported as incomplete data
-instead of being guessed. That includes country-only fixes (no city): geolocation databases fall
-back to the registered country of the IP block there, which is where the owner is, not where the
-server is, so such an endpoint is counted as "approximate" and left out of the score.
-
-Consent behaviour is *not* folded into the score: it is reported as its
-own measured quantity (third parties that persist after "Reject all").
+When a site has no located third parties, Own Infrastructure scales to 75% (+ 25% Consent).
+Endpoints with only a country-level MaxMind fallback (no city, no PoP, no rDNS) or rejected by
+the speed-of-light RTT guard are reported as incomplete rather than guessed.
 """
 
 from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Literal
 
-from app.domain.regions import is_eea
+from app.domain.regions import is_eea, is_gdpr_adequate, jurisdiction_tier
+from app.domain.reputation import ServiceRole
 
 Category = Literal["EU_SOVEREIGN", "EU_EDGE_US_PARENT", "EU_EDGE_UNCONFIRMED", "NON_EU_DIRECT"]
-# The UI scale is S..F; "S" is the top bucket (early drafts called it "A+").
 Grade = Literal["S", "A", "B", "C", "D", "F"]
 
+# Base weights kept for direct category-only proportion helper (`sovereignty_score`).
 WEIGHTS: dict[Category, float] = {
     "EU_SOVEREIGN": 1.0,
-    "EU_EDGE_US_PARENT": 0.5,
-    "EU_EDGE_UNCONFIRMED": 0.5,
+    "EU_EDGE_UNCONFIRMED": 0.78,
+    "EU_EDGE_US_PARENT": 0.55,
     "NON_EU_DIRECT": 0.0,
 }
+
 GRADE_THRESHOLDS: tuple[tuple[int, Grade], ...] = (
     (95, "S"),
     (85, "A"),
@@ -45,11 +42,10 @@ GRADE_THRESHOLDS: tuple[tuple[int, Grade], ...] = (
 
 
 def classify(physical_country: str | None, parent_country: str | None) -> Category | None:
-    """Physical server location (RIPEstat) × legal jurisdiction of the ultimate parent (GLEIF).
+    """Physical server location × legal jurisdiction of the ultimate parent (GLEIF).
 
     Returns None when the server location is unknown: no claim is made. `parent_country` must be
-    None unless GLEIF confirmed it. An unresolved parent with an EEA server is neither sovereign
-    nor "US-controlled": it is its own category, so no claim is made without evidence.
+    None unless GLEIF confirmed it.
     """
     if not physical_country:
         return None
@@ -60,8 +56,104 @@ def classify(physical_country: str | None, parent_country: str | None) -> Catego
     return "EU_SOVEREIGN" if is_eea(parent_country) else "EU_EDGE_US_PARENT"
 
 
+def endpoint_score(
+    *,
+    physical_country: str | None,
+    parent_country: str | None,
+    parent_known: bool,
+    role: ServiceRole,
+    coherent: bool,
+) -> float | None:
+    """Calibrated 0.0-1.0 score for a single city-located endpoint.
+
+    Distinguishes:
+    - EEA direct GDPR scope (1.00 when parent is also EEA)
+    - GDPR Art. 45 adequacy countries (CH, GB, CA, JP, KR, NZ, ...) — never collapsed to 0.0
+    - Unconfirmed owner on an EEA server (0.78 neutral presumption vs. confirmed CLOUD Act)
+    - Functional role & coherence (cookieless CDN / coherent native host vs. adtech tracker)
+    """
+    if not physical_country:
+        return None
+
+    phys_tier = jurisdiction_tier(physical_country)
+    parent_cc = parent_country if parent_known else None
+
+    if phys_tier == "eea":
+        if parent_cc is None:
+            return 0.78
+        if is_eea(parent_cc):
+            return 1.00
+        if is_gdpr_adequate(parent_cc):
+            return 0.88
+        if role == "public_academic":
+            return 0.80
+        if role == "cdn_infra":
+            return 0.62
+        if role == "analytics_tracker":
+            return 0.35
+        return 0.50
+
+    if phys_tier == "gdpr_adequate":
+        if parent_cc is None:
+            return 0.75
+        if is_eea(parent_cc) or is_gdpr_adequate(parent_cc):
+            return 0.85
+        if role == "analytics_tracker":
+            return 0.40
+        if role in ("first_party", "cdn_infra", "public_academic"):
+            return 0.65
+        return 0.55
+
+    if phys_tier == "transfer_framework":  # US (DPF + CLOUD Act risk)
+        if role == "first_party":
+            return 0.55 if coherent else 0.20
+        if role == "public_academic":
+            return 0.65
+        if role == "cdn_infra":
+            return 0.42
+        if role == "analytics_tracker":
+            return 0.10
+        return 0.25
+
+    # Third country without GDPR adequacy decision
+    if role == "first_party":
+        return 0.40 if coherent else 0.10
+    if role == "public_academic":
+        return 0.55
+    if role == "cdn_infra":
+        return 0.25
+    if role == "analytics_tracker":
+        return 0.00
+    return 0.12
+
+
+def consent_pillar_score(
+    *,
+    pre_cookie_third_parties: int,
+    reject_outcome: str,
+    persisting_third_parties: int,
+    persisting_trackers: int,
+    has_third_party_trackers: bool,
+) -> float:
+    """0.0-1.0 score measuring real consent & cookie compliance."""
+    score = 1.0
+    score -= 0.12 * pre_cookie_third_parties
+
+    if reject_outcome == "clicked":
+        non_tracker_persisting = max(0, persisting_third_parties - persisting_trackers)
+        score -= 0.18 * non_tracker_persisting
+        score -= 0.28 * persisting_trackers
+    elif reject_outcome == "failed" and has_third_party_trackers:
+        score -= 0.15
+    elif reject_outcome == "no_banner" and pre_cookie_third_parties > 0:
+        # Setting third-party cookies with no consent banner at all
+        score -= 0.15
+
+    return max(0.0, min(1.0, score))
+
+
 def sovereignty_score(categories: Iterable[Category | None]) -> int | None:
-    """0–100, or None when there is nothing located to score."""
+    """Category-only 0-100 baseline proportion, or None when nothing is located."""
     known = [c for c in categories if c is not None]
     if not known:
         return None
@@ -76,8 +168,20 @@ def grade(value: int) -> Grade:
 
 
 @dataclass(frozen=True, slots=True)
+class ScorePillars:
+    """Decomposed 0-100 score across the three audited pillars."""
+
+    total: int
+    infrastructure: int | None
+    third_parties: int | None
+    consent: int
+    gdpr_adequate_endpoints: int
+    coherence_note: str
+
+
+@dataclass(frozen=True, slots=True)
 class Shares:
-    """Percentages over located endpoints (each 0–100, integers)."""
+    """Percentages over located endpoints (each 0-100, integers)."""
 
     physical_eu: int
     legal_eu: int
