@@ -25,12 +25,17 @@ const ARC_COLORS: Record<SovereigntyCategory, [number, number, number]> = {
 
 /** First leg (visitor's PC -> website server): sky-blue so it never blends with data flows. */
 const VIEWER_COLOR: [number, number, number] = [56, 189, 248];
-/** Second leg (edge node -> owner's country): a colour no sovereignty category uses. */
+/** Second leg (edge node -> owner's HQ): a colour no sovereignty category uses. */
 const OWNER_COLOR: [number, number, number] = [20, 184, 166];
+/** GDPR Art. 45 adequate countries (CH, GB, JP, CA, ...): calm mint-teal instead of red. */
+const GDPR_ADEQUATE_COLOR: [number, number, number] = [52, 211, 153];
 /** Country-only contacts: the category is unknown, so they stay neutral. */
 const APPROXIMATE_COLOR: [number, number, number] = [148, 155, 168];
 
 function arcColor(arc: EgressArc): [number, number, number] {
+  if (arc.jurisdictionTier === "gdpr_adequate" && arc.category === "NON_EU_DIRECT") {
+    return GDPR_ADEQUATE_COLOR;
+  }
   return arc.category ? ARC_COLORS[arc.category] : APPROXIMATE_COLOR;
 }
 
@@ -176,6 +181,7 @@ export interface OrbitalGlobeProps {
   interactiveCelestial?: boolean;
   viewportPaddingBottom?: number;
   selectedArcId?: string | null;
+  showAllOwnerLegs?: boolean;
   onSelectArc?: (arc: EgressArc) => void;
   onCenterChange?: (center: [number, number]) => void;
   showAttribution?: boolean;
@@ -203,6 +209,7 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
   interactiveCelestial = false,
   viewportPaddingBottom = 0,
   selectedArcId = null,
+  showAllOwnerLegs = false,
   onSelectArc,
   onCenterChange,
   showAttribution = true,
@@ -236,7 +243,14 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
   const [hoverInfo, setHoverInfo] = useState<HoverState | null>(null);
   const [mapReady, setMapReady] = useState(false);
 
-  const ownerArcs = useMemo(() => allArcs.filter(hasOwnerLeg), [allArcs]);
+  const ownerArcs = useMemo(
+    () =>
+      allArcs.filter(
+        (arc): arc is EgressArc & { ownerCoords: [number, number] } =>
+          hasOwnerLeg(arc) && (showAllOwnerLegs || arc.id === selectedArcId),
+      ),
+    [allArcs, showAllOwnerLegs, selectedArcId],
+  );
 
   const viewerLegs = useMemo<ViewerLeg[]>(() => {
     if (!viewer) return [];
@@ -293,22 +307,25 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
         });
       }
 
-      if (hasOwnerLeg(arc)) {
+      if (hasOwnerLeg(arc) && (showAllOwnerLegs || arc.id === selectedArcId)) {
         const ownerKey = `owner:${arc.ownerCoords[0].toFixed(2)},${arc.ownerCoords[1].toFixed(2)}`;
         if (!byKey.has(ownerKey)) {
+          const hqPlace = arc.ownerCity
+            ? `${arc.ownerCity}, ${arc.ownerCountry}`
+            : (arc.ownerCountry ?? "");
           byKey.set(ownerKey, {
             id: ownerKey,
             coords: arc.ownerCoords,
             color: OWNER_COLOR,
             radius: 90000,
-            label: `${arc.legalParent ?? arc.ownerCountry} (approximate headquarters)`,
+            label: `${arc.legalParent ?? hqPlace} (${arc.ownerCoordsApproximate ? "approx. HQ" : hqPlace})`,
           });
         }
       }
     }
 
     return Array.from(byKey.values());
-  }, [allArcs, selectedArcId, viewer]);
+  }, [allArcs, selectedArcId, showAllOwnerLegs, viewer]);
 
   // Mount MapLibre WebGL Globe ONCE for the lifetime of this component — never recreated on parent updates
   useEffect(() => {
@@ -701,6 +718,8 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
                   <span className="text-white/90">
                     {hoverInfo.arc.physicalCity ? `${hoverInfo.arc.physicalCity}, ` : ""}
                     {hoverInfo.arc.physicalCountry}
+                    {hoverInfo.arc.edgePop ? ` (${hoverInfo.arc.edgePop})` : ""}
+                    {hoverInfo.arc.rttMs != null ? ` · ${Math.round(hoverInfo.arc.rttMs)}ms` : ""}
                     {hoverInfo.arc.precision === "country" ? " (approximate)" : ""}
                   </span>
                 </p>
@@ -708,7 +727,7 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
                   Owner:{" "}
                   <span className="text-white/90">
                     {hoverInfo.arc.legalParent
-                      ? `${hoverInfo.arc.legalParent} (${hoverInfo.arc.legalJurisdiction})`
+                      ? `${hoverInfo.arc.legalParent} (${hoverInfo.arc.ownerCity ? `${hoverInfo.arc.ownerCity}, ` : ""}${hoverInfo.arc.legalJurisdiction})`
                       : "Not confirmed"}
                   </span>
                 </p>

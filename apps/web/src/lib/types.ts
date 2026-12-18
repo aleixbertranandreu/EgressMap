@@ -18,6 +18,15 @@ export interface DataMeta {
 
 export type RejectOutcome = "clicked" | "no_banner" | "failed" | "not_attempted";
 
+export type JurisdictionTier = "eea" | "gdpr_adequate" | "transfer_framework" | "third_country";
+
+export type ServiceRole =
+  | "first_party"
+  | "public_academic"
+  | "cdn_infra"
+  | "analytics_tracker"
+  | "third_party";
+
 export interface EgressArc {
   id: string;
   sourceDomain: string;
@@ -32,8 +41,13 @@ export interface EgressArc {
   physicalCountry: string;
   /** "city": drawn at the server. "country": drawn at the country centre (approximate). */
   precision: "city" | "country";
+  geoSource?: string | null;
+  rttMs?: number | null;
+  edgePop?: string | null;
   ownerCountry: string | null;
-  /** Centre of the owner's country, not its real headquarters. */
+  ownerCity?: string | null;
+  ownerRegion?: string | null;
+  /** Real GLEIF HQ city/region coords when available, else country centroid. */
   ownerCoords: [number, number] | null;
   ownerCoordsApproximate: boolean;
   legalParent: string | null;
@@ -41,6 +55,9 @@ export interface EgressArc {
   lei: string | null;
   /** null when only the country is known: reported, never classified. */
   category: SovereigntyCategory | null;
+  jurisdictionTier?: JurisdictionTier | null;
+  serviceRole?: ServiceRole | null;
+  coherent?: boolean;
   requests: number;
   cookiesSet: number;
   jsInitiator: string | null;
@@ -56,6 +73,11 @@ export interface ScoreBreakdown {
   unlocatedEndpoints: number;
   /** Located to country level only (not scored: it says where the owner is registered). */
   approximateEndpoints: number;
+  gdprAdequateEndpoints?: number;
+  infrastructureScore?: number | null;
+  thirdPartyScore?: number | null;
+  consentScore?: number | null;
+  coherenceNote?: string | null;
   formula: string;
 }
 
