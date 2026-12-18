@@ -9,7 +9,6 @@ import {
   tableFeatures,
   useTable,
 } from "@tanstack/react-table";
-import { ArrowUpDown, Download, Search } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { GradeBadge } from "@/components/ui/grade-scale";
@@ -217,17 +216,14 @@ export function DomainsTable({
         </div>
 
         <div className="flex flex-wrap items-center gap-3 text-xs">
-          <div className="relative">
-            <Search className="pointer-events-none absolute top-1/2 left-0 size-3.5 -translate-y-1/2 text-muted" />
-            <input
-              type="search"
-              value={searchFilter}
-              onChange={(e) => setSearchFilter(e.target.value)}
-              placeholder="Filter domain…"
-              aria-label="Filter domain"
-              className="w-36 border-b border-border bg-transparent py-0.5 pl-5 font-mono text-xs text-ink placeholder:font-sans placeholder:text-muted/80 focus:border-ink focus:outline-none"
-            />
-          </div>
+          <input
+            type="search"
+            value={searchFilter}
+            onChange={(e) => setSearchFilter(e.target.value)}
+            placeholder="Filter domain…"
+            aria-label="Filter domain"
+            className="w-36 border-b border-border bg-transparent py-0.5 font-mono text-xs text-ink placeholder:font-sans placeholder:text-muted/80 focus:border-ink focus:outline-none"
+          />
 
           <select
             aria-label="Filter by sector"
@@ -255,10 +251,9 @@ export function DomainsTable({
           <button
             type="button"
             onClick={exportCsv}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-[4px] border border-border-strong px-2 py-0.5 text-xs font-medium text-ink transition-colors hover:border-ink"
+            className="cursor-pointer rounded-[4px] border border-border-strong px-2.5 py-0.5 text-xs font-medium text-ink transition-colors hover:border-ink"
           >
-            <Download className="size-3" />
-            CSV
+            Export CSV
           </button>
         </div>
       </div>
@@ -270,6 +265,7 @@ export function DomainsTable({
               <tr key={headerGroup.id} className="border-b border-border text-[11px] text-muted">
                 {headerGroup.headers.map((header) => {
                   const isNumeric = NUMERIC_COLUMNS.has(header.column.id);
+                  const sorted = header.column.getIsSorted();
                   return (
                     <th
                       key={header.id}
@@ -283,11 +279,16 @@ export function DomainsTable({
                         onClick={header.column.getToggleSortingHandler()}
                         className={cn(
                           "inline-flex cursor-pointer items-center gap-1 transition-colors hover:text-ink",
+                          sorted && "text-ink",
                           isNumeric && "flex-row-reverse",
                         )}
                       >
                         <table.FlexRender header={header} />
-                        <ArrowUpDown className="size-3 opacity-55" />
+                        {sorted ? (
+                          <span aria-hidden="true" className="font-mono text-[10px]">
+                            {sorted === "asc" ? "↑" : "↓"}
+                          </span>
+                        ) : null}
                       </button>
                     </th>
                   );

@@ -1,6 +1,5 @@
 "use client";
 
-import { ArrowRight, Pause, Play, Sparkles } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -121,7 +120,6 @@ export function OrbitalLanding() {
               : "text-white/60 hover:text-white focus-visible:outline-white",
           )}
         >
-          {orbiting ? <Pause className="size-3" /> : <Play className="size-3" />}
           {orbiting ? "Orbiting" : "Paused"}
         </button>
 
@@ -136,8 +134,7 @@ export function OrbitalLanding() {
               : "text-white/60 hover:text-white focus-visible:outline-white",
           )}
         >
-          <Sparkles className="size-3" />
-          {showArcs ? "Hide flows" : `Reveal flows${ranked[0] ? ` · ${ranked[0].domain}` : ""}`}
+          {showArcs ? "Hide flows" : `Show flows${ranked[0] ? ` · ${ranked[0].domain}` : ""}`}
         </button>
       </div>
 
@@ -160,13 +157,8 @@ export function OrbitalLanding() {
         transition={{ duration: 0.4, ease: "easeOut" }}
         className="pointer-events-none absolute inset-x-0 bottom-0 z-20 mx-auto flex max-w-[660px] flex-col items-center px-6 pb-10 text-center sm:pb-14"
       >
-        <p
-          className={cn(
-            "font-mono text-[10.5px] tracking-[0.2em] uppercase",
-            isDay ? "text-[#4c515c]" : "text-white/60",
-          )}
-        >
-          European Data Sovereignty Observatory
+        <p className={cn("text-xs font-medium", isDay ? "text-[#4c515c]" : "text-white/60")}>
+          European web data observatory
         </p>
 
         <h1
@@ -226,14 +218,13 @@ export function OrbitalLanding() {
             <button
               type="submit"
               className={cn(
-                "inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-4 py-2 text-[12.5px] font-medium transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2",
+                "inline-flex shrink-0 cursor-pointer items-center rounded-full px-4 py-2 text-[12.5px] font-medium transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2",
                 isDay
                   ? "bg-[#141413] text-[#f7f6f2] focus-visible:outline-[#141413]"
                   : "bg-white text-[#08101e] focus-visible:outline-white",
               )}
             >
               Trace
-              <ArrowRight className="size-3.5" />
             </button>
           </div>
 

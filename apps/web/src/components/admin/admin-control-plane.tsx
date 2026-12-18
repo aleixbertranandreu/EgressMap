@@ -1,7 +1,6 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Play, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { UsageTelemetryChart } from "@/components/admin/usage-telemetry-chart";
@@ -183,18 +182,16 @@ export function AdminControlPlane() {
                 type="button"
                 disabled={runningSource !== null}
                 onClick={() => triggerEtl("ripestat")}
-                className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-[4px] bg-ink px-3 py-2 text-xs font-medium text-canvas transition-opacity hover:opacity-85 disabled:opacity-45"
+                className="w-full cursor-pointer rounded-[4px] bg-ink px-3 py-2 text-center text-xs font-medium text-canvas transition-opacity hover:opacity-85 disabled:opacity-45"
               >
-                <Play className="size-3.5" />
                 Scan watchlist
               </button>
               <button
                 type="button"
                 disabled={runningSource !== null}
                 onClick={() => triggerEtl("gleif")}
-                className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-[4px] border border-border-strong px-3 py-2 text-xs font-medium text-ink transition-colors hover:border-ink disabled:opacity-45"
+                className="w-full cursor-pointer rounded-[4px] border border-border-strong px-3 py-2 text-center text-xs font-medium text-ink transition-colors hover:border-ink disabled:opacity-45"
               >
-                <Play className="size-3.5" />
                 Resolve legal owners
               </button>
             </div>
@@ -210,24 +207,15 @@ export function AdminControlPlane() {
                       title={svc.detail}
                       className="flex items-center justify-between gap-2"
                     >
-                      <dt className="inline-flex items-center gap-2 text-body">
-                        <span
-                          aria-hidden="true"
-                          className={cn(
-                            "size-1.5 rounded-full",
-                            svc.status === "healthy"
-                              ? "bg-eu-ink"
-                              : svc.status === "degraded"
-                                ? "bg-amber-ink"
-                                : "bg-crimson-ink",
-                          )}
-                        />
-                        {svc.name}
-                      </dt>
+                      <dt className="text-body">{svc.name}</dt>
                       <dd
                         className={cn(
                           "font-mono text-[11px] tabular-nums",
-                          svc.status === "healthy" ? "text-muted" : "text-amber-ink",
+                          svc.status === "healthy"
+                            ? "text-eu-ink"
+                            : svc.status === "degraded"
+                              ? "text-amber-ink"
+                              : "text-crimson-ink",
                         )}
                       >
                         {svc.circuitState ??
@@ -421,9 +409,9 @@ export function AdminControlPlane() {
                           type="button"
                           aria-label={`Soft delete ${user.email}`}
                           onClick={() => softDelete(user)}
-                          className="cursor-pointer p-1 text-muted transition-colors hover:text-crimson-ink"
+                          className="cursor-pointer px-1 py-1 text-xs text-muted transition-colors hover:text-crimson-ink"
                         >
-                          <Trash2 className="size-3.5" />
+                          Remove
                         </button>
                       </div>
                     </div>

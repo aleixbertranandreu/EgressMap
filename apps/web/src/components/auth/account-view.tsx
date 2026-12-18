@@ -1,6 +1,5 @@
 "use client";
 
-import { ArrowLeft, LogOut, Moon, RefreshCw, Sun, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useState } from "react";
@@ -88,11 +87,7 @@ export function AccountView() {
   return (
     <main className="min-h-[calc(100dvh-48px)] bg-canvas">
       <div className="mx-auto max-w-[820px] px-6 pt-10 pb-24">
-        <Link
-          href="/dashboard"
-          className="inline-flex items-center gap-1.5 text-xs text-muted transition-colors hover:text-ink"
-        >
-          <ArrowLeft className="size-3.5" />
+        <Link href="/dashboard" className="text-xs text-muted transition-colors hover:text-ink">
           Back to analytics
         </Link>
 
@@ -139,17 +134,15 @@ export function AccountView() {
                   type="button"
                   disabled={refreshing}
                   onClick={handleRefreshToken}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] border border-border-strong px-3 py-1.5 text-xs text-body transition-colors hover:border-ink hover:text-ink disabled:opacity-40"
+                  className="cursor-pointer rounded-[4px] border border-border-strong px-3 py-1.5 text-xs text-body transition-colors hover:border-ink hover:text-ink disabled:opacity-40"
                 >
-                  <RefreshCw className={cn("size-3.5", refreshing && "animate-spin")} />
-                  Rotate token
+                  {refreshing ? "Rotating…" : "Rotate token"}
                 </button>
                 <button
                   type="button"
                   onClick={handleSignOut}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] border border-border-strong px-3 py-1.5 text-xs text-muted transition-colors hover:border-ink hover:text-ink"
+                  className="cursor-pointer rounded-[4px] border border-border-strong px-3 py-1.5 text-xs text-muted transition-colors hover:border-ink hover:text-ink"
                 >
-                  <LogOut className="size-3.5" />
                   Sign out
                 </button>
               </div>
@@ -165,31 +158,29 @@ export function AccountView() {
                 </p>
               </div>
 
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-5 border-b border-border">
                 <button
                   type="button"
                   onClick={() => setTheme("light")}
                   className={cn(
-                    "inline-flex cursor-pointer items-center gap-2 rounded-[4px] border px-3.5 py-2 text-xs font-medium transition-colors",
+                    "-mb-px cursor-pointer border-b-2 pb-2 text-xs font-medium transition-colors",
                     theme === "light"
-                      ? "border-ink bg-ink text-canvas"
-                      : "border-border-strong text-body hover:border-ink hover:text-ink",
+                      ? "border-ink text-ink"
+                      : "border-transparent text-muted hover:text-ink",
                   )}
                 >
-                  <Sun className="size-3.5" />
                   Day mode
                 </button>
                 <button
                   type="button"
                   onClick={() => setTheme("dark")}
                   className={cn(
-                    "inline-flex cursor-pointer items-center gap-2 rounded-[4px] border px-3.5 py-2 text-xs font-medium transition-colors",
+                    "-mb-px cursor-pointer border-b-2 pb-2 text-xs font-medium transition-colors",
                     theme === "dark"
-                      ? "border-ink bg-ink text-canvas"
-                      : "border-border-strong text-body hover:border-ink hover:text-ink",
+                      ? "border-ink text-ink"
+                      : "border-transparent text-muted hover:text-ink",
                   )}
                 >
-                  <Moon className="size-3.5" />
                   Night mode
                 </button>
               </div>
@@ -294,9 +285,8 @@ export function AccountView() {
                   <button
                     type="button"
                     onClick={() => setConfirmDelete(true)}
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] border border-crimson-border px-3.5 py-1.5 text-xs font-medium text-crimson-ink transition-colors hover:border-crimson-ink"
+                    className="cursor-pointer rounded-[4px] border border-crimson-border px-3.5 py-1.5 text-xs font-medium text-crimson-ink transition-colors hover:border-crimson-ink"
                   >
-                    <Trash2 className="size-3.5" />
                     Deactivate account
                   </button>
                 )}
