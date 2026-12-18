@@ -91,6 +91,8 @@ class GleifEntity(Base):
     parent_lei: Mapped[str | None] = mapped_column(String(20))
     parent_name: Mapped[str | None] = mapped_column(String(256))
     parent_country: Mapped[str | None] = mapped_column(String(2))
+    parent_city: Mapped[str | None] = mapped_column(String(128))
+    parent_region: Mapped[str | None] = mapped_column(String(16))
     updated_at: Mapped[datetime] = _now()
 
 
@@ -143,6 +145,9 @@ class ScanObservation(Base):
     physical_city: Mapped[str | None] = mapped_column(String(128))
     lat: Mapped[float | None] = mapped_column(Float)
     lon: Mapped[float | None] = mapped_column(Float)
+    geo_source: Mapped[str | None] = mapped_column(String(32))
+    rtt_ms: Mapped[float | None] = mapped_column(Float)
+    edge_pop: Mapped[str | None] = mapped_column(String(16))
     requests: Mapped[int] = mapped_column(Integer, nullable=False, server_default="1")
     cookies_set: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
     js_initiator: Mapped[str | None] = mapped_column(Text)
