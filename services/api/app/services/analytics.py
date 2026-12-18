@@ -16,14 +16,16 @@ from app.domain.analysis import (
     DomainAnalysis,
     RejectOutcome,
     analyse,
+    coherence_of,
     domain_score,
     group_by_sector,
     is_first_party,
     origin_coords_of,
     origin_of,
+    role_of,
 )
 from app.domain.labels import build_status, build_summary
-from app.domain.regions import country_centroid
+from app.domain.regions import country_centroid, hq_coords, jurisdiction_tier
 from app.domain.scoring import grade
 from app.repositories import analytics as repo
 from app.schemas.analytics import (
@@ -44,9 +46,10 @@ from app.schemas.analytics import (
 
 SOURCES = ["probe", "ripestat", "gleif"]
 FORMULA = (
-    "50% own servers + 50% average across unique third-party companies "
-    "(100% own servers when no third party has a city-level location); "
-    "weights: EU_SOVEREIGN 1, EU_EDGE_US_PARENT 0.5, EU_EDGE_UNCONFIRMED 0.5, NON_EU_DIRECT 0"
+    "35% own infrastructure + 40% role-weighted third-party companies + 25% consent & cookie "
+    "hygiene (75%/25% when only own servers or third parties are located); recognises GDPR Art. 45 "
+    "adequacy countries, neutral EU unconfirmed owners, cookieless CDN vs. adtech roles, and "
+    "origin coherence."
 )
 
 
@@ -150,16 +153,20 @@ class AnalyticsService:
         )
 
     @staticmethod
-    def _arc(domain: str, src: tuple[float, float] | None, c: Connection) -> EgressArc:
+    def _arc(domain: str, sector: str, src: tuple[float, float] | None, c: Connection) -> EgressArc:
         """One contact. City-resolved contacts sit at the server; country-only contacts sit at the
         country centre and are flagged so the map can draw them as approximate."""
         target = (c.lon, c.lat) if c.precision == "city" else country_centroid(c.country)
         owner_country = c.parent_country if c.parent_known else None
+        owner_city = c.parent_city if c.parent_known else None
+        owner_region = c.parent_region if c.parent_known else None
+        owner_pt, owner_approx = hq_coords(owner_country, owner_region, owner_city)
         category = c.category  # None for country-only fixes: reported, never classified
         if c.precision == "none" or target is None or c.country is None:
             raise ValueError(f"{c.host} has no drawable location")
         if target[0] is None or target[1] is None:
             raise ValueError(f"{c.host} has no coordinates")
+        role = role_of(domain, c)
         return EgressArc(
             id=f"{c.phase}:{c.host}:{c.ip}",
             source_domain=domain,
@@ -173,13 +180,21 @@ class AnalyticsService:
             physical_city=c.city if c.precision == "city" else None,
             physical_country=c.country,
             precision=c.precision,
+            geo_source=c.geo_source,
+            rtt_ms=c.rtt_ms,
+            edge_pop=c.edge_pop,
             owner_country=owner_country,
-            owner_coords=country_centroid(owner_country),
-            owner_coords_approximate=True,
+            owner_city=owner_city,
+            owner_region=owner_region,
+            owner_coords=owner_pt,
+            owner_coords_approximate=owner_approx,
             legal_parent=c.parent_name if c.parent_known else None,
             legal_jurisdiction=owner_country,
             lei=c.lei if c.parent_known else None,
             category=category,
+            jurisdiction_tier=jurisdiction_tier(c.country),
+            service_role=role,
+            coherent=coherence_of(domain, sector, c),
             requests=c.requests,
             cookies_set=c.cookies,
             js_initiator=c.initiator,
@@ -194,7 +209,7 @@ class AnalyticsService:
         origin = origin_of(domain, connections)
         src = origin_coords_of(origin)
         ordered = sorted(connections, key=lambda c: (c.phase, -c.requests, c.host))
-        arcs = [self._arc(domain, src, c) for c in ordered if c.precision != "none"]
+        arcs = [self._arc(domain, a.sector, src, c) for c in ordered if c.precision != "none"]
         unlocated = [
             UnlocatedEndpoint(phase=c.phase, host=c.host, ip=c.ip, requests=c.requests)
             for c in ordered
@@ -219,6 +234,11 @@ class AnalyticsService:
                 non_eu_direct=pre_cats.count("NON_EU_DIRECT"),
                 unlocated_endpoints=a.unlocated,
                 approximate_endpoints=a.approximate,
+                gdpr_adequate_endpoints=a.gdpr_adequate_endpoints,
+                infrastructure_score=a.infrastructure_score,
+                third_party_score=a.third_party_score,
+                consent_score=a.consent_score,
+                coherence_note=a.coherence_note,
                 formula=FORMULA,
             ),
             cmp_name=a.cmp_name,
@@ -257,9 +277,17 @@ class AnalyticsService:
         analyses, _, _ = await self._load()
         since = date.today() - timedelta(days=days)
         by_day: dict[date, list[tuple[int | None, int, set[int]]]] = defaultdict(list)
-        for (domain, bucket), (_, conns) in (await repo.history(self._db, since)).items():
+        sectors = await repo.watched_domains(self._db)
+        for (domain, bucket), (scan, conns) in (await repo.history(self._db, since)).items():
             pre = [c for c in conns if c.phase == "pre_consent"]
-            value = domain_score(domain, pre)
+            post = [c for c in conns if c.phase == "post_reject"]
+            value = domain_score(
+                domain,
+                pre,
+                sector=sectors.get(domain, "Other"),
+                post_connections=post,
+                reject_outcome=cast(RejectOutcome, scan.reject_outcome),
+            )
             third = {c.host for c in pre if not is_first_party(c.host, domain)}
             by_day[bucket].append((value, len(third), {c.asn for c in pre if c.asn}))
         points = []

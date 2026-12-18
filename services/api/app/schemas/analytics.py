@@ -2,6 +2,8 @@ from datetime import datetime
 from typing import Literal
 
 from app.domain.analysis import Phase, RejectOutcome
+from app.domain.regions import JurisdictionTier
+from app.domain.reputation import ServiceRole
 from app.domain.scoring import Category, Grade
 from app.schemas.base import ApiModel
 
@@ -51,6 +53,11 @@ class ScoreBreakdown(ApiModel):
     unlocated_endpoints: int
     # Located to country level only (MaxMind fallback to the registered country): not scored.
     approximate_endpoints: int
+    gdpr_adequate_endpoints: int = 0
+    infrastructure_score: int | None = None
+    third_party_score: int | None = None
+    consent_score: int | None = None
+    coherence_note: str | None = None
     formula: str
 
 
@@ -77,13 +84,21 @@ class EgressArc(ApiModel):
     physical_city: str | None
     physical_country: str
     precision: Precision
+    geo_source: str | None = None
+    rtt_ms: float | None = None
+    edge_pop: str | None = None
     owner_country: str | None
+    owner_city: str | None = None
+    owner_region: str | None = None
     owner_coords: tuple[float, float] | None
     owner_coords_approximate: bool
     legal_parent: str | None
     legal_jurisdiction: str | None
     lei: str | None
     category: Category | None  # None when only the country is known
+    jurisdiction_tier: JurisdictionTier | None = None
+    service_role: ServiceRole | None = None
+    coherent: bool = True
     requests: int
     cookies_set: int
     js_initiator: str | None

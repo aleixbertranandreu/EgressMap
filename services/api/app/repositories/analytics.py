@@ -22,12 +22,17 @@ _COLUMNS = (
     ScanObservation.physical_city,
     ScanObservation.lat,
     ScanObservation.lon,
+    ScanObservation.geo_source,
+    ScanObservation.rtt_ms,
+    ScanObservation.edge_pop,
     ScanObservation.requests,
     ScanObservation.cookies_set,
     ScanObservation.js_initiator,
     GleifEntity.lei,
     GleifEntity.parent_name,
     GleifEntity.parent_country,
+    GleifEntity.parent_city,
+    GleifEntity.parent_region,
     GleifEntity.match,
     ScanObservation.scanned_at,
 )
@@ -58,6 +63,11 @@ def _to_connection(row) -> Connection:
         parent_country=row.parent_country,
         gleif_match=row.match,
         scanned_at=row.scanned_at,
+        geo_source=row.geo_source,
+        rtt_ms=row.rtt_ms,
+        edge_pop=row.edge_pop,
+        parent_city=row.parent_city,
+        parent_region=row.parent_region,
     )
 
 
