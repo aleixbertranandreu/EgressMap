@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useDeferredValue, useState } from "react";
 import { DataNotice, FreshnessNotice } from "@/components/ui/data-state";
 import { GradeBadge } from "@/components/ui/grade-scale";
+import { SelectField } from "@/components/ui/select-field";
 import { useAnalyticsDomains, useAnalyticsSummary } from "@/lib/api/hooks";
 import { GRADE_META, GRADES, type SovereigntyGrade, scoreToGrade } from "@/lib/grades";
 import type { DomainSummaryRow, RejectOutcome } from "@/lib/types";
@@ -176,19 +177,16 @@ export function RankingView() {
           spellCheck={false}
           className="w-full rounded-[8px] border border-border bg-subtle px-3 py-2 font-mono text-xs text-ink placeholder:font-sans placeholder:text-muted focus:border-border-strong focus:outline-none sm:w-64"
         />
-        <select
+        <SelectField
+          label="Filter by sector"
           value={sector}
-          onChange={(e) => setSector(e.target.value)}
-          aria-label="Filter by sector"
-          className="cursor-pointer rounded-[8px] border border-border bg-subtle py-2 pr-8 pl-3 text-xs text-ink focus:border-border-strong focus:outline-none"
-        >
-          <option value="all">All sectors</option>
-          {sectors.map((s) => (
-            <option key={s} value={s}>
-              {s}
-            </option>
-          ))}
-        </select>
+          onChange={setSector}
+          options={[
+            { value: "all", label: "All sectors" },
+            ...sectors.map((s) => ({ value: s, label: s })),
+          ]}
+          className="min-w-[150px]"
+        />
         {filtered ? (
           <button
             type="button"

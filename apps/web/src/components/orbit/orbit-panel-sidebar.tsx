@@ -55,6 +55,8 @@ interface OrbitPanelSidebarProps {
   onConsentChange: (next: ConsentFilter) => void;
   onRegionChange: (next: RegionFilter) => void;
   onSelectArc: (arcId: string | null) => void;
+  /** A row under the pointer, highlighted on the globe. */
+  onHoverArc?: (arcId: string | null) => void;
   onToggleAllOwnerLegs: () => void;
   onRunScan: () => void;
   onRetry: () => void;
@@ -95,6 +97,7 @@ export function OrbitPanelSidebar({
   onConsentChange,
   onRegionChange,
   onSelectArc,
+  onHoverArc,
   onToggleAllOwnerLegs,
   onRunScan,
   onRetry,
@@ -440,6 +443,10 @@ export function OrbitPanelSidebar({
                     type="button"
                     aria-expanded={isSelected}
                     onClick={() => onSelectArc(isSelected ? null : arc.id)}
+                    onMouseEnter={() => onHoverArc?.(arc.id)}
+                    onMouseLeave={() => onHoverArc?.(null)}
+                    onFocus={() => onHoverArc?.(arc.id)}
+                    onBlur={() => onHoverArc?.(null)}
                     className={cn(
                       "grid w-full cursor-pointer grid-cols-[36px_minmax(0,1fr)_auto] items-center gap-3 px-5 py-3 text-left transition-colors hover:bg-subtle/75",
                       isSelected && "bg-subtle",

@@ -1,7 +1,15 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { type FormEvent, type KeyboardEvent, useCallback, useMemo, useRef, useState } from "react";
+import {
+  type FormEvent,
+  type KeyboardEvent,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { OrbitalGlobeDynamic } from "@/components/globe/orbital-globe-dynamic";
 import { OrbitPanelSidebar } from "@/components/orbit/orbit-panel-sidebar";
 import { useTheme } from "@/components/providers/theme-provider";
@@ -58,6 +66,30 @@ export function OrbitWorkspace({
   const [searchOpen, setSearchOpen] = useState(false);
   const [activeOption, setActiveOption] = useState(-1);
   const [orbiting, setOrbiting] = useState(true);
+  const [hoveredArcId, setHoveredArcId] = useState<string | null>(null);
+  const [replayToken, setReplayToken] = useState(0);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const selectedArcIdRef = useRef(ws.selectedArcId);
+  selectedArcIdRef.current = ws.selectedArcId;
+  const clearSelectionRef = useRef(() => ws.setSelectedArcId(null));
+  clearSelectionRef.current = () => ws.setSelectedArcId(null);
+
+  // "/" jumps to search from anywhere on the page; Escape lets go of a selected connection.
+  useEffect(() => {
+    function onKey(event: globalThis.KeyboardEvent) {
+      const target = event.target as HTMLElement | null;
+      const typing =
+        target?.tagName === "INPUT" || target?.tagName === "TEXTAREA" || target?.isContentEditable;
+      if (event.key === "/" && !typing && !event.metaKey && !event.ctrlKey) {
+        event.preventDefault();
+        searchInputRef.current?.focus();
+      } else if (event.key === "Escape" && !typing && selectedArcIdRef.current) {
+        clearSelectionRef.current();
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   const coordsElRef = useRef<HTMLDivElement | null>(null);
   const traceReadoutRef = useRef<HTMLSpanElement | null>(null);
 
@@ -161,6 +193,15 @@ export function OrbitWorkspace({
   const activeGrade = ws.dossier?.grade ?? ws.activeWatchlistRow?.grade ?? null;
   const placeLine = [ws.dossier?.originCity, ws.dossier?.originCountry].filter(Boolean).join(", ");
 
+  const persistingCount = ws.dossier?.summary.persistingCount ?? 0;
+  const rejectNote =
+    ws.consentFilter === "all" &&
+    ws.dossier?.domain === ws.activeDomain &&
+    ws.dossier?.rejectOutcome === "clicked" &&
+    persistingCount > 0
+      ? `After Reject all, ${persistingCount} still receive data`
+      : null;
+
   // Rotate only on the landing view: a traced site keeps the camera where the trace put it.
   // While a new site is being scanned the globe keeps turning until there is something to draw.
   const awaitingTrace =
@@ -184,7 +225,13 @@ export function OrbitWorkspace({
       )}
     >
       {/* PERSISTENT 3D GLOBE — permanently mounted in the background across all 3 viewModes */}
-      <div className="fixed inset-0 z-0">
+      {/* On phones the panel is a bottom sheet, so the globe moves up to stay in view. */}
+      <div
+        className={cn(
+          "fixed inset-0 z-0 transition-transform duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)]",
+          panelMode === "sidebar" && "max-sm:-translate-y-[27dvh]",
+        )}
+      >
         <OrbitalGlobeDynamic
           arcs={ws.visibleGlobeArcs}
           traceKey={ws.activeDomain}
@@ -201,6 +248,9 @@ export function OrbitWorkspace({
               : undefined
           }
           originPlace={ws.dossier?.domain === ws.activeDomain ? placeLine : undefined}
+          rejectNote={rejectNote}
+          replayToken={replayToken}
+          highlightArcId={hoveredArcId}
           initialCenter={LANDING_CENTER}
           initialZoom={2.25}
           viewportPaddingBottom={200}
@@ -284,6 +334,21 @@ export function OrbitWorkspace({
                 {phaseLabel}
               </span>
             </span>
+            {ws.visibleGlobeArcs.length > 0 ? (
+              <button
+                type="button"
+                onClick={() => {
+                  ws.setSelectedArcId(null);
+                  setReplayToken((n) => n + 1);
+                }}
+                className={cn(
+                  "pointer-events-auto cursor-pointer transition-colors",
+                  isDay ? "hover:text-[#141413]" : "hover:text-white",
+                )}
+              >
+                Replay
+              </button>
+            ) : null}
             {panelMode === "collapsed" ? (
               <button
                 type="button"
@@ -298,14 +363,22 @@ export function OrbitWorkspace({
             ) : (
               <span
                 className={cn(
-                  "hidden items-center gap-3 border-l pl-3 text-[10.5px] lg:flex",
+                  "hidden items-center gap-3 border-l pl-3 text-[10.5px] xl:flex",
                   isDay ? "border-[#141413]/20" : "border-white/15",
                 )}
               >
-                <Swatch className="bg-[#10b981]" label="EU" />
-                <Swatch className="bg-[#38bdf8]" label="EU edge, owner unconfirmed" />
-                <Swatch className="bg-[#f59e0b]" label="US owner or persists" />
-                <Swatch className="bg-[#ef4444]" label="Outside the EU" />
+                <Swatch className="bg-[#10b981]" label="EU" title="Server and owner in the EU" />
+                <Swatch
+                  className="bg-[#38bdf8]"
+                  label="EU edge"
+                  title="Server in the EU, owner not confirmed"
+                />
+                <Swatch
+                  className="bg-[#f59e0b]"
+                  label="US or persists"
+                  title="US owner, or still contacted after Reject all"
+                />
+                <Swatch className="bg-[#ef4444]" label="Non-EU" title="Server outside the EU" />
               </span>
             )}
           </>
@@ -443,6 +516,7 @@ export function OrbitWorkspace({
             </label>
             <input
               id="orbit-domain-input"
+              ref={searchInputRef}
               type="text"
               role="combobox"
               aria-expanded={showSuggestions}
@@ -543,7 +617,7 @@ export function OrbitWorkspace({
           panelMode === "expanded"
             ? "top-0 z-50 h-dvh w-screen translate-x-0 border-l-0 opacity-100"
             : panelMode === "sidebar"
-              ? "top-12 z-30 h-[calc(100dvh-48px)] w-full translate-x-0 border-l border-border opacity-100 sm:w-[420px]"
+              ? "top-[46dvh] z-30 h-[54dvh] w-full translate-x-0 overflow-hidden rounded-t-[12px] border-t border-border opacity-100 sm:top-12 sm:h-[calc(100dvh-48px)] sm:w-[420px] sm:rounded-none sm:border-t-0 sm:border-l"
               : "pointer-events-none top-12 z-30 h-[calc(100dvh-48px)] w-[420px] translate-x-full border-l border-border opacity-0",
         )}
       >
@@ -594,6 +668,7 @@ export function OrbitWorkspace({
             onConsentChange={ws.setConsentFilter}
             onRegionChange={ws.setRegionFilter}
             onSelectArc={ws.setSelectedArcId}
+            onHoverArc={setHoveredArcId}
             onToggleAllOwnerLegs={() => ws.setShowAllOwnerLegs((v) => !v)}
             onRunScan={() => void ws.runScan()}
             onRetry={ws.dossierQuery.refetch}
@@ -604,9 +679,9 @@ export function OrbitWorkspace({
   );
 }
 
-function Swatch({ className, label }: { className: string; label: string }) {
+function Swatch({ className, label, title }: { className: string; label: string; title: string }) {
   return (
-    <span className="inline-flex items-center gap-1.5">
+    <span className="inline-flex items-center gap-1.5" title={title}>
       <span aria-hidden="true" className={cn("size-1.5 rounded-full", className)} />
       {label}
     </span>
