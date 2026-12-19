@@ -47,7 +47,7 @@ score -= 0.12 * pre_consent_own_trackers        # is_first_party_tracking hosts,
   like a persisting tracker (`-0.28`).
 - `classify_service_role` keeps returning `first_party` (location and ownership logic depend on
   it); the tracking flag stays a separate attribute.
-- Expected effect on temu.com: consent pillar 100 → about 64, total around 62 (C).
+- Expected effect on temu.com: consent pillar 100 → 64; with the pillar weighted 25% the total drops by about 9 points (67 → 58 on the latest scan).
 - Rattle: add the new argument to `consent_pillar_score` and a property such as "the pillar is
   monotone non-increasing in `pre_consent_own_trackers`".
 
