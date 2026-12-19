@@ -1,0 +1,608 @@
+"use client";
+
+import { type FormEvent, useMemo, useState } from "react";
+import { GradeSpectrumBar } from "@/components/ui/grade-scale";
+import {
+  type ConsentFilter,
+  type JurisdictionSplit,
+  normalizeDomain,
+  type RegionFilter,
+  type ScanAccess,
+  type TrafficCategoryStat,
+} from "@/hooks/use-orbit-workspace";
+import { GRADE_META } from "@/lib/grades";
+import type { DomainDossier, EgressArc } from "@/lib/types";
+import { cn } from "@/lib/utils";
+
+const PURPOSE_LABELS: Record<string, string> = {
+  first_party: "Hosting / First-Party",
+  public_academic: "Public / Academic",
+  cdn_infra: "CDN / Static Edge",
+  analytics_tracker: "Analytics / Tracker",
+  third_party: "Third-Party Service",
+};
+
+const GEO_SOURCE_LABELS: Record<string, string> = {
+  cdn_pop: "CDN PoP",
+  rdns: "rDNS",
+  ripestat_geoloc: "OpenIPMap",
+  maxmind_city: "GeoLite",
+  anycast_rtt: "RTT guard",
+  maxmind_country: "Country",
+};
+
+interface OrbitPanelExpandedProps {
+  activeDomain: string | null;
+  dossier: DomainDossier | undefined;
+  consentFilter: ConsentFilter;
+  regionFilter: RegionFilter;
+  preCount: number;
+  postCount: number;
+  rows: EgressArc[];
+  persistingHosts: Set<string>;
+  jurisdictionSplit: JurisdictionSplit;
+  trafficSummary: TrafficCategoryStat[];
+  scan: { running: boolean; message: string | null };
+  scanAccess: ScanAccess;
+  onBackToOrbit: () => void;
+  onCollapseToGlobe: () => void;
+  onSelectDomain: (domain: string) => void;
+  onConsentChange: (next: ConsentFilter) => void;
+  onRegionChange: (next: RegionFilter) => void;
+  onRunScan: () => void;
+  onExportJson: () => void;
+}
+
+export function OrbitPanelExpanded({
+  activeDomain,
+  dossier,
+  consentFilter,
+  regionFilter,
+  preCount,
+  postCount,
+  rows,
+  persistingHosts,
+  jurisdictionSplit,
+  trafficSummary,
+  scan,
+  scanAccess,
+  onBackToOrbit,
+  onCollapseToGlobe,
+  onSelectDomain,
+  onConsentChange,
+  onRegionChange,
+  onRunScan,
+  onExportJson,
+}: OrbitPanelExpandedProps) {
+  const [searchInput, setSearchInput] = useState("");
+  const [tableFilter, setTableFilter] = useState("");
+  const [searchError, setSearchError] = useState<string | null>(null);
+
+  const visibleRows = useMemo(() => {
+    const q = tableFilter.trim().toLowerCase();
+    if (!q) return rows;
+    return rows.filter(
+      (arc) =>
+        arc.targetDomain.toLowerCase().includes(q) ||
+        (arc.legalParent?.toLowerCase().includes(q) ?? false) ||
+        (arc.asn?.toLowerCase().includes(q) ?? false) ||
+        (arc.physicalCity?.toLowerCase().includes(q) ?? false) ||
+        arc.physicalCountry.toLowerCase().includes(q),
+    );
+  }, [rows, tableFilter]);
+
+  const unlocatedForPhase = useMemo(
+    () => dossier?.unlocated.filter((u) => u.phase === consentFilter) ?? [],
+    [dossier?.unlocated, consentFilter],
+  );
+
+  function handleDomainSearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const parsed = normalizeDomain(searchInput);
+    if (!parsed) {
+      setSearchError("Enter a valid domain (e.g. udl.cat)");
+      return;
+    }
+    setSearchError(null);
+    setSearchInput("");
+    onSelectDomain(parsed);
+  }
+
+  const gradeMeta = dossier?.grade ? GRADE_META[dossier.grade] : null;
+  const placeLine = [dossier?.originCity, dossier?.originCountry].filter(Boolean).join(", ");
+
+  return (
+    <div className="flex h-dvh w-full flex-col bg-canvas text-body">
+      {/* Top Bar: ← Back to Orbit + Domain + Integrated Search + Pre/Post Toggle */}
+      <header className="sticky top-0 z-20 border-b border-border bg-canvas">
+        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-4 px-6 py-3">
+          <div className="flex items-center gap-4">
+            <button
+              type="button"
+              onClick={onBackToOrbit}
+              className="cursor-pointer rounded-[8px] border border-border-strong px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:bg-subtle"
+            >
+              ← Back to Orbit
+            </button>
+
+            <button
+              type="button"
+              onClick={onCollapseToGlobe}
+              className="hidden cursor-pointer text-xs text-muted transition-colors hover:text-ink sm:inline"
+            >
+              Full Globe
+            </button>
+
+            <span aria-hidden="true" className="h-4 w-px bg-border" />
+
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <h1 className="truncate font-mono text-sm font-semibold text-ink">
+                  {dossier?.domain ?? activeDomain ?? "Select a domain"}
+                </h1>
+                {dossier ? (
+                  <span
+                    className={cn(
+                      "rounded-[6px] border px-2 py-0.5 font-mono text-[10px] font-medium",
+                      dossier.stale
+                        ? "border-amber-border bg-amber-bg text-amber-ink"
+                        : "border-eu-border bg-eu-bg text-eu-ink",
+                    )}
+                  >
+                    {dossier.stale ? "Stale" : "Live analysis"}
+                  </span>
+                ) : null}
+              </div>
+              {dossier ? (
+                <p className="text-[11px] text-muted">
+                  {dossier.sector}
+                  {placeLine ? ` · ${placeLine}` : ""}
+                </p>
+              ) : null}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <form onSubmit={handleDomainSearch} className="flex items-center gap-1.5" noValidate>
+              <input
+                type="text"
+                value={searchInput}
+                onChange={(e) => {
+                  setSearchInput(e.target.value);
+                  if (searchError) setSearchError(null);
+                }}
+                placeholder="Trace another domain…"
+                aria-label="Trace another domain"
+                className="w-48 rounded-[8px] border border-border bg-subtle px-3 py-1.5 font-mono text-xs text-ink placeholder:font-sans placeholder:text-muted focus:border-border-strong focus:outline-none"
+              />
+              <button
+                type="submit"
+                className="cursor-pointer rounded-[8px] border border-border-strong px-2.5 py-1.5 text-xs font-medium text-ink transition-colors hover:bg-subtle"
+              >
+                Trace
+              </button>
+            </form>
+
+            <div
+              role="tablist"
+              aria-label="Consent phase"
+              className="grid grid-cols-2 gap-1 rounded-[8px] border border-border bg-subtle p-0.5 text-xs"
+            >
+              <button
+                role="tab"
+                type="button"
+                aria-selected={consentFilter === "pre_consent"}
+                onClick={() => onConsentChange("pre_consent")}
+                className={cn(
+                  "cursor-pointer rounded-[6px] px-3 py-1 font-medium transition-colors",
+                  consentFilter === "pre_consent"
+                    ? "border border-border-strong bg-canvas text-cobalt-ink"
+                    : "text-muted hover:text-ink",
+                )}
+              >
+                Pre-cookies <span className="font-mono text-[11px] tabular-nums">({preCount})</span>
+              </button>
+              <button
+                role="tab"
+                type="button"
+                aria-selected={consentFilter === "post_reject"}
+                onClick={() => onConsentChange("post_reject")}
+                className={cn(
+                  "cursor-pointer rounded-[6px] px-3 py-1 font-medium transition-colors",
+                  consentFilter === "post_reject"
+                    ? "border border-border-strong bg-canvas text-amber-ink"
+                    : "text-muted hover:text-ink",
+                )}
+              >
+                Post-cookies{" "}
+                <span className="font-mono text-[11px] tabular-nums">({postCount})</span>
+              </button>
+            </div>
+
+            {dossier ? (
+              <div className="flex items-center gap-2">
+                {scanAccess !== "trial_used" ? (
+                  <button
+                    type="button"
+                    disabled={scan.running}
+                    onClick={onRunScan}
+                    className="cursor-pointer rounded-[8px] bg-ink px-3 py-1.5 text-xs font-medium text-canvas transition-opacity hover:opacity-90 disabled:opacity-45"
+                  >
+                    {scan.running ? "Scanning…" : "Rescan"}
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={onExportJson}
+                  className="cursor-pointer rounded-[8px] border border-border-strong px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:bg-subtle"
+                >
+                  JSON
+                </button>
+              </div>
+            ) : null}
+          </div>
+        </div>
+        {searchError ? (
+          <p className="mx-auto max-w-[1440px] px-6 pb-2 font-mono text-[11px] text-crimson-ink">
+            {searchError}
+          </p>
+        ) : null}
+      </header>
+
+      {/* Scrollable Fullscreen Content */}
+      <div className="flex-1 overflow-y-auto">
+        {!dossier ? (
+          <div className="mx-auto max-w-[1440px] px-6 py-16 text-sm text-muted">
+            Select or trace a domain from the top bar or return to Orbit to inspect a site.
+          </div>
+        ) : (
+          <div className="mx-auto max-w-[1440px]">
+            {/* 3-Column Hairline Summary Row */}
+            <section className="grid divide-y divide-border border-b border-border lg:grid-cols-3 lg:divide-x lg:divide-y-0">
+              {/* Col 1: Privacy Grade */}
+              <div className="space-y-4 px-6 py-6">
+                <p className="text-xs font-semibold text-ink">Privacy Grade</p>
+                {dossier.score !== null && dossier.grade && gradeMeta ? (
+                  <>
+                    <div className="flex items-baseline justify-between gap-4">
+                      <div className="flex items-baseline gap-2 font-mono tabular-nums">
+                        <span className="text-4xl leading-none font-semibold tracking-[-0.03em] text-ink">
+                          {dossier.score}
+                        </span>
+                        <span className="text-sm text-muted">/ 100</span>
+                      </div>
+                      <span
+                        className={cn(
+                          "rounded-[6px] border border-border-strong bg-subtle px-2.5 py-1 font-mono text-xs font-semibold",
+                          gradeMeta.textClass,
+                        )}
+                      >
+                        GRADE {dossier.grade} · {gradeMeta.label}
+                      </span>
+                    </div>
+
+                    <GradeSpectrumBar grade={dossier.grade} />
+
+                    <dl className="grid grid-cols-3 gap-3 border-t border-border pt-3 font-mono text-xs tabular-nums">
+                      <div>
+                        <dt className="font-sans text-[11px] text-muted">Own infra (35%)</dt>
+                        <dd className="mt-0.5 text-ink">
+                          {dossier.breakdown.infrastructureScore ?? "—"}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="font-sans text-[11px] text-muted">Third parties (40%)</dt>
+                        <dd className="mt-0.5 text-ink">
+                          {dossier.breakdown.thirdPartyScore ?? "—"}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="font-sans text-[11px] text-muted">Consent (25%)</dt>
+                        <dd className="mt-0.5 text-ink">{dossier.breakdown.consentScore ?? "—"}</dd>
+                      </div>
+                    </dl>
+                  </>
+                ) : (
+                  <p className="text-xs text-muted">Not graded (no city-resolved servers).</p>
+                )}
+
+                {dossier.breakdown.coherenceNote ? (
+                  <p className="text-xs text-muted">{dossier.breakdown.coherenceNote}</p>
+                ) : null}
+              </div>
+
+              {/* Col 2: Jurisdiction & Legal Compliance */}
+              <div className="space-y-4 px-6 py-6">
+                <div className="flex items-baseline justify-between gap-2">
+                  <p className="text-xs font-semibold text-ink">
+                    Jurisdiction &amp; Legal Compliance
+                  </p>
+                  <span className="font-mono text-[11px] text-muted tabular-nums">
+                    {jurisdictionSplit.total} active servers
+                  </span>
+                </div>
+
+                <div className="space-y-2">
+                  <div className="flex h-2.5 w-full overflow-hidden rounded-[3px] bg-subtle">
+                    <div
+                      style={{ width: `${jurisdictionSplit.euPct}%` }}
+                      className="h-full bg-eu-ink transition-[width] duration-300"
+                    />
+                    <div
+                      style={{ width: `${jurisdictionSplit.usPct}%` }}
+                      className="h-full bg-amber-ink transition-[width] duration-300"
+                    />
+                    <div
+                      style={{ width: `${jurisdictionSplit.otherPct}%` }}
+                      className="h-full bg-slate-ink transition-[width] duration-300"
+                    />
+                  </div>
+                  <div className="flex items-center justify-between font-mono text-xs tabular-nums">
+                    <span className="text-eu-ink">
+                      EU {jurisdictionSplit.euPct}% ({jurisdictionSplit.euCount})
+                    </span>
+                    <span className="text-amber-ink">
+                      US {jurisdictionSplit.usPct}% ({jurisdictionSplit.usCount})
+                    </span>
+                    <span className="text-slate-ink">
+                      Other {jurisdictionSplit.otherPct}% ({jurisdictionSplit.otherCount})
+                    </span>
+                  </div>
+                </div>
+
+                <dl className="grid grid-cols-2 gap-x-4 gap-y-2 border-t border-border pt-3 text-xs">
+                  <div className="flex items-baseline justify-between">
+                    <dt className="text-muted">EU Sovereign</dt>
+                    <dd className="font-mono text-eu-ink tabular-nums">
+                      {dossier.breakdown.euSovereign}
+                    </dd>
+                  </div>
+                  <div className="flex items-baseline justify-between">
+                    <dt className="text-muted">EU Edge · Non-EU</dt>
+                    <dd className="font-mono text-amber-ink tabular-nums">
+                      {dossier.breakdown.euEdgeUsParent}
+                    </dd>
+                  </div>
+                  <div className="flex items-baseline justify-between">
+                    <dt className="text-muted">GDPR Art. 45</dt>
+                    <dd className="font-mono text-eu-ink tabular-nums">
+                      {dossier.breakdown.gdprAdequateEndpoints ?? 0}
+                    </dd>
+                  </div>
+                  <div className="flex items-baseline justify-between">
+                    <dt className="text-muted">Non-EU Direct</dt>
+                    <dd className="font-mono text-crimson-ink tabular-nums">
+                      {dossier.breakdown.nonEuDirect}
+                    </dd>
+                  </div>
+                </dl>
+
+                <p
+                  className={cn(
+                    "text-xs leading-relaxed",
+                    dossier.summary.persistingCount ? "text-amber-ink" : "text-muted",
+                  )}
+                >
+                  {dossier.summary.afterReject}
+                </p>
+              </div>
+
+              {/* Col 3: Traffic Summary */}
+              <div className="space-y-4 px-6 py-6">
+                <div className="flex items-baseline justify-between gap-2">
+                  <p className="text-xs font-semibold text-ink">Traffic Summary</p>
+                  <span className="font-mono text-[11px] text-muted tabular-nums">
+                    {dossier.summary.contacted} 3P hosts
+                  </span>
+                </div>
+
+                <div className="space-y-3">
+                  {trafficSummary.map((item) => (
+                    <div key={item.key} className="space-y-1">
+                      <div className="flex items-baseline justify-between text-xs">
+                        <span className="text-body">{item.label}</span>
+                        <span className="font-mono text-[11px] text-muted tabular-nums">
+                          <strong className="text-ink">{item.requests}</strong> req ·{" "}
+                          {item.sharePct}%
+                        </span>
+                      </div>
+                      <div className="h-1.5 w-full overflow-hidden rounded-[2px] bg-subtle">
+                        <div
+                          style={{ width: `${item.sharePct}%` }}
+                          className={cn("h-full transition-[width] duration-300", item.barClass)}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <p className="text-xs text-muted">{dossier.summary.headline}</p>
+              </div>
+            </section>
+
+            {/* Detailed Data Egress Trail Table */}
+            <section className="px-6 py-6">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-4 border-b border-border pb-3">
+                <div className="flex flex-wrap items-center gap-6">
+                  <h2 className="text-sm font-semibold text-ink">Detailed Data Egress Trail</h2>
+                  <div className="flex items-center gap-5 text-xs">
+                    {(
+                      [
+                        ["all", "All"],
+                        ["pre", "Pre-cookie"],
+                        ["post", "Post-cookie"],
+                        ["non_eu", "Outside EU"],
+                      ] as const
+                    ).map(([id, label]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => onRegionChange(id)}
+                        className={cn(
+                          "-mb-[13px] cursor-pointer border-b-2 pb-3 font-medium transition-colors",
+                          regionFilter === id
+                            ? "border-ink text-ink"
+                            : "border-transparent text-muted hover:text-ink",
+                        )}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <input
+                    type="search"
+                    value={tableFilter}
+                    onChange={(e) => setTableFilter(e.target.value)}
+                    placeholder="Filter host, entity, ASN…"
+                    aria-label="Filter egress trail"
+                    className="w-52 rounded-[8px] border border-border bg-subtle px-3 py-1 font-mono text-xs text-ink placeholder:font-sans placeholder:text-muted focus:border-border-strong focus:outline-none"
+                  />
+                  <span className="font-mono text-xs text-muted tabular-nums">
+                    {visibleRows.length} rows
+                  </span>
+                </div>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-border text-[11px] text-muted">
+                      <th className="py-2 pr-3 font-medium">Hop</th>
+                      <th className="px-3 py-2 font-medium">Country</th>
+                      <th className="px-3 py-2 font-medium">Domain / Endpoint</th>
+                      <th className="px-3 py-2 font-medium">Entity / Corporate Parent (GLEIF)</th>
+                      <th className="px-3 py-2 font-medium">ASN / Network</th>
+                      <th className="px-3 py-2 text-right font-medium">Requests</th>
+                      <th className="px-3 py-2 font-medium">Purpose / Type</th>
+                      <th className="py-2 pl-3 text-right font-medium">Consent Condition</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {visibleRows.length === 0 ? (
+                      <tr>
+                        <td colSpan={8} className="py-10 text-center text-xs text-muted">
+                          No egress hops match the active filter.
+                        </td>
+                      </tr>
+                    ) : (
+                      visibleRows.map((arc, idx) => {
+                        const persists =
+                          arc.phase === "pre_consent" && persistingHosts.has(arc.targetDomain);
+                        const hqText = arc.ownerCity
+                          ? `${arc.ownerCity}, ${arc.ownerCountry}`
+                          : arc.ownerCountry;
+                        return (
+                          <tr key={arc.id} className="transition-colors hover:bg-subtle/60">
+                            <td className="py-2.5 pr-3 font-mono text-[11px] text-muted tabular-nums">
+                              #{String(idx + 1).padStart(2, "0")}
+                            </td>
+                            <td className="px-3 py-2.5 whitespace-nowrap">
+                              <span className="font-mono font-semibold text-ink">
+                                {arc.physicalCountry}
+                              </span>
+                              <span className="ml-1.5 text-muted">
+                                {arc.physicalCity ?? "Approx."}
+                                {arc.edgePop ? ` (${arc.edgePop})` : ""}
+                              </span>
+                              {arc.geoSource ? (
+                                <span className="block font-mono text-[10px] text-muted">
+                                  {GEO_SOURCE_LABELS[arc.geoSource] ?? arc.geoSource}
+                                  {arc.rttMs != null ? ` · ${Math.round(arc.rttMs)}ms` : ""}
+                                </span>
+                              ) : null}
+                            </td>
+                            <td className="max-w-[260px] px-3 py-2.5">
+                              <span className="block truncate font-mono font-medium text-ink">
+                                {arc.targetDomain}
+                              </span>
+                              <span className="block font-mono text-[10.5px] text-muted">
+                                {arc.ip}
+                              </span>
+                            </td>
+                            <td className="max-w-[250px] px-3 py-2.5">
+                              <span className="block truncate font-medium text-ink">
+                                {arc.legalParent ?? "Unconfirmed owner"}
+                              </span>
+                              <span className="block truncate font-mono text-[10.5px] text-muted">
+                                {hqText ?? "—"}
+                                {arc.lei ? ` · ${arc.lei}` : ""}
+                              </span>
+                            </td>
+                            <td className="max-w-[190px] px-3 py-2.5">
+                              <span className="block font-mono text-ink">{arc.asn ?? "—"}</span>
+                              <span className="block truncate text-[10.5px] text-muted">
+                                {arc.asnHolder ?? "—"}
+                              </span>
+                            </td>
+                            <td className="px-3 py-2.5 text-right font-mono tabular-nums">
+                              <span className="text-ink">{arc.requests}</span>
+                              {arc.cookiesSet > 0 ? (
+                                <span className="block text-[10px] text-amber-ink">
+                                  {arc.cookiesSet} cookies
+                                </span>
+                              ) : null}
+                            </td>
+                            <td className="px-3 py-2.5 whitespace-nowrap text-body">
+                              {arc.serviceRole
+                                ? (PURPOSE_LABELS[arc.serviceRole] ?? arc.serviceRole)
+                                : "Third-Party Service"}
+                            </td>
+                            <td className="py-2.5 pl-3 text-right font-mono text-[11px] whitespace-nowrap">
+                              <span
+                                className={cn(
+                                  "rounded-[4px] border px-2 py-0.5 font-medium",
+                                  arc.phase === "post_reject" || persists
+                                    ? "border-amber-border bg-amber-bg text-amber-ink"
+                                    : "border-cobalt-border bg-cobalt-bg text-cobalt-ink",
+                                )}
+                              >
+                                {arc.phase === "post_reject"
+                                  ? "Post-cookie"
+                                  : persists
+                                    ? "Pre · Persists"
+                                    : "Pre-cookie"}
+                              </span>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Footer Disclosures */}
+              <div className="mt-6 flex flex-wrap items-start justify-between gap-6 border-t border-border pt-5 text-xs text-muted">
+                <details className="max-w-2xl">
+                  <summary className="cursor-pointer select-none hover:text-ink">
+                    How is the grade calculated?
+                  </summary>
+                  <p className="mt-2 leading-relaxed">{dossier.breakdown.formula}</p>
+                </details>
+
+                {unlocatedForPhase.length > 0 ? (
+                  <details>
+                    <summary className="cursor-pointer select-none hover:text-ink">
+                      {unlocatedForPhase.length} unlocated contact
+                      {unlocatedForPhase.length === 1 ? "" : "s"}
+                    </summary>
+                    <ul className="mt-2 space-y-1 font-mono text-[11px]">
+                      {unlocatedForPhase.map((u) => (
+                        <li key={`${u.phase}:${u.host}:${u.ip}`}>
+                          {u.host} ({u.ip})
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                ) : null}
+              </div>
+            </section>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
