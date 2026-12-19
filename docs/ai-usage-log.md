@@ -175,3 +175,14 @@
 - **Evaluation (What Worked / What Did Not):**
   - *Caught during review:* the Base UI select indicator drew its default check next to ours; the phone layout hid the globe entirely once a site was traced; at 1280 px the legend ran under the panel.
   - *Verification:* `services/api` `ruff`, `ty`, `pytest` (111 passed); `apps/web` `biome`, `tsc`, production `next build`; screenshots of every screen on the production build, with no console errors.
+
+### 2026-12-19 — Connection travel and ranking detail (Aleix + Claude Code)
+- **Tool & Model:** Claude Code (Claude Opus 5.5)
+- **Skills / MCPs Used:** `egressmap-frontend-craft`; headless Chrome over CDP (burst captures, synthetic clicks near arcs).
+- **Prompt Summary:** Clicking an arc should take you to where it goes with an animation, arcs were hard to click, and the ranking should become easier to understand while staying minimal.
+- **Changes:**
+  - `orbital-globe.tsx`: travel sequence for a selected connection (camera flight timed to a light running along the arc, arrival pulse, then the owner's headquarters framed); `pickingRadius` 10 px, clickable server dots, pointer cursor, hover card cleared on click and restyled without pills.
+  - `ranking-view.tsx`: one-sentence finding, EU servers and EU owners as two labelled bars, rows that open in place with the verdict, destination countries and receiving companies loaded from the dossier.
+- **Evaluation (What Worked / What Did Not):**
+  - *Caught during review:* the hover card stayed over the globe after a click moved the camera.
+  - *Verification:* `apps/web` `biome`, `tsc`, production `next build`; a click 6 px away from a server dot selected its connection and played the travel; ranking row opened with its breakdown; all routes 200, no console errors.
