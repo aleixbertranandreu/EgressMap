@@ -9,9 +9,14 @@ None of this calls an external API or uses a restricted dataset:
   edge IP (responding in <50 ms from Europe) to an intercontinental registrant country (e.g. US).
 """
 
+import importlib.util
 import re
+import sys
 from collections.abc import Mapping
 from dataclasses import dataclass
+from functools import lru_cache
+from pathlib import Path
+from typing import Any
 
 
 @dataclass(frozen=True, slots=True)
@@ -338,8 +343,33 @@ def extract_geo_from_rdns(hostname: str | None) -> GeoFix | None:
     return None
 
 
+@lru_cache(maxsize=1)
+def _verified_module() -> Any | None:
+    if "egressmap_verified" in sys.modules:
+        return sys.modules["egressmap_verified"]
+    bridge = (
+        Path(__file__).resolve().parents[4]
+        / "libs"
+        / "verified-core"
+        / "python"
+        / "egressmap_verified.py"
+    )
+    if not bridge.is_file():
+        return None
+    spec = importlib.util.spec_from_file_location("egressmap_verified", bridge)
+    if spec is None or spec.loader is None:
+        return None
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["egressmap_verified"] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
 def is_rtt_contradicting_country(rtt_ms: float | None, country: str | None) -> bool:
     """True when TCP RTT from an EU probe makes a claimed intercontinental location impossible."""
     if rtt_ms is None or rtt_ms <= 0 or not country:
         return False
+    mod = _verified_module()
+    if mod is not None and (client := mod.get_client()) is not None:
+        return bool(client.is_rtt_contradicting_country(rtt_ms, country))
     return rtt_ms < EU_RTT_INTERCONTINENTAL_MIN_MS and country.upper() in _INTERCONTINENTAL_FROM_EU

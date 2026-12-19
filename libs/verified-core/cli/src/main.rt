@@ -1,0 +1,174 @@
+//! High-throughput line-protocol CLI shell over EgressMap's formally verified Rattle core.
+//!
+//! All security and scoring logic is delegated directly to `egressmap_core` (which is
+//! `#![total]`, `#![never_panics]`, and mathematically proved in AnTT down to x86-64 bytes).
+
+#![dialect(Rust)]
+
+use std::io::{self, BufRead, Write};
+use std::process::ExitCode;
+
+fn parse_u8(s: Option<&str>) -> Option<u8> {
+    s?.parse::<u8>().ok()
+}
+
+fn parse_u16(s: Option<&str>) -> Option<u16> {
+    s?.parse::<u16>().ok()
+}
+
+fn parse_u32(s: Option<&str>) -> Option<u32> {
+    s?.parse::<u32>().ok()
+}
+
+fn parse_bool(s: Option<&str>) -> Option<bool> {
+    match s? {
+        "1" | "true" => Some(true),
+        "0" | "false" => Some(false),
+        _ => None,
+    }
+}
+
+fn handle_line(line: &str, out: &mut impl Write) -> io::Result<bool> {
+    let mut parts = line.split_whitespace();
+    let Some(cmd) = parts.next() else {
+        return Ok(true);
+    };
+
+    match cmd {
+        "QUIT" => return Ok(false),
+        "PING" => {
+            writeln!(out, "PONG")?;
+        }
+        "V4" => {
+            if let (Some(a), Some(b), Some(c), Some(d)) = (
+                parse_u8(parts.next()),
+                parse_u8(parts.next()),
+                parse_u8(parts.next()),
+                parse_u8(parts.next()),
+            ) {
+                let ok = egressmap_core::is_public_ipv4(a, b, c, d);
+                writeln!(out, "{}", if ok { 1 } else { 0 })?;
+            } else {
+                writeln!(out, "ERR")?;
+            }
+        }
+        "V6" => {
+            if let (
+                Some(s0),
+                Some(s1),
+                Some(s2),
+                Some(s3),
+                Some(s4),
+                Some(s5),
+                Some(s6),
+                Some(s7),
+            ) = (
+                parse_u16(parts.next()),
+                parse_u16(parts.next()),
+                parse_u16(parts.next()),
+                parse_u16(parts.next()),
+                parse_u16(parts.next()),
+                parse_u16(parts.next()),
+                parse_u16(parts.next()),
+                parse_u16(parts.next()),
+            ) {
+                let ok = egressmap_core::is_public_ipv6(s0, s1, s2, s3, s4, s5, s6, s7);
+                writeln!(out, "{}", if ok { 1 } else { 0 })?;
+            } else {
+                writeln!(out, "ERR")?;
+            }
+        }
+        "PORT" => {
+            if let Some(p) = parse_u16(parts.next()) {
+                let ok = egressmap_core::is_allowed_port(p);
+                writeln!(out, "{}", if ok { 1 } else { 0 })?;
+            } else {
+                writeln!(out, "ERR")?;
+            }
+        }
+        "TIER" => {
+            if let (Some(c0), Some(c1)) = (parse_u8(parts.next()), parse_u8(parts.next())) {
+                writeln!(out, "{}", egressmap_core::jurisdiction_tier(c0, c1))?;
+            } else {
+                writeln!(out, "ERR")?;
+            }
+        }
+        "RTT" => {
+            if let (Some(rtt), Some(c0), Some(c1)) = (
+                parse_u32(parts.next()),
+                parse_u8(parts.next()),
+                parse_u8(parts.next()),
+            ) {
+                let bad = egressmap_core::is_rtt_contradicting_country(rtt, c0, c1);
+                writeln!(out, "{}", if bad { 1 } else { 0 })?;
+            } else {
+                writeln!(out, "ERR")?;
+            }
+        }
+        "EP" => {
+            if let (Some(pt), Some(pk), Some(prt), Some(role), Some(coh)) = (
+                parse_u8(parts.next()),
+                parse_bool(parts.next()),
+                parse_u8(parts.next()),
+                parse_u8(parts.next()),
+                parse_bool(parts.next()),
+            ) {
+                let bp = egressmap_core::endpoint_score_bp(pt, pk, prt, role, coh);
+                writeln!(out, "{}", bp)?;
+            } else {
+                writeln!(out, "ERR")?;
+            }
+        }
+        "CONSENT" => {
+            if let (Some(pre), Some(out_code), Some(ptot), Some(ptrk), Some(ht)) = (
+                parse_u32(parts.next()),
+                parse_u8(parts.next()),
+                parse_u32(parts.next()),
+                parse_u32(parts.next()),
+                parse_bool(parts.next()),
+            ) {
+                let bp = egressmap_core::consent_pillar_bp(pre, out_code, ptot, ptrk, ht);
+                writeln!(out, "{}", bp)?;
+            } else {
+                writeln!(out, "ERR")?;
+            }
+        }
+        "COMBINE" => {
+            if let (Some(hfp), Some(fp), Some(htp), Some(tp), Some(con)) = (
+                parse_bool(parts.next()),
+                parse_u32(parts.next()),
+                parse_bool(parts.next()),
+                parse_u32(parts.next()),
+                parse_u32(parts.next()),
+            ) {
+                if fp <= 10000 && tp <= 10000 && con <= 10000 {
+                    let score = egressmap_core::combine_pillars(hfp, fp, htp, tp, con);
+                    let grade = egressmap_core::grade_code(score) as char;
+                    writeln!(out, "{} {}", score, grade)?;
+                } else {
+                    writeln!(out, "ERR")?;
+                }
+            } else {
+                writeln!(out, "ERR")?;
+            }
+        }
+        _ => {
+            writeln!(out, "ERR")?;
+        }
+    }
+    out.flush()?;
+    Ok(true)
+}
+
+fn main() -> io::Result<ExitCode> {
+    let stdin = io::stdin();
+    let stdout = io::stdout();
+    let mut out = stdout.lock();
+    for line_res in stdin.lock().lines() {
+        let line = line_res?;
+        if !handle_line(&line, &mut out)? {
+            break;
+        }
+    }
+    Ok(ExitCode::SUCCESS)
+}

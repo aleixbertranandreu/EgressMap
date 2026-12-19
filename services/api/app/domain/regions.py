@@ -6,7 +6,11 @@
   Isle of Man, Jersey, Japan, South Korea, New Zealand, Uruguay.
 """
 
-from typing import Literal
+import importlib.util
+import sys
+from functools import lru_cache
+from pathlib import Path
+from typing import Any, Literal, cast
 
 EU_27 = frozenset(
     [
@@ -101,9 +105,39 @@ def is_gdpr_adequate(country: str | None) -> bool:
     return country is not None and country.upper() in GDPR_ADEQUATE
 
 
+@lru_cache(maxsize=1)
+def _verified_module() -> Any | None:
+    if "egressmap_verified" in sys.modules:
+        return sys.modules["egressmap_verified"]
+    bridge = (
+        Path(__file__).resolve().parents[4]
+        / "libs"
+        / "verified-core"
+        / "python"
+        / "egressmap_verified.py"
+    )
+    if not bridge.is_file():
+        return None
+    spec = importlib.util.spec_from_file_location("egressmap_verified", bridge)
+    if spec is None or spec.loader is None:
+        return None
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["egressmap_verified"] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def verified_client() -> Any | None:
+    """Return the shared compiled Rattle worker when available and enabled."""
+    mod = _verified_module()
+    return mod.get_client() if mod is not None else None
+
+
 def jurisdiction_tier(country: str | None) -> JurisdictionTier:
     if not country:
         return "third_country"
+    if (client := verified_client()) is not None:
+        return cast(JurisdictionTier, client.jurisdiction_tier(country))
     code = country.upper()
     if code in EEA:
         return "eea"
