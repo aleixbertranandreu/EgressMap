@@ -98,7 +98,7 @@ class EgressArc(ApiModel):
     category: Category | None  # None when only the country is known
     jurisdiction_tier: JurisdictionTier | None = None
     service_role: ServiceRole | None = None
-    # One of the site's own subdomains whose name says it collects data (display only)
+    # One of the site's own subdomains whose name says it collects data
     first_party_tracking: bool = False
     coherent: bool = True
     requests: int

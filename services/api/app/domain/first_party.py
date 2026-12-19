@@ -2,12 +2,13 @@
 
 A site can serve its tracking from its own subdomains (``adtk-eu.temu.com``,
 ``smetrics.example.com``), so the third-party count alone misses it. This module only flags
-those hosts for display; the score does not use it yet.
+those hosts; the consent pillar counts them as pre-consent trackers (``analysis.py``).
 
 The labels below are our own list of common naming conventions, not taken from any tracker
 dataset. A host matches when one of its subdomain labels, split on ``-`` and ``_``, is exactly
 one of these words, so ``tracking-eu.example.com`` matches and ``trackmania.example.com`` does
-not.
+not. Words that also name ordinary content sections (``insights``, ``events``) are left out on
+purpose: a false positive lowers a site's grade.
 """
 
 TRACKING_LABELS = frozenset(
@@ -18,8 +19,6 @@ TRACKING_LABELS = frozenset(
         "beacons",
         "collect",
         "collector",
-        "events",
-        "insights",
         "log",
         "logs",
         "logging",

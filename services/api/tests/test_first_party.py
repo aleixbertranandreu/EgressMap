@@ -18,3 +18,8 @@ def test_ordinary_own_hosts_are_not_flagged() -> None:
 def test_third_party_hosts_are_never_flagged() -> None:
     assert not is_first_party_tracking("adtk.other.com", "temu.com")
     assert not is_first_party_tracking("pixel.faketemu.com", "temu.com")
+
+
+def test_content_sections_are_not_mistaken_for_tracking() -> None:
+    assert not is_first_party_tracking("insights.alibaba.com", "alibaba.com")
+    assert not is_first_party_tracking("events.example.com", "example.com")

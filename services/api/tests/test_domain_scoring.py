@@ -327,3 +327,34 @@ def test_domain_score_deduplicates_providers_and_rewards_clean_eu_cdn_mix():
 def test_public_eu_operator_counts_as_confirmed_sovereign():
     c = replace(conn("uab.cat", "ES", "ES", match="public_eu"), parent_name="CSUC")
     assert c.parent_known and c.category == "EU_SOVEREIGN"
+
+
+def test_own_tracking_hosts_count_in_the_consent_pillar():
+    base = [conn("shop.com", "ES", "ES", asn=1), conn("img.shop.com", "ES", "ES", asn=1)]
+    tracked = [*base, conn("adtk-eu.shop.com", "IE", "US", asn=2)]
+    renamed = [*base, conn("static-eu.shop.com", "IE", "US", asn=2)]
+
+    clean = domain_score_pillars("shop.com", renamed, sector="Retail", reject_outcome="no_banner")
+    own = domain_score_pillars("shop.com", tracked, sector="Retail", reject_outcome="no_banner")
+    assert clean is not None and own is not None
+    # Same servers and owners: only the tracking name differs, and only consent moves.
+    assert clean.consent == 100
+    assert own.consent == 100 - 12 - 15  # one pre-consent tracker, no banner detected
+    assert own.infrastructure == clean.infrastructure
+    assert own.total < clean.total
+
+
+def test_own_tracking_still_contacted_after_reject_counts_as_persisting():
+    pre = [conn("shop.com", "ES", "ES", asn=1), conn("pixel.shop.com", "ES", "ES", asn=1)]
+    stopped = analyse(
+        "shop.com", "Retail", [*pre, conn("shop.com", "ES", "ES", asn=1, phase="post_reject")],
+        cmp_name="didomi", reject_outcome="clicked",
+    )  # fmt: skip
+    persists = analyse(
+        "shop.com", "Retail",
+        [*pre, conn("shop.com", "ES", "ES", asn=1, phase="post_reject"),
+         conn("pixel.shop.com", "ES", "ES", asn=1, phase="post_reject")],
+        cmp_name="didomi", reject_outcome="clicked",
+    )  # fmt: skip
+    assert stopped.score is not None and persists.score is not None
+    assert persists.score < stopped.score

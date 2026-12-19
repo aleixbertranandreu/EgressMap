@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Literal
 
+from app.domain.first_party import is_first_party_tracking
 from app.domain.regions import (
     country_centroid,
     is_eea,
@@ -206,20 +207,28 @@ def domain_score_pillars(
     pre_tp = [c for c in pre_connections if not is_first_party(c.host, domain)]
     pre_cookie_hosts = {c.host for c in pre_tp if c.cookies > 0}
     pre_tp_roles = {c.host: role_of(domain, c) for c in pre_tp}
-    has_trackers = any(r == "analytics_tracker" for r in pre_tp_roles.values())
+    # The site's own subdomains named for tracking (adtk-eu.temu.com) collect data like a
+    # third-party tracker does, so the consent pillar counts them as one.
+    own_trackers = {c.host for c in pre_connections if is_first_party_tracking(c.host, domain)}
+    has_trackers = bool(own_trackers) or any(
+        r == "analytics_tracker" for r in pre_tp_roles.values()
+    )
 
     persisting_hosts: set[str] = set()
+    persisting_own: set[str] = set()
     if reject_outcome == "clicked" and post_connections is not None:
         post_tp_hosts = {c.host for c in post_connections if not is_first_party(c.host, domain)}
         persisting_hosts = set(pre_tp_roles) & post_tp_hosts
+        persisting_own = own_trackers & {c.host for c in post_connections}
 
-    persisting_trackers = sum(
+    persisting_trackers = len(persisting_own) + sum(
         1 for h in persisting_hosts if pre_tp_roles.get(h) == "analytics_tracker"
     )
     consent = consent_pillar_score(
-        pre_cookie_third_parties=len(pre_cookie_hosts),
+        # Trackers seen before consent: cookie-setting third parties plus own tracking hosts.
+        pre_cookie_third_parties=len(pre_cookie_hosts) + len(own_trackers),
         reject_outcome=reject_outcome,
-        persisting_third_parties=len(persisting_hosts),
+        persisting_third_parties=len(persisting_hosts) + len(persisting_own),
         persisting_trackers=persisting_trackers,
         has_third_party_trackers=has_trackers,
     )

@@ -55,5 +55,5 @@ export function ownTrackingNote(dossier: DomainDossier): string | null {
   const more = hosts.length > 3 ? ` and ${hosts.length - 3} more` : "";
   const count =
     hosts.length === 1 ? "one of its own subdomains" : `${hosts.length} of its own subdomains`;
-  return `Before consent it also sent data to ${count} named for tracking (${shown}${more}). The score does not count them yet.`;
+  return `Before consent it also sent data to ${count} named for tracking (${shown}${more}). The consent score counts them as trackers.`;
 }

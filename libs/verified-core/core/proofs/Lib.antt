@@ -90,6 +90,19 @@ pub theorem_consent_persisting_trackers_never_helps :
     consent_pillar_bp pre 0 pt tr2 ht ≤ consent_pillar_bp pre 0 pt tr1 ht
 theorem_consent_persisting_trackers_never_helps pre pt tr1 tr2 ht h1 h2 = grind
 
+-- A site's own tracking hosts (adtk-eu.temu.com) enter the pillar as pre-consent trackers:
+-- however many there are, they can only lower the score.
+pub theorem_consent_own_trackers_never_help :
+    (pre own out pt tr : ℕ) (ht : Bool) →
+    consent_pillar_bp (pre + own) out pt tr ht ≤ consent_pillar_bp pre out pt tr ht
+theorem_consent_own_trackers_never_help pre own out pt tr ht = grind
+
+-- An own tracking host still contacted after Reject all is a persisting tracker: it never helps.
+pub theorem_consent_persisting_own_trackers_never_help :
+    (pre pt tr own : ℕ) (ht : Bool) → tr ≤ pt →
+    consent_pillar_bp pre 0 (pt + own) (tr + own) ht ≤ consent_pillar_bp pre 0 pt tr ht
+theorem_consent_persisting_own_trackers_never_help pre pt tr own ht h = grind
+
 pub theorem_combine_pillars_bounded :
     (hfp : Bool) (fp : ℕ) (htp : Bool) (tp con : ℕ) →
     fp ≤ 10000 → tp ≤ 10000 → con ≤ 10000 →
