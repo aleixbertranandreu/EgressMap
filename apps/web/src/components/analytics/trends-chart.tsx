@@ -23,9 +23,9 @@ export const TrendsChart = memo(function TrendsChart({ data }: TrendsChartProps)
   const isLight = theme === "light";
 
   return (
-    <div className="h-[240px] w-full">
+    <div className="h-[280px] w-full">
       <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={data} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
+        <LineChart data={data} margin={{ top: 12, right: 16, left: -12, bottom: 12 }}>
           <CartesianGrid
             stroke={isLight ? "#e2e8f0" : "#21262d"}
             strokeDasharray="2 3"
@@ -78,7 +78,7 @@ export const TrendsChart = memo(function TrendsChart({ data }: TrendsChartProps)
             wrapperStyle={{
               fontSize: "11px",
               fontFamily: "var(--font-geist)",
-              paddingTop: "10px",
+              paddingTop: "16px",
               color: isLight ? "#424a53" : "#c9d1d9",
             }}
             iconType="plainline"

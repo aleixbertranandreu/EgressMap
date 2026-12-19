@@ -27,12 +27,16 @@ interface GradeSpectrumBarProps {
   className?: string;
 }
 
-/** Completely flat, matte 6-step S -> F architectural scale — zero gradients, zero glow. */
+/**
+ * Completely flat, matte 6-step S -> F architectural scale.
+ * Keeps only crisp single-letter markers inside the 6 columns so labels never collide
+ * in narrow 410px sidebars; the human-readable verdict sits in the header pill above.
+ */
 export function GradeSpectrumBar({ grade, className }: GradeSpectrumBarProps) {
   return (
     <div
       role="img"
-      aria-label={`Sovereignty grade ${grade} on a scale from S to F`}
+      aria-label={`Sovereignty grade ${grade} (${GRADE_META[grade].label}) on a scale from S to F`}
       className={cn("grid grid-cols-6 gap-2", className)}
     >
       {GRADES.map((item) => {
@@ -41,20 +45,23 @@ export function GradeSpectrumBar({ grade, className }: GradeSpectrumBarProps) {
 
         return (
           <div key={item} className="space-y-1.5">
-            <div className={cn("h-[3px]", isActive ? meta.barClass : "bg-border")} />
-            <div className="flex items-baseline justify-between">
+            <div
+              className={cn(
+                "h-[3px] rounded-[1px] transition-colors",
+                isActive ? meta.barClass : "bg-border",
+              )}
+            />
+            <div className="flex items-center justify-between">
               <span
                 className={cn(
-                  "font-grade text-xs leading-none font-bold",
-                  isActive ? meta.textClass : "text-muted/55",
+                  "font-grade text-[11px] leading-none font-bold",
+                  isActive ? meta.textClass : "text-muted/50",
                 )}
               >
                 {item}
               </span>
               {isActive ? (
-                <span className="hidden text-[11px] font-medium text-body sm:inline">
-                  {meta.label}
-                </span>
+                <span aria-hidden="true" className={cn("size-1.5 rounded-full", meta.barClass)} />
               ) : null}
             </div>
           </div>

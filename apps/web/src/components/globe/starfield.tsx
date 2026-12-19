@@ -33,17 +33,21 @@ const STAR_COLORS = ["#f8fafc", "#e2eeff", "#c9dfff", "#fff7e6", "#ffe4be", "#d7
 interface StarfieldProps {
   density?: number;
   deepSpace?: boolean;
+  paused?: boolean;
   className?: string;
 }
 
 export const Starfield = memo(function Starfield({
   density = 260,
   deepSpace = true,
+  paused = false,
   className,
 }: StarfieldProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const deepSpaceRef = useRef(deepSpace);
   deepSpaceRef.current = deepSpace;
+  const pausedRef = useRef(paused);
+  pausedRef.current = paused;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -192,6 +196,13 @@ export const Starfield = memo(function Starfield({
 
     function draw(now: number) {
       if (!ctx) return;
+      if (pausedRef.current) {
+        lastTime = now;
+        if (!reducedMotion) {
+          frameId = window.requestAnimationFrame(draw);
+        }
+        return;
+      }
       const dt = Math.min((now - lastTime) / 1000, 0.1);
       lastTime = now;
       const isNightSpace = deepSpaceRef.current;
