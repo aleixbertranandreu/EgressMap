@@ -151,3 +151,15 @@
 - **Evaluation (What Worked / What Did Not):**
   - *Caught during review:* `fitBounds` on the globe framed the Atlantic between a European origin and one US server, and a country-only fix on the US centroid zoomed the camera out for a Spanish site; framing is now computed around the origin and ignores country-only fixes. The moon covered arcs once the camera zoomed in, so it is hidden while a site is traced. Ambient arcs were invisible in day mode and the legend unreadable on bright terrain; both adjusted.
   - *Verification:* `services/api` `ruff`, `ty`, `pytest` (109 passed); `apps/web` `biome check`, `tsc --noEmit`, `next build` in the web image; screenshots of every trace stage, phase switch, owner leg, live scan, search suggestions, day mode and 390 px, with no console errors after load (only tile requests cancelled by camera moves).
+
+### 2026-12-19 — Globe flicker, new-site traces and visitor location (Aleix + Claude Code)
+- **Tool & Model:** Claude Code (Claude Opus 5.5)
+- **Skills / MCPs Used:** `egressmap-frontend-craft`; headless Chrome over CDP (frame-by-frame drag captures, emulated geolocation).
+- **Prompt Summary:** Points and arcs on the globe sometimes flickered and some sites drew nothing; tracing a newly typed URL should be the highlight; the first line should start from the visitor's home, with a location prompt and the most precise fallback without it.
+- **Changes:**
+  - `orbital-globe.tsx`: nodes and arc ends lifted 16–24 km above the surface (they z-fought the globe tiles in the interleaved depth buffer); ambient flows ease out and back in instead of popping; final framing leans towards far servers; site and visitor tags drawn next to their points.
+  - Orbit workspace: input keyed like the ingestion service (`www.` dropped), new sites scanned on submit with one `www.` retry and an explicit message when nothing is stored; the globe keeps rotating with the watchlist flows while a new site is scanned; readout says when connections end where the site is hosted.
+  - `viewer-location.ts`: browser location asked once on the first trace and preferred when granted. `services/api` `viewer.py`: private callers located from the deployment's egress IP (RIPEstat `whats-my-ip`), `source="network"`, tests added.
+- **Evaluation (What Worked / What Did Not):**
+  - *Diagnosis:* six sites drew no visible arc because every connection ends in the site's own city or only resolves to a country; `www.` input looked up a dossier that is stored without it; flicker was confirmed with per-frame crops during a drag and gone after the lift.
+  - *Verification:* `services/api` `ruff`, `ty`, `pytest` (111 passed); `apps/web` `biome`, `tsc`, production `next build`; live scan of a new site typed as `www.abc.es` filmed from search to final framing; traces of five sites on the production build with no console errors.
