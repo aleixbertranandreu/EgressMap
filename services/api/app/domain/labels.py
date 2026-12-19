@@ -4,10 +4,11 @@ Only facts present in the stored observations are stated: unresolved owners are 
 unconfirmed, never as foreign, and country-only locations are never counted as server locations.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Literal
 
 from app.domain.analysis import Connection, DomainAnalysis, RejectOutcome, is_first_party
+from app.domain.first_party import is_first_party_tracking
 from app.domain.regions import country_name, is_eea
 
 MAX_NAMED = 3
@@ -25,6 +26,8 @@ class Summary:
     persisting_count: int | None
     persisting_hosts: list[str]
     after_reject: str
+    # The site's own subdomains that look like tracking, contacted before consent
+    first_party_tracking: list[str] = field(default_factory=list)
 
 
 @dataclass(frozen=True, slots=True)
@@ -50,7 +53,10 @@ def _third_party(connections: list[Connection], domain: str, phase: str) -> list
 
 def _after_reject(outcome: RejectOutcome, persisting: list[str]) -> str:
     if outcome == "no_banner":
-        return "No cookie banner was found, so rejecting cookies could not be tested."
+        return (
+            "The automated browser did not detect a consent banner, "
+            "so rejecting cookies could not be tested."
+        )
     if outcome in ("failed", "not_attempted"):
         return "The cookie banner could not be rejected automatically, so this was not tested."
     if not persisting:
@@ -97,6 +103,13 @@ def build_summary(
     eu = {c.host for c in located if c.parent_known and is_eea(c.parent_country)}
     unconfirmed = {c.host for c in located if not c.parent_known}
     persisting = sorted(hosts & post_hosts) if a.reject_outcome == "clicked" else []
+    own_tracking = sorted(
+        {
+            c.host
+            for c in connections
+            if c.phase == "pre_consent" and is_first_party_tracking(c.host, a.domain)
+        }
+    )
 
     if a.grade is None:
         headline = f"{a.domain} could not be graded: no server location was confirmed."
@@ -131,6 +144,7 @@ def build_summary(
         persisting_count=len(persisting) if a.reject_outcome == "clicked" else None,
         persisting_hosts=persisting,
         after_reject=_after_reject(a.reject_outcome, persisting),
+        first_party_tracking=own_tracking,
     )
 
 
