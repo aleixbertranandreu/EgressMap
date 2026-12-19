@@ -1,0 +1,517 @@
+//! Formally verified security and scoring core for EgressMap.
+//!
+//! Every exported function in this crate is `#![total]` (guaranteed to terminate,
+//! never panics, zero integer overflow/underflow) and carries machine-checked AnTT
+//! contracts (`requires` / `ensures`) verified down to x86-64 machine code by Rattle.
+
+#![targets("x86_64-linux")]
+
+// ---- Constants (shared ABI with Python bridge) --------------------------------------------
+
+pub const TIER_EEA: u8 = 0;
+pub const TIER_GDPR_ADEQUATE: u8 = 1;
+pub const TIER_TRANSFER_FRAMEWORK: u8 = 2;
+pub const TIER_THIRD_COUNTRY: u8 = 3;
+
+pub const ROLE_FIRST_PARTY: u8 = 0;
+pub const ROLE_PUBLIC_ACADEMIC: u8 = 1;
+pub const ROLE_CDN_INFRA: u8 = 2;
+pub const ROLE_THIRD_PARTY: u8 = 3;
+pub const ROLE_ANALYTICS_TRACKER: u8 = 4;
+
+pub const REJECT_CLICKED: u8 = 0;
+pub const REJECT_NO_BANNER: u8 = 1;
+pub const REJECT_FAILED: u8 = 2;
+pub const REJECT_NOT_ATTEMPTED: u8 = 3;
+
+// ---- 1. Anti-SSRF IPv4 / IPv6 Guard -------------------------------------------------------
+
+/// Returns true iff the TCP port is allowed for Playwright probe targets (HTTP 80 / HTTPS 443).
+#[total]
+pub fn is_allowed_port(port: u16) -> bool
+    ensures { result ≡ specs.is_allowed_port port }
+{
+    port == 80 || port == 443
+}
+
+/// Returns true iff IPv4 address `a.b.c.d` is globally routable and not multicast.
+///
+/// Matches Python 3.14 `ipaddress.IPv4Address.is_global and not is_multicast` bit-for-bit
+/// across all 2^32 IPv4 addresses, blocking loopback, RFC 1918, CGNAT (100.64/10),
+/// cloud metadata / link-local (169.254/16), documentation, benchmarking, multicast,
+/// and reserved space.
+#[total]
+pub fn is_public_ipv4(a: u8, b: u8, c: u8, d: u8) -> bool
+    ensures { result ≡ specs.is_public_ipv4 a b c d }
+{
+    if a == 0 {
+        return false;
+    }
+    if a == 10 {
+        return false;
+    }
+    if a == 100 && b >= 64 && b <= 127 {
+        return false;
+    }
+    if a == 127 {
+        return false;
+    }
+    if a == 169 && b == 254 {
+        return false;
+    }
+    if a == 172 && b >= 16 && b <= 31 {
+        return false;
+    }
+    if a == 192 && b == 0 && c == 0 {
+        return d == 9 || d == 10;
+    }
+    if a == 192 && b == 0 && c == 2 {
+        return false;
+    }
+    if a == 192 && b == 168 {
+        return false;
+    }
+    if a == 198 && (b == 18 || b == 19) {
+        return false;
+    }
+    if a == 198 && b == 51 && c == 100 {
+        return false;
+    }
+    if a == 203 && b == 0 && c == 113 {
+        return false;
+    }
+    if a >= 224 {
+        return false;
+    }
+    true
+}
+
+/// Returns true iff IPv6 address `s0:s1:s2:s3:s4:s5:s6:s7` is globally routable and not multicast.
+///
+/// IPv4-mapped IPv6 addresses (`::ffff:a.b.c.d`) delegate directly to `is_public_ipv4`,
+/// preventing SSRF bypasses such as `::ffff:127.0.0.1` or `::ffff:169.254.169.254`.
+#[total]
+pub fn is_public_ipv6(
+    s0: u16,
+    s1: u16,
+    s2: u16,
+    s3: u16,
+    s4: u16,
+    s5: u16,
+    s6: u16,
+    s7: u16,
+) -> bool
+    ensures { result ≡ specs.is_public_ipv6 s0 s1 s2 s3 s4 s5 s6 s7 }
+{
+    // IPv4-mapped IPv6 (::ffff:0:0/96)
+    if s0 == 0 && s1 == 0 && s2 == 0 && s3 == 0 && s4 == 0 && s5 == 65535 {
+        let a = (s6 / 256) as u8;
+        let b = (s6 % 256) as u8;
+        let c = (s7 / 256) as u8;
+        let d = (s7 % 256) as u8;
+        return is_public_ipv4(a, b, c, d);
+    }
+    // Unspecified (::/128) and loopback (::1/128)
+    if s0 == 0 && s1 == 0 && s2 == 0 && s3 == 0 && s4 == 0 && s5 == 0 && s6 == 0 && s7 <= 1 {
+        return false;
+    }
+    // NAT64 local-use (64:ff9b:1::/48)
+    if s0 == 100 && s1 == 65435 && s2 == 1 {
+        return false;
+    }
+    // Discard-only (100::/64)
+    if s0 == 256 && s1 == 0 && s2 == 0 && s3 == 0 {
+        return false;
+    }
+    // Documentation (2001:db8::/32)
+    if s0 == 8193 && s1 == 3512 {
+        return false;
+    }
+    // IETF Protocol Assignments (2001::/23) with global exceptions
+    if s0 == 8193 && s1 < 512 {
+        if s1 == 1 && s2 == 0 && s3 == 0 && s4 == 0 && s5 == 0 && s6 == 0 && (s7 == 1 || s7 == 2) {
+            return true;
+        }
+        if s1 == 3 {
+            return true;
+        }
+        if s1 == 4 && s2 == 274 {
+            return true;
+        }
+        if s1 >= 32 && s1 <= 47 {
+            return true;
+        }
+        if s1 >= 48 && s1 <= 63 {
+            return true;
+        }
+        return false;
+    }
+    // 6to4 (2002::/16)
+    if s0 == 8194 {
+        return false;
+    }
+    // RFC 9637 documentation (3fff::/20)
+    if s0 == 16383 && s1 < 4096 {
+        return false;
+    }
+    // Unique Local (fc00::/7)
+    if s0 >= 64512 && s0 <= 65023 {
+        return false;
+    }
+    // Link-Local (fe80::/10)
+    if s0 >= 65152 && s0 <= 65215 {
+        return false;
+    }
+    // Multicast (ff00::/8)
+    if s0 >= 65280 {
+        return false;
+    }
+    true
+}
+
+// ---- 2. Jurisdiction Tier & Speed-of-Light RTT Guard --------------------------------------
+
+/// Pack two uppercase ASCII letters into a 16-bit country code identifier.
+#[total]
+pub fn pack_cc(c0: u8, c1: u8) -> u16
+    ensures { result ≡ c0 * 256 + c1 }
+{
+    (c0 as u16) * 256 + (c1 as u16)
+}
+
+/// Classify a 2-letter uppercase ISO-3166 alpha-2 country code into its GDPR jurisdiction tier:
+/// 0 = EEA (EU-27 + IS, LI, NO)
+/// 1 = GDPR Art. 45 adequate (AD, AR, CA, CH, FO, GB, GG, IL, IM, JE, JP, KR, NZ, UY)
+/// 2 = Transfer framework (US)
+/// 3 = Third country without adequacy decision
+#[total]
+pub fn jurisdiction_tier(c0: u8, c1: u8) -> u8
+    ensures bound { result ≤ 3 }
+    ensures exact { result ≡ specs.jurisdiction_tier c0 c1 }
+{
+    let cc = pack_cc(c0, c1);
+    // EEA: AT, BE, BG, CY, CZ, DE, DK, EE, ES, FI, FR, GR, HR, HU, IE, IS, IT, LI, LT, LU, LV, MT, NL, NO, PL, PT, RO, SE, SI, SK
+    if cc == 16724
+        || cc == 16965
+        || cc == 16967
+        || cc == 17241
+        || cc == 17242
+        || cc == 17477
+        || cc == 17483
+        || cc == 17733
+        || cc == 17747
+        || cc == 17993
+        || cc == 18002
+        || cc == 18258
+        || cc == 18514
+        || cc == 18517
+        || cc == 18757
+        || cc == 18771
+        || cc == 18772
+        || cc == 19529
+        || cc == 19540
+        || cc == 19541
+        || cc == 19542
+        || cc == 19796
+        || cc == 20044
+        || cc == 20047
+        || cc == 20556
+        || cc == 20564
+        || cc == 21071
+        || cc == 21317
+        || cc == 21321
+        || cc == 21323
+    {
+        return TIER_EEA;
+    }
+    // GDPR Art. 45 adequate: AD, AR, CA, CH, FO, GB, GG, IL, IM, JE, JP, KR, NZ, UY
+    if cc == 16708
+        || cc == 16722
+        || cc == 17217
+        || cc == 17224
+        || cc == 17999
+        || cc == 18242
+        || cc == 18247
+        || cc == 18764
+        || cc == 18765
+        || cc == 19013
+        || cc == 19024
+        || cc == 19282
+        || cc == 20058
+        || cc == 21849
+    {
+        return TIER_GDPR_ADEQUATE;
+    }
+    // US (21843 = 'U' * 256 + 'S')
+    if cc == 21843 {
+        return TIER_TRANSFER_FRAMEWORK;
+    }
+    TIER_THIRD_COUNTRY
+}
+
+/// Speed-of-light RTT guard: returns true iff a measured RTT (in hundredths of a millisecond,
+/// i.e. 50.00 ms = 5000) is below 50 ms from an EU probe while claiming an intercontinental country.
+#[total]
+pub fn is_rtt_contradicting_country(rtt_x100: u32, c0: u8, c1: u8) -> bool
+    ensures { result ≡ specs.is_rtt_contradicting_country rtt_x100 c0 c1 }
+{
+    if rtt_x100 == 0 || rtt_x100 >= 5000 {
+        return false;
+    }
+    let cc = pack_cc(c0, c1);
+    // AR, AU, BR, CA, CL, CN, CO, HK, ID, IN, JP, KR, MX, MY, NZ, PE, PH, SG, TH, TW, US, VN, ZA
+    cc == 16722
+        || cc == 16725
+        || cc == 16978
+        || cc == 17217
+        || cc == 17228
+        || cc == 17230
+        || cc == 17231
+        || cc == 18507
+        || cc == 18756
+        || cc == 18766
+        || cc == 19024
+        || cc == 19282
+        || cc == 19800
+        || cc == 19801
+        || cc == 20058
+        || cc == 20549
+        || cc == 20552
+        || cc == 21319
+        || cc == 21576
+        || cc == 21591
+        || cc == 21843
+        || cc == 22094
+        || cc == 23105
+}
+
+// ---- 3. 3-Pillar Sovereignty & Privacy Scoring Engine (exact integer basis points) --------
+
+/// Calibrated endpoint score in basis points (0..=10000, where 10000 = 1.00).
+/// Exact integer counterpart of `services/api/app/domain/scoring.py::endpoint_score`.
+#[total]
+pub fn endpoint_score_bp(
+    phys_tier: u8,
+    parent_known: bool,
+    parent_tier: u8,
+    role: u8,
+    coherent: bool,
+) -> u32
+    ensures bound { result ≤ 10000 }
+    ensures exact { result ≡ specs.endpoint_score_bp phys_tier parent_known parent_tier role coherent }
+{
+    if phys_tier == TIER_EEA {
+        if !parent_known {
+            return 7800;
+        }
+        if parent_tier == TIER_EEA {
+            return 10000;
+        }
+        if parent_tier == TIER_GDPR_ADEQUATE {
+            return 8800;
+        }
+        if role == ROLE_PUBLIC_ACADEMIC {
+            return 8000;
+        }
+        if role == ROLE_CDN_INFRA {
+            return 6200;
+        }
+        if role == ROLE_ANALYTICS_TRACKER {
+            return 3500;
+        }
+        return 5000;
+    }
+
+    if phys_tier == TIER_GDPR_ADEQUATE {
+        if !parent_known {
+            return 7500;
+        }
+        if parent_tier == TIER_EEA || parent_tier == TIER_GDPR_ADEQUATE {
+            return 8500;
+        }
+        if role == ROLE_ANALYTICS_TRACKER {
+            return 4000;
+        }
+        if role == ROLE_FIRST_PARTY || role == ROLE_CDN_INFRA || role == ROLE_PUBLIC_ACADEMIC {
+            return 6500;
+        }
+        return 5500;
+    }
+
+    if phys_tier == TIER_TRANSFER_FRAMEWORK {
+        if role == ROLE_FIRST_PARTY {
+            if coherent {
+                return 5500;
+            }
+            return 2000;
+        }
+        if role == ROLE_PUBLIC_ACADEMIC {
+            return 6500;
+        }
+        if role == ROLE_CDN_INFRA {
+            return 4200;
+        }
+        if role == ROLE_ANALYTICS_TRACKER {
+            return 1000;
+        }
+        return 2500;
+    }
+
+    // Third country without GDPR adequacy decision
+    if role == ROLE_FIRST_PARTY {
+        if coherent {
+            return 4000;
+        }
+        return 1000;
+    }
+    if role == ROLE_PUBLIC_ACADEMIC {
+        return 5500;
+    }
+    if role == ROLE_CDN_INFRA {
+        return 2500;
+    }
+    if role == ROLE_ANALYTICS_TRACKER {
+        return 0;
+    }
+    1200
+}
+
+/// Saturating subtraction on u32 (total, never underflows).
+#[total]
+fn sat_sub(a: u32, b: u32) -> u32
+    ensures { result ≡ a - b }
+{
+    if a <= b {
+        0
+    } else {
+        a - b
+    }
+}
+
+/// Consent & cookie hygiene pillar in basis points (0..=10000).
+/// Exact overflow-free integer counterpart of `scoring.py::consent_pillar_score`.
+#[total]
+pub fn consent_pillar_bp(
+    pre_cookie_third_parties: u32,
+    reject_outcome: u8,
+    persisting_third_parties: u32,
+    persisting_trackers: u32,
+    has_third_party_trackers: bool,
+) -> u32
+    ensures bound { result ≤ 10000 }
+    ensures exact {
+        result ≡ specs.consent_pillar_bp
+            pre_cookie_third_parties
+            reject_outcome
+            persisting_third_parties
+            persisting_trackers
+            has_third_party_trackers
+    }
+{
+    let pre_pen = if pre_cookie_third_parties >= 9 {
+        10000
+    } else {
+        pre_cookie_third_parties * 1200
+    };
+    let mut score = sat_sub(10000, pre_pen);
+
+    if reject_outcome == REJECT_CLICKED {
+        let non_tracker = sat_sub(persisting_third_parties, persisting_trackers);
+        let nt_pen = if non_tracker >= 6 {
+            10000
+        } else {
+            non_tracker * 1800
+        };
+        let tr_pen = if persisting_trackers >= 4 {
+            10000
+        } else {
+            persisting_trackers * 2800
+        };
+        score = sat_sub(score, nt_pen);
+        score = sat_sub(score, tr_pen);
+    } else if reject_outcome == REJECT_FAILED && has_third_party_trackers {
+        score = sat_sub(score, 1500);
+    } else if reject_outcome == REJECT_NO_BANNER && pre_cookie_third_parties > 0 {
+        score = sat_sub(score, 1500);
+    }
+
+    score
+}
+
+/// Combine the three pillars (in basis points 0..=10000) into the final 0..=100 score.
+/// Uses 35% Own Infra + 40% Third Parties + 25% Consent (or 75%/25% when only one is located).
+#[total]
+pub fn combine_pillars(
+    has_fp: bool,
+    fp_bp: u32,
+    has_tp: bool,
+    tp_bp: u32,
+    consent_bp: u32,
+) -> u32
+    requires { (fp_bp ≤ 10000) × (tp_bp ≤ 10000) × (consent_bp ≤ 10000) }
+    ensures bound { result ≤ 100 }
+    ensures exact { result ≡ specs.combine_pillars has_fp fp_bp has_tp tp_bp consent_bp }
+{
+    if has_fp && has_tp {
+        (35 * fp_bp + 40 * tp_bp + 25 * consent_bp + 5000) / 10000
+    } else if has_fp {
+        (75 * fp_bp + 25 * consent_bp + 5000) / 10000
+    } else if has_tp {
+        (75 * tp_bp + 25 * consent_bp + 5000) / 10000
+    } else {
+        0
+    }
+}
+
+/// Map a 0..=100 score to its ASCII grade letter ('S', 'A', 'B', 'C', 'D', 'F').
+#[total]
+pub fn grade_code(score: u32) -> u8
+    ensures { result ≡ specs.grade_code score }
+{
+    if score >= 95 {
+        83 // 'S'
+    } else if score >= 85 {
+        65 // 'A'
+    } else if score >= 70 {
+        66 // 'B'
+    } else if score >= 55 {
+        67 // 'C'
+    } else if score >= 35 {
+        68 // 'D'
+    } else {
+        70 // 'F'
+    }
+}
+
+// ---- Verified Unit Tests ------------------------------------------------------------------
+
+#[test]
+fn ssrf_blocks_private_and_allows_public() {
+    assert!(!is_public_ipv4(127, 0, 0, 1));
+    assert!(!is_public_ipv4(10, 0, 0, 5));
+    assert!(!is_public_ipv4(172, 16, 3, 4));
+    assert!(!is_public_ipv4(192, 168, 1, 1));
+    assert!(!is_public_ipv4(169, 254, 169, 254));
+    assert!(!is_public_ipv4(100, 64, 0, 1));
+    assert!(!is_public_ipv4(224, 0, 0, 1));
+    assert!(is_public_ipv4(8, 8, 8, 8));
+    assert!(is_public_ipv4(192, 0, 0, 9));
+    assert!(!is_public_ipv6(0, 0, 0, 0, 0, 0, 0, 1));
+    assert!(!is_public_ipv6(0, 0, 0, 0, 0, 65535, 32512, 1));
+    assert!(is_public_ipv6(10752, 5200, 16385, 2075, 0, 0, 0, 8206));
+}
+
+#[test]
+fn scoring_and_tiers_match_spec() {
+    assert!(jurisdiction_tier(69, 83) == TIER_EEA); // ES
+    assert!(jurisdiction_tier(71, 66) == TIER_GDPR_ADEQUATE); // GB
+    assert!(jurisdiction_tier(85, 83) == TIER_TRANSFER_FRAMEWORK); // US
+    assert!(jurisdiction_tier(67, 78) == TIER_THIRD_COUNTRY); // CN
+    assert!(endpoint_score_bp(TIER_EEA, true, TIER_EEA, ROLE_FIRST_PARTY, true) == 10000);
+    assert!(consent_pillar_bp(0, REJECT_NO_BANNER, 0, 0, false) == 10000);
+    assert!(combine_pillars(true, 10000, true, 10000, 10000) == 100);
+    assert!(grade_code(95) == 83); // 'S'
+    assert!(grade_code(34) == 70); // 'F'
+    assert!(is_rtt_contradicting_country(1200, 85, 83)); // 12ms -> US impossible
+    assert!(!is_rtt_contradicting_country(1200, 69, 83)); // 12ms -> ES valid
+}

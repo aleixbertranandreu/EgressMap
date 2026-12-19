@@ -1,4 +1,4 @@
-.PHONY: help setup smoke up down logs proto lint typecheck test test-infra gen-api loadtest-10 loadtest-50
+.PHONY: help setup smoke up down logs proto lint typecheck test test-infra gen-api loadtest-10 loadtest-50 verified-core test-verified
 
 help:
 	@echo "EgressMap Monorepo Commands:"
@@ -15,6 +15,8 @@ help:
 	@echo "  make gen-api      - Generate TypeScript OpenAPI types from running FastAPI"
 	@echo "  make loadtest-10  - Run N2 k6 load test at 10 VUs (60s) against local API"
 	@echo "  make loadtest-50  - Run N2 k6 load test at 50 VUs (60s) against local API"
+	@echo "  make verified-core - Prove AnTT contracts, test, and build Rattle x86-64 O3 binary"
+	@echo "  make test-verified - Run Python vs. Rattle differential parity suite & benchmark"
 
 setup:
 	@./scripts/setup.sh
@@ -78,3 +80,9 @@ loadtest-10:
 
 loadtest-50:
 	VUS=50 DURATION=60s k6 run loadtests/k6_suite.js
+
+verified-core:
+	./libs/verified-core/build.sh
+
+test-verified:
+	python3 libs/verified-core/tests/test_differential.py
