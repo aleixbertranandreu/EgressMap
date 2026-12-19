@@ -41,5 +41,20 @@
   {"domain": "bolt.new", "sector": "AI Tools"},
   {"domain": "cnet.com", "sector": "Media"},
   {"domain": "marca.com", "sector": "Media"},
-  {"domain": "fandom.com", "sector": "Media"}
+  {"domain": "fandom.com", "sector": "Media"},
+  {"domain": "tagesschau.de", "sector": "Media"},
+  {"domain": "heise.de", "sector": "Media"},
+  {"domain": "yle.fi", "sector": "Media"},
+  {"domain": "posteo.de", "sector": "EU Cloud"},
+  {"domain": "infomaniak.com", "sector": "EU Cloud"},
+  {"domain": "scaleway.com", "sector": "EU Cloud"},
+  {"domain": "overheid.nl", "sector": "Public Sector"},
+  {"domain": "service-public.fr", "sector": "Public Sector"},
+  {"domain": "dailymail.co.uk", "sector": "Media"},
+  {"domain": "forbes.com", "sector": "Media"},
+  {"domain": "cnn.com", "sector": "Media"},
+  {"domain": "booking.com", "sector": "Travel"},
+  {"domain": "ryanair.com", "sector": "Transport"},
+  {"domain": "temu.com", "sector": "E-Commerce"},
+  {"domain": "shein.com", "sector": "E-Commerce"}
 ]
