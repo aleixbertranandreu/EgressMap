@@ -1,7 +1,9 @@
 """Geolocate the requesting visitor's public IP via RIPEstat so the map can show the first hop.
 
-Raw IPs are never persisted: the Valkey cache is keyed by a truncated HMAC digest, and private or
-loopback addresses (local Docker development) return `source="local"` without any upstream call.
+Raw IPs are never persisted: the Valkey cache is keyed by a truncated HMAC digest. A caller on a
+private or loopback address (local Docker, a LAN) shares the deployment's network, so with
+`viewer_resolve_local_egress` its location is the deployment's own public egress IP, asked of
+RIPEstat `whats-my-ip` and reported as `source="network"`; otherwise it is `source="local"`.
 """
 
 import hashlib
@@ -73,6 +75,46 @@ def _parse_ripestat_geo(payload: dict) -> ViewerLocation:
     )
 
 
+EGRESS_CACHE_KEY = "analytics:viewer:egress"
+
+
+async def _egress_location(
+    cache: JsonCache, settings: Settings, transport: httpx.AsyncBaseTransport | None
+) -> ViewerLocation:
+    if (hit := await cache.get(EGRESS_CACHE_KEY)) is not None:
+        return ViewerLocation.model_validate(hit)
+    try:
+        async with httpx.AsyncClient(
+            base_url=settings.ripestat_base_url,
+            timeout=httpx.Timeout(connect=1.5, read=3.0, write=1.5, pool=1.5),
+            transport=transport,
+        ) as client:
+            mine = await client.get(
+                "/whats-my-ip/data.json", params={"sourceapp": settings.ripestat_sourceapp}
+            )
+            mine.raise_for_status()
+            ip = str((mine.json().get("data") or {}).get("ip") or "")
+            if not _is_public_ip(ip):
+                return _LOCAL
+            resp = await client.get(
+                "/maxmind-geo-lite/data.json",
+                params={"resource": ip, "sourceapp": settings.ripestat_sourceapp},
+            )
+            resp.raise_for_status()
+            located = _parse_ripestat_geo(resp.json())
+    except Exception as exc:
+        log.warning("viewer_egress_unavailable", error=type(exc).__name__)
+        return _LOCAL
+    if located.coords is None:
+        return _LOCAL
+    # The deployment's network, not the visitor's own line: always approximate.
+    location = located.model_copy(update={"source": "network", "approximate": True})
+    await cache.set(
+        EGRESS_CACHE_KEY, location.model_dump(mode="json", by_alias=True), VIEWER_CACHE_TTL_SECONDS
+    )
+    return location
+
+
 async def resolve_viewer_location(
     ip: str,
     cache: JsonCache,
@@ -81,6 +123,8 @@ async def resolve_viewer_location(
     transport: httpx.AsyncBaseTransport | None = None,
 ) -> ViewerLocation:
     if not _is_public_ip(ip):
+        if settings.viewer_resolve_local_egress:
+            return await _egress_location(cache, settings, transport)
         return _LOCAL
 
     key = _cache_key(ip, settings.jwt_secret_key)

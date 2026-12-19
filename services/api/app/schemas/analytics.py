@@ -210,7 +210,7 @@ class Flows(DataMeta):
 
 
 class ViewerLocation(ApiModel):
-    source: Literal["ip", "local"]
+    source: Literal["ip", "network", "local"]
     city: str | None
     country: str | None
     coords: tuple[float, float] | None
