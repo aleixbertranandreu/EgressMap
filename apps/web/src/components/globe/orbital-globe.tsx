@@ -13,7 +13,7 @@ import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { CelestialOrb } from "@/components/globe/celestial-orb";
 import { Starfield } from "@/components/globe/starfield";
 import { useTheme } from "@/components/providers/theme-provider";
-import type { EgressArc, SovereigntyCategory } from "@/lib/types";
+import type { EgressArc, RejectOutcome, SovereigntyCategory } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const ARC_COLORS: Record<SovereigntyCategory, [number, number, number]> = {
@@ -32,14 +32,43 @@ const GDPR_ADEQUATE_COLOR: [number, number, number] = [16, 185, 129];
 /** Country-only contacts: neutral slate. */
 const APPROXIMATE_COLOR: [number, number, number] = [100, 116, 139];
 
-function arcColor(arc: EgressArc): [number, number, number] {
-  if (arc.phase === "post_reject") {
+function arcColor(arc: EgressArc, persistingHosts?: ReadonlySet<string>): [number, number, number] {
+  if (arc.phase === "post_reject" || persistingHosts?.has(arc.targetDomain)) {
     return [245, 158, 11];
   }
   if (arc.jurisdictionTier === "gdpr_adequate" && arc.category === "NON_EU_DIRECT") {
     return GDPR_ADEQUATE_COLOR;
   }
   return arc.category ? ARC_COLORS[arc.category] : APPROXIMATE_COLOR;
+}
+
+function consentVerdict(
+  arc: EgressArc,
+  persistingHosts?: ReadonlySet<string>,
+  rejectOutcome?: RejectOutcome,
+): { label: string; toneClass: string } {
+  if (arc.phase === "post_reject") {
+    return {
+      label: "After Reject · Persists",
+      toneClass: "border-[#f59e0b]/40 bg-[#f59e0b]/12 text-[#f59e0b]",
+    };
+  }
+  if (persistingHosts?.has(arc.targetDomain)) {
+    return {
+      label: "Pre-cookie · Persists after Reject",
+      toneClass: "border-[#f59e0b]/40 bg-[#f59e0b]/12 text-[#f59e0b]",
+    };
+  }
+  if (rejectOutcome === "clicked") {
+    return {
+      label: "Pre-cookie · Stopped on Reject",
+      toneClass: "border-[#10b981]/40 bg-[#10b981]/12 text-[#10b981]",
+    };
+  }
+  return {
+    label: "Pre-cookie · No banner",
+    toneClass: "border-[#38bdf8]/40 bg-[#38bdf8]/12 text-[#38bdf8]",
+  };
 }
 
 /** Owner leg exists when the owner's country is known and differs from the server's country. */
@@ -186,6 +215,9 @@ export interface OrbitalGlobeProps {
   viewportPaddingRight?: number;
   selectedArcId?: string | null;
   showAllOwnerLegs?: boolean;
+  persistingHosts?: ReadonlySet<string>;
+  rejectOutcome?: RejectOutcome;
+  paused?: boolean;
   onSelectArc?: (arc: EgressArc) => void;
   onCenterChange?: (center: [number, number]) => void;
   showAttribution?: boolean;
@@ -215,6 +247,9 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
   viewportPaddingRight = 0,
   selectedArcId = null,
   showAllOwnerLegs = false,
+  persistingHosts,
+  rejectOutcome,
+  paused = false,
   onSelectArc,
   onCenterChange,
   showAttribution = true,
@@ -307,7 +342,7 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
         byKey.set(targetKey, {
           id: targetKey,
           coords: arc.targetCoords,
-          color: arcColor(arc),
+          color: arcColor(arc, persistingHosts),
           radius: selectedArcId === arc.id ? 120000 : 65000,
           label: arc.precision === "country" ? `${place} (approximate)` : place,
         });
@@ -331,7 +366,7 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
     }
 
     return Array.from(byKey.values());
-  }, [allArcs, selectedArcId, showAllOwnerLegs, viewer]);
+  }, [allArcs, selectedArcId, showAllOwnerLegs, viewer, persistingHosts]);
 
   // Mount MapLibre WebGL Globe ONCE for the lifetime of this component — never recreated on parent updates
   useEffect(() => {
@@ -473,7 +508,7 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
 
   // Serene orbital rotation synchronized with frame delta
   useEffect(() => {
-    if (!autoRotate) return;
+    if (!autoRotate || paused) return;
 
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reducedMotion) return;
@@ -501,7 +536,7 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
     return () => {
       window.cancelAnimationFrame(frameId);
     };
-  }, [autoRotate, orbitSpeedDegPerSec]);
+  }, [autoRotate, orbitSpeedDegPerSec, paused]);
 
   // Update deck.gl ArcLayer + ScatterplotLayer ONLY when arcs or selectedArcId change
   useEffect(() => {
@@ -535,16 +570,28 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
       highlightColor: [255, 255, 255, 235],
       getSourcePosition: (d) => d.sourceCoords,
       getTargetPosition: (d) => d.targetCoords,
-      getSourceColor: (d) => [...arcColor(d), d.precision === "country" ? 95 : 195],
-      getTargetColor: (d) => [...arcColor(d), d.precision === "country" ? 130 : 230],
-      getWidth: (d) => (selectedArcId && d.id === selectedArcId ? 2.8 : 1.5),
-      getHeight: (d) => (d.category === "NON_EU_DIRECT" ? 0.38 : 0.26),
+      getSourceColor: (d) => [
+        ...arcColor(d, persistingHosts),
+        d.precision === "country" ? 95 : 200,
+      ],
+      getTargetColor: (d) => [
+        ...arcColor(d, persistingHosts),
+        d.precision === "country" ? 130 : 235,
+      ],
+      getWidth: (d) => (selectedArcId && d.id === selectedArcId ? 2.8 : 1.55),
+      getHeight: (d) =>
+        d.phase === "post_reject" || persistingHosts?.has(d.targetDomain)
+          ? 0.42
+          : d.category === "NON_EU_DIRECT"
+            ? 0.36
+            : 0.25,
       widthMinPixels: 1.2,
       widthMaxPixels: 3.5,
       updateTriggers: {
         getWidth: [selectedArcId],
-        getSourceColor: [arcs],
-        getTargetColor: [arcs],
+        getSourceColor: [arcs, persistingHosts],
+        getTargetColor: [arcs, persistingHosts],
+        getHeight: [arcs, persistingHosts],
       },
       onHover: (info) => {
         if (info.object) {
@@ -609,7 +656,7 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
     });
 
     overlay.setProps({ layers: [nodesLayer, ownerLayer, viewerLayer, arcLayer] });
-  }, [arcs, ownerArcs, viewerLegs, cityNodes, mapReady, selectedArcId]);
+  }, [arcs, ownerArcs, viewerLegs, cityNodes, mapReady, selectedArcId, persistingHosts]);
 
   function handleZoom(delta: number) {
     const map = mapRef.current;
@@ -650,8 +697,9 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
 
       {/* Deep-space Milky Way, parallax stars & meteors by Night; subtle upper-sky specks by Day */}
       <Starfield
-        density={260}
+        density={240}
         deepSpace={!isDay}
+        paused={paused}
         className={isDay ? "opacity-45" : "opacity-100"}
       />
 
@@ -665,7 +713,7 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
               viewportPaddingRight > 0 ? `translateX(-${viewportPaddingRight}px)` : undefined,
             transition: "transform 420ms cubic-bezier(0.22, 1, 0.36, 1)",
           }}
-          className="absolute top-12 right-3 z-30 sm:top-14 sm:right-[6%]"
+          className="absolute top-16 right-4 z-30 sm:top-16 sm:right-[6%]"
         >
           <CelestialOrb
             mode={isDay ? "day" : "night"}
@@ -709,15 +757,21 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
           role="tooltip"
           style={{
             left: Math.max(
-              12,
-              Math.min(hoverInfo.x + 14, (containerRef.current?.clientWidth ?? 600) - 290),
+              16,
+              Math.min(
+                hoverInfo.x + 16,
+                Math.max(
+                  16,
+                  (containerRef.current?.clientWidth ?? 800) - viewportPaddingRight - 312,
+                ),
+              ),
             ),
             top: Math.max(
-              12,
-              Math.min(hoverInfo.y - 12, (containerRef.current?.clientHeight ?? 420) - 118),
+              60,
+              Math.min(hoverInfo.y - 12, (containerRef.current?.clientHeight ?? 500) - 160),
             ),
           }}
-          className="pointer-events-none absolute z-30 w-72 rounded-[8px] border border-[#21262D] bg-[#0D1117]/95 p-3 text-xs text-[#F0F6FC]"
+          className="pointer-events-none absolute z-30 w-72 rounded-[8px] border border-[#21262D] bg-[#0D1117]/95 p-3.5 text-xs text-[#F0F6FC]"
         >
           {hoverInfo.kind === "viewer" ? (
             <>
@@ -732,34 +786,59 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
               </div>
             </>
           ) : (
-            <>
-              <div className="flex items-center justify-between gap-2">
-                <span className="truncate font-mono font-medium text-white">
-                  {hoverInfo.arc.targetDomain}
-                </span>
-                <span className="font-mono text-[10px] text-white/60">{hoverInfo.arc.asn}</span>
-              </div>
-              <div className="mt-1.5 space-y-1 font-mono text-[11px] text-white/65">
-                <p>
-                  Server:{" "}
-                  <span className="text-white/90">
-                    {hoverInfo.arc.physicalCity ? `${hoverInfo.arc.physicalCity}, ` : ""}
-                    {hoverInfo.arc.physicalCountry}
-                    {hoverInfo.arc.edgePop ? ` (${hoverInfo.arc.edgePop})` : ""}
-                    {hoverInfo.arc.rttMs != null ? ` · ${Math.round(hoverInfo.arc.rttMs)}ms` : ""}
-                    {hoverInfo.arc.precision === "country" ? " (approximate)" : ""}
-                  </span>
-                </p>
-                <p>
-                  Owner:{" "}
-                  <span className="text-white/90">
-                    {hoverInfo.arc.legalParent
-                      ? `${hoverInfo.arc.legalParent} (${hoverInfo.arc.ownerCity ? `${hoverInfo.arc.ownerCity}, ` : ""}${hoverInfo.arc.legalJurisdiction})`
-                      : "Not confirmed"}
-                  </span>
-                </p>
-              </div>
-            </>
+            (() => {
+              const verdict = consentVerdict(hoverInfo.arc, persistingHosts, rejectOutcome);
+              return (
+                <>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="truncate font-mono font-medium text-white">
+                      {hoverInfo.arc.targetDomain}
+                    </span>
+                    <span className="shrink-0 font-mono text-[10px] text-white/60">
+                      {hoverInfo.arc.asn ?? ""}
+                    </span>
+                  </div>
+
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    <span
+                      className={cn(
+                        "rounded-[4px] border px-1.5 py-0.5 font-mono text-[10px] font-medium",
+                        verdict.toneClass,
+                      )}
+                    >
+                      {verdict.label}
+                    </span>
+                    <span className="font-mono text-[10px] text-white/65 tabular-nums">
+                      {hoverInfo.arc.requests} req
+                      {hoverInfo.arc.cookiesSet > 0 ? ` · ${hoverInfo.arc.cookiesSet} cookies` : ""}
+                    </span>
+                  </div>
+
+                  <div className="mt-2 space-y-1 border-t border-[#21262D] pt-2 font-mono text-[11px] text-white/65">
+                    <p>
+                      Server:{" "}
+                      <span className="text-white/90">
+                        {hoverInfo.arc.physicalCity ? `${hoverInfo.arc.physicalCity}, ` : ""}
+                        {hoverInfo.arc.physicalCountry}
+                        {hoverInfo.arc.edgePop ? ` (${hoverInfo.arc.edgePop})` : ""}
+                        {hoverInfo.arc.rttMs != null
+                          ? ` · ${Math.round(hoverInfo.arc.rttMs)}ms`
+                          : ""}
+                        {hoverInfo.arc.precision === "country" ? " (approx.)" : ""}
+                      </span>
+                    </p>
+                    <p>
+                      Owner:{" "}
+                      <span className="text-white/90">
+                        {hoverInfo.arc.legalParent
+                          ? `${hoverInfo.arc.legalParent} (${hoverInfo.arc.ownerCity ? `${hoverInfo.arc.ownerCity}, ` : ""}${hoverInfo.arc.legalJurisdiction})`
+                          : "Not confirmed"}
+                      </span>
+                    </p>
+                  </div>
+                </>
+              );
+            })()
           )}
         </div>
       ) : null}

@@ -15,7 +15,7 @@ import type {
 } from "@/lib/types";
 
 export type ViewMode = "collapsed" | "sidebar" | "expanded";
-export type ConsentFilter = ScanPhase;
+export type ConsentFilter = "all" | ScanPhase;
 export type RegionFilter = "all" | "pre" | "post" | "non_eu";
 export type ScanAccess = "member" | "free_trial" | "trial_used";
 
@@ -114,7 +114,8 @@ export function useOrbitWorkspace({
 
   const [viewMode, setViewMode] = useState<ViewMode>(initialViewMode);
   const [activeDomain, setActiveDomain] = useState<string | null>(initialDomain);
-  const [consentFilter, setConsentFilter] = useState<ConsentFilter>("pre_consent");
+  // Default to "all" so globe arrows display both pre-cookie and post-reject behavior immediately
+  const [consentFilter, setConsentFilter] = useState<ConsentFilter>("all");
   const [regionFilter, setRegionFilter] = useState<RegionFilter>("all");
   const [selectedArcId, setSelectedArcId] = useState<string | null>(null);
   const [showAllOwnerLegs, setShowAllOwnerLegs] = useState(false);
@@ -144,31 +145,7 @@ export function useOrbitWorkspace({
     }
   }, [syncUrlQuery]);
 
-  // Listen for TopNav `Analytics` trigger on `/` to slide open the sidebar selector without reloading
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const onOpenWatchlist = () => {
-      setActiveDomain(null);
-      setSelectedArcId(null);
-      setViewMode("sidebar");
-    };
-    const onSelectEvent = (event: Event) => {
-      const custom = event as CustomEvent<{ domain: string; mode?: ViewMode }>;
-      if (custom.detail?.domain) {
-        setActiveDomain(custom.detail.domain);
-        setSelectedArcId(null);
-        setViewMode(custom.detail.mode ?? "sidebar");
-      }
-    };
-    window.addEventListener("egressmap:open-watchlist", onOpenWatchlist);
-    window.addEventListener("egressmap:select-domain", onSelectEvent);
-    return () => {
-      window.removeEventListener("egressmap:open-watchlist", onOpenWatchlist);
-      window.removeEventListener("egressmap:select-domain", onSelectEvent);
-    };
-  }, []);
-
-  // Keep URL query synchronized cleanly via replaceState (0 Next.js route remounts!)
+  // Keep URL query synchronized cleanly via replaceState (0 Next.js route remounts)
   useEffect(() => {
     if (!syncUrlQuery || typeof window === "undefined") return;
     if (window.location.pathname !== "/") return;
@@ -193,7 +170,7 @@ export function useOrbitWorkspace({
   // Reset per-domain UI state when switching domain
   // biome-ignore lint/correctness/useExhaustiveDependencies: reset local selection cleanly on domain switch
   useEffect(() => {
-    setConsentFilter("pre_consent");
+    setConsentFilter("all");
     setRegionFilter("all");
     setSelectedArcId(null);
     setScan({ running: false, message: null });
@@ -218,19 +195,76 @@ export function useOrbitWorkspace({
     });
   }, [domainsQuery.data]);
 
+  const scannedWatchlist = useMemo(
+    () => watchlist.filter((row) => row.score !== null),
+    [watchlist],
+  );
+
+  const prefetchDomain = useCallback(
+    (targetDomain: string) => {
+      void queryClient.prefetchQuery({
+        queryKey: ["analytics", "domain-map", targetDomain],
+        queryFn: () =>
+          fetchApiJson<DomainDossier>(`/analytics/domains/${encodeURIComponent(targetDomain)}/map`),
+        staleTime: 60_000,
+      });
+    },
+    [queryClient],
+  );
+
+  // Gently prefetch the top 3 scanned suggestions once idle so first click feels instant
+  useEffect(() => {
+    if (scannedWatchlist.length === 0 || typeof window === "undefined") return;
+    const topTargets = scannedWatchlist.slice(0, 3).map((r) => r.domain);
+    const timer = window.setTimeout(() => {
+      for (const domain of topTargets) {
+        prefetchDomain(domain);
+      }
+    }, 1200);
+    return () => window.clearTimeout(timer);
+  }, [scannedWatchlist, prefetchDomain]);
+
   const activeWatchlistRow = useMemo(
     () => (activeDomain ? (watchlist.find((r) => r.domain === activeDomain) ?? null) : null),
     [watchlist, activeDomain],
+  );
+
+  const activeWatchlistIndex = useMemo(
+    () => (activeDomain ? scannedWatchlist.findIndex((r) => r.domain === activeDomain) : -1),
+    [scannedWatchlist, activeDomain],
   );
 
   const allArcs = dossier?.arcs ?? [];
   const preArcs = useMemo(() => allArcs.filter((arc) => arc.phase === "pre_consent"), [allArcs]);
   const postArcs = useMemo(() => allArcs.filter((arc) => arc.phase === "post_reject"), [allArcs]);
 
-  const visibleGlobeArcs = useMemo(
-    () => (consentFilter === "pre_consent" ? preArcs : postArcs),
-    [consentFilter, preArcs, postArcs],
-  );
+  // Combined deduplicated arcs for "all" mode: keeps post_reject entries prominent without stacking duplicate lines
+  const combinedArcs = useMemo(() => {
+    if (postArcs.length === 0) return preArcs;
+    const postByKey = new Map<string, EgressArc>();
+    for (const arc of postArcs) {
+      postByKey.set(`${arc.targetDomain}:${arc.ip}`, arc);
+    }
+    const merged: EgressArc[] = [];
+    const seen = new Set<string>();
+    for (const arc of preArcs) {
+      const key = `${arc.targetDomain}:${arc.ip}`;
+      seen.add(key);
+      // Prefer the post_reject arc when the same host+IP persists after clicking Reject All
+      merged.push(postByKey.get(key) ?? arc);
+    }
+    for (const arc of postArcs) {
+      const key = `${arc.targetDomain}:${arc.ip}`;
+      if (!seen.has(key)) merged.push(arc);
+    }
+    return merged;
+  }, [preArcs, postArcs]);
+
+  const visibleGlobeArcs = useMemo(() => {
+    if (consentFilter === "pre_consent") return preArcs;
+    if (consentFilter === "post_reject") return postArcs;
+    return combinedArcs;
+  }, [consentFilter, preArcs, postArcs, combinedArcs]);
 
   const filteredRows = useMemo(() => {
     let base: EgressArc[];
@@ -244,6 +278,10 @@ export function useOrbitWorkspace({
       base = visibleGlobeArcs;
     }
     return [...base].sort((a, b) => {
+      // Surface post-reject leaks first when viewing All
+      if (a.phase !== b.phase) {
+        return a.phase === "post_reject" ? -1 : 1;
+      }
       const diff = CATEGORY_ORDER.indexOf(a.category) - CATEGORY_ORDER.indexOf(b.category);
       return diff !== 0 ? diff : b.requests - a.requests;
     });
@@ -371,7 +409,8 @@ export function useOrbitWorkspace({
     setRegionFilter(next);
     setSelectedArcId(null);
     if (next === "pre") setConsentFilter("pre_consent");
-    if (next === "post") setConsentFilter("post_reject");
+    else if (next === "post") setConsentFilter("post_reject");
+    else if (next === "all") setConsentFilter("all");
   }, []);
 
   const selectDomain = useCallback((domain: string, mode: ViewMode = "sidebar") => {
@@ -385,17 +424,31 @@ export function useOrbitWorkspace({
     setSelectedArcId(null);
   }, []);
 
-  const prefetchDomain = useCallback(
-    (targetDomain: string) => {
-      void queryClient.prefetchQuery({
-        queryKey: ["analytics", "domain-map", targetDomain],
-        queryFn: () =>
-          fetchApiJson<DomainDossier>(`/analytics/domains/${encodeURIComponent(targetDomain)}/map`),
-        staleTime: 60_000,
-      });
+  const stepDomain = useCallback(
+    (delta: -1 | 1) => {
+      if (scannedWatchlist.length === 0) return;
+      const baseIndex = activeWatchlistIndex === -1 ? 0 : activeWatchlistIndex;
+      const nextIndex = (baseIndex + delta + scannedWatchlist.length) % scannedWatchlist.length;
+      const target = scannedWatchlist[nextIndex];
+      if (target) {
+        setActiveDomain(target.domain);
+        setSelectedArcId(null);
+      }
     },
-    [queryClient],
+    [scannedWatchlist, activeWatchlistIndex],
   );
+
+  const selectRandomDomain = useCallback(() => {
+    if (scannedWatchlist.length === 0) return;
+    const candidates = scannedWatchlist.filter((row) => row.domain !== activeDomain);
+    const pool = candidates.length > 0 ? candidates : scannedWatchlist;
+    const chosen = pool[Math.floor(Math.random() * pool.length)];
+    if (chosen) {
+      setActiveDomain(chosen.domain);
+      setViewMode("sidebar");
+      setSelectedArcId(null);
+    }
+  }, [scannedWatchlist, activeDomain]);
 
   const runScan = useCallback(
     async (domainOverride?: string) => {
@@ -451,6 +504,10 @@ export function useOrbitWorkspace({
     activeDomain,
     selectDomain,
     clearDomain,
+    stepDomain,
+    selectRandomDomain,
+    activeWatchlistIndex,
+    scannedWatchlistCount: scannedWatchlist.length,
     consentFilter,
     setConsentFilter: handleConsentChange,
     regionFilter,
@@ -461,10 +518,12 @@ export function useOrbitWorkspace({
     showAllOwnerLegs,
     setShowAllOwnerLegs,
     watchlist,
+    scannedWatchlist,
     watchlistLoading: domainsQuery.isLoading,
     activeWatchlistRow,
     dossier,
     dossierQuery,
+    allCount: combinedArcs.length,
     preCount: preArcs.length,
     postCount: postArcs.length,
     visibleGlobeArcs,

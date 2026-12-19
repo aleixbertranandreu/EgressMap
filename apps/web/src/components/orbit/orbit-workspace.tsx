@@ -1,9 +1,9 @@
 "use client";
 
 import { ChevronLeft, ChevronRight, Maximize2 } from "lucide-react";
+import dynamic from "next/dynamic";
 import { type FormEvent, useCallback, useRef, useState } from "react";
 import { OrbitalGlobeDynamic } from "@/components/globe/orbital-globe-dynamic";
-import { OrbitPanelExpanded } from "@/components/orbit/orbit-panel-expanded";
 import { OrbitPanelSidebar } from "@/components/orbit/orbit-panel-sidebar";
 import { useTheme } from "@/components/providers/theme-provider";
 import { GradeBadge } from "@/components/ui/grade-scale";
@@ -11,6 +11,18 @@ import { normalizeDomain, useOrbitWorkspace, type ViewMode } from "@/hooks/use-o
 import type { EgressArc } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useDeviceLocation } from "@/lib/viewer-location";
+
+const OrbitPanelExpanded = dynamic(
+  () => import("@/components/orbit/orbit-panel-expanded").then((mod) => mod.OrbitPanelExpanded),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex h-dvh w-full items-center justify-center bg-canvas font-mono text-xs text-muted">
+        Loading full egress trail…
+      </div>
+    ),
+  },
+);
 
 const LANDING_CENTER: [number, number] = [8, 34];
 
@@ -74,12 +86,19 @@ export function OrbitWorkspace({
     ws.selectDomain(parsed, "sidebar");
   }
 
-  const quickSamples = ws.watchlist.filter((row) => row.grade !== null).slice(0, 4);
+  const quickSamples = ws.scannedWatchlist.slice(0, 4);
   const activeGrade = ws.dossier?.grade ?? ws.activeWatchlistRow?.grade ?? null;
   const placeLine = [ws.dossier?.originCity, ws.dossier?.originCountry].filter(Boolean).join(", ");
 
   // Auto-rotate only while resting in collapsed mode with no active selected arc
   const shouldRotate = orbiting && ws.viewMode === "collapsed" && ws.selectedArc === null;
+
+  const phaseLabel =
+    ws.consentFilter === "all"
+      ? "All phases"
+      : ws.consentFilter === "pre_consent"
+        ? "Pre-cookie"
+        : "After Reject";
 
   return (
     <main
@@ -104,8 +123,8 @@ export function OrbitWorkspace({
           initialCenter={LANDING_CENTER}
           initialZoom={2.25}
           focusCenter={ws.selectedArc ? ws.selectedArc.targetCoords : null}
-          viewportPaddingBottom={ws.viewMode === "collapsed" ? 215 : 24}
-          viewportPaddingRight={ws.viewMode === "sidebar" ? 410 : 0}
+          viewportPaddingBottom={ws.viewMode === "collapsed" ? 225 : 24}
+          viewportPaddingRight={ws.viewMode === "sidebar" ? 420 : 0}
           autoRotate={shouldRotate}
           orbitSpeedDegPerSec={0.8}
           showCelestialBody={ws.viewMode !== "expanded"}
@@ -113,6 +132,9 @@ export function OrbitWorkspace({
           showAttribution={false}
           selectedArcId={ws.selectedArcId}
           showAllOwnerLegs={ws.showAllOwnerLegs}
+          persistingHosts={ws.persistingHosts}
+          rejectOutcome={ws.dossier?.rejectOutcome}
+          paused={ws.viewMode === "expanded"}
           onSelectArc={handleSelectArcFromGlobe}
           onCenterChange={handleCenterChange}
           className="size-full"
@@ -123,18 +145,39 @@ export function OrbitWorkspace({
       <div
         aria-hidden="true"
         className={cn(
-          "pointer-events-none fixed inset-x-0 bottom-0 z-10 h-[36vh] transition-opacity duration-400",
+          "pointer-events-none fixed inset-x-0 bottom-0 z-10 h-[38vh] transition-opacity duration-400",
           isDay
-            ? "bg-gradient-to-t from-[#e4e6e3]/92 via-[#d8dfe6]/50 to-transparent"
-            : "bg-gradient-to-t from-[#0d1117]/95 via-[#0d1117]/48 to-transparent",
+            ? "bg-gradient-to-t from-[#e4e6e3]/94 via-[#d8dfe6]/55 to-transparent"
+            : "bg-gradient-to-t from-[#0d1117]/95 via-[#0d1117]/52 to-transparent",
           ws.viewMode === "collapsed" ? "opacity-100" : "opacity-0",
         )}
       />
 
-      {/* Quiet bottom-left orbit controls (visible when not expanded) */}
+      {/* Empty post-reject floating pill on the globe when user filters to After Reject and 0 arcs exist */}
+      {ws.viewMode === "sidebar" &&
+      ws.dossier &&
+      ws.consentFilter === "post_reject" &&
+      ws.postCount === 0 ? (
+        <div
+          style={{ right: "440px" }}
+          className="pointer-events-none fixed bottom-16 left-6 z-20 hidden max-w-md sm:block"
+        >
+          <div className="inline-flex items-center gap-2.5 rounded-[8px] border border-border-strong bg-canvas/92 px-3.5 py-2 text-xs text-body">
+            <span
+              className={cn(
+                "size-2 shrink-0 rounded-full",
+                ws.dossier.rejectOutcome === "clicked" ? "bg-eu-ink" : "bg-cobalt-ink",
+              )}
+            />
+            <span>{ws.dossier.summary.afterReject}</span>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Quiet bottom-left orbit controls + compact arc color legend when inspecting a domain */}
       <div
         className={cn(
-          "fixed bottom-5 left-6 z-20 hidden items-center gap-4 transition-opacity duration-300 sm:flex",
+          "fixed bottom-4 left-6 z-20 hidden items-center gap-4 transition-opacity duration-300 sm:flex",
           ws.viewMode === "expanded" ? "pointer-events-none opacity-0" : "opacity-100",
         )}
       >
@@ -150,14 +193,44 @@ export function OrbitWorkspace({
         </button>
 
         {ws.activeDomain ? (
-          <span className={cn("font-mono text-[11px]", isDay ? "text-[#383c44]" : "text-white/75")}>
-            {ws.activeDomain} ·{" "}
-            <span
-              className={ws.consentFilter === "pre_consent" ? "text-cobalt-ink" : "text-amber-ink"}
-            >
-              {ws.consentFilter === "pre_consent" ? "Pre-cookies" : "Post-cookies"}
+          <div className="flex items-center gap-3 font-mono text-[11px]">
+            <span className={isDay ? "text-[#383c44]" : "text-white/75"}>
+              {ws.activeDomain} ·{" "}
+              <span
+                className={
+                  ws.consentFilter === "post_reject"
+                    ? "text-amber-ink"
+                    : ws.consentFilter === "pre_consent"
+                      ? "text-cobalt-ink"
+                      : "text-eu-ink"
+                }
+              >
+                {phaseLabel}
+              </span>
             </span>
-          </span>
+
+            {ws.viewMode === "sidebar" ? (
+              <div
+                className={cn(
+                  "hidden items-center gap-3 border-l pl-3 text-[10.5px] lg:flex",
+                  isDay ? "border-[#141413]/20 text-[#4a4e57]" : "border-white/15 text-white/60",
+                )}
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="size-1.5 rounded-full bg-[#10b981]" />
+                  EU
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="size-1.5 rounded-full bg-[#f59e0b]" />
+                  US / Persists
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="size-1.5 rounded-full bg-[#ef4444]" />
+                  Non-EU
+                </span>
+              </div>
+            ) : null}
+          </div>
         ) : null}
       </div>
 
@@ -166,7 +239,7 @@ export function OrbitWorkspace({
         ref={coordsElRef}
         aria-hidden="true"
         className={cn(
-          "pointer-events-none fixed right-6 bottom-5 z-20 hidden font-mono text-[11px] tabular-nums transition-opacity duration-300 sm:block",
+          "pointer-events-none fixed right-6 bottom-4 z-20 hidden font-mono text-[11px] tabular-nums transition-opacity duration-300 sm:block",
           isDay ? "text-[#4f545e]" : "text-white/55",
           ws.viewMode === "collapsed" ? "opacity-100" : "opacity-0",
         )}
@@ -178,7 +251,7 @@ export function OrbitWorkspace({
       <section
         aria-label="Domain trace search"
         className={cn(
-          "pointer-events-none fixed inset-x-0 bottom-0 z-20 mx-auto flex max-w-[660px] flex-col items-center px-6 pb-10 text-center transition-[transform,opacity] duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)] sm:pb-12",
+          "pointer-events-none fixed inset-x-0 bottom-0 z-20 mx-auto flex max-w-[660px] flex-col items-center px-6 pb-12 text-center transition-[transform,opacity] duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)] sm:pb-14",
           ws.viewMode === "collapsed" ? "translate-y-0 opacity-100" : "translate-y-8 opacity-0",
         )}
       >
@@ -188,7 +261,7 @@ export function OrbitWorkspace({
 
         <h1
           className={cn(
-            "mt-1.5 font-sans text-[clamp(1.85rem,4vw,2.85rem)] leading-[1.08] font-medium tracking-[-0.035em]",
+            "mt-2 font-sans text-[clamp(1.85rem,3.8vw,2.75rem)] leading-[1.08] font-medium tracking-[-0.035em]",
             isDay ? "text-[#141413]" : "text-white",
           )}
         >
@@ -197,28 +270,28 @@ export function OrbitWorkspace({
 
         <p
           className={cn(
-            "mt-2 max-w-[470px] text-[13px]",
+            "mt-2.5 max-w-[490px] text-[13px] leading-relaxed",
             isDay ? "text-[#383c44]" : "text-white/70",
           )}
         >
           Physical server location via RIPEstat &amp; edge PoP headers. Corporate parent via GLEIF.
-          Measured pre-cookies and after Reject All.
+          Measured before consent and after Reject All.
         </p>
 
         <form
           onSubmit={handleTraceSubmit}
           className={cn(
-            "mt-5 w-full max-w-[500px]",
+            "mt-5 w-full max-w-[510px]",
             ws.viewMode === "collapsed" ? "pointer-events-auto" : "pointer-events-none",
           )}
           noValidate
         >
           <div
             className={cn(
-              "flex items-center gap-2 rounded-[8px] border p-1.5 pl-3.5 transition-colors",
+              "flex items-center gap-2 rounded-[8px] border p-1.5 pl-4 transition-colors",
               isDay
                 ? "border-[#141413]/20 bg-[#ffffff]/92 focus-within:border-[#141413]/50"
-                : "border-[#21262D] bg-[#0D1117]/92 focus-within:border-[#30363D]",
+                : "border-[#21262D] bg-[#0D1117]/94 focus-within:border-[#30363D]",
             )}
           >
             <label htmlFor="orbit-domain-input" className="sr-only">
@@ -254,11 +327,11 @@ export function OrbitWorkspace({
           </div>
 
           {inputError ? (
-            <p role="alert" className="mt-2 font-mono text-[11px] text-crimson-ink">
+            <p role="alert" className="mt-2.5 font-mono text-[11px] text-crimson-ink">
               {inputError}
             </p>
           ) : (
-            <div className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-xs">
+            <div className="mt-3.5 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-xs">
               {quickSamples.map((sample) =>
                 sample.grade ? (
                   <button
@@ -296,7 +369,7 @@ export function OrbitWorkspace({
           type="button"
           onClick={() => ws.setViewMode("sidebar")}
           aria-label="Open analysis sidebar"
-          className="flex cursor-pointer items-center gap-2 rounded-l-[8px] border border-r-0 border-border bg-canvas/95 px-2.5 py-3 text-xs text-ink transition-colors hover:border-border-strong hover:bg-subtle"
+          className="flex cursor-pointer items-center gap-2 rounded-l-[8px] border border-r-0 border-border bg-canvas/95 px-3 py-3 text-xs text-ink transition-colors hover:border-border-strong hover:bg-subtle"
         >
           <ChevronLeft className="size-4 text-muted" />
           <div className="flex items-center gap-1.5 pr-0.5 font-mono text-[11px]">
@@ -311,13 +384,13 @@ export function OrbitWorkspace({
                 ) : null}
               </>
             ) : (
-              <span className="text-body">Watchlist</span>
+              <span className="text-body">Explore</span>
             )}
           </div>
         </button>
       </div>
 
-      {/* UNIFIED RIGHT DATA PANEL: Smoothly transitions between collapsed, sidebar (410px), and expanded (100vw) */}
+      {/* UNIFIED RIGHT DATA PANEL: Smoothly transitions between collapsed, sidebar (420px), and expanded (100vw) */}
       <aside
         aria-label="Domain analysis panel"
         className={cn(
@@ -325,8 +398,8 @@ export function OrbitWorkspace({
           ws.viewMode === "expanded"
             ? "top-0 z-50 h-dvh w-screen translate-x-0 border-l-0 opacity-100"
             : ws.viewMode === "sidebar"
-              ? "top-12 z-30 h-[calc(100dvh-48px)] w-full translate-x-0 border-l border-border opacity-100 sm:w-[410px]"
-              : "pointer-events-none top-12 z-30 h-[calc(100dvh-48px)] w-[410px] translate-x-full border-l border-border opacity-0",
+              ? "top-12 z-30 h-[calc(100dvh-48px)] w-full translate-x-0 border-l border-border opacity-100 sm:w-[420px]"
+              : "pointer-events-none top-12 z-30 h-[calc(100dvh-48px)] w-[420px] translate-x-full border-l border-border opacity-0",
         )}
       >
         {/* Two edge controls mounted on the left border separator with the globe (sidebar mode) */}
@@ -355,7 +428,7 @@ export function OrbitWorkspace({
 
         {/* Mobile top quick controls in sidebar mode */}
         {ws.viewMode === "sidebar" ? (
-          <div className="flex items-center justify-between border-b border-border bg-subtle px-4 py-2 text-xs sm:hidden">
+          <div className="flex items-center justify-between border-b border-border bg-subtle px-5 py-2.5 text-xs sm:hidden">
             <button
               type="button"
               onClick={() => ws.setViewMode("collapsed")}
@@ -379,6 +452,7 @@ export function OrbitWorkspace({
             dossier={ws.dossier}
             consentFilter={ws.consentFilter}
             regionFilter={ws.regionFilter}
+            allCount={ws.allCount}
             preCount={ws.preCount}
             postCount={ws.postCount}
             rows={ws.filteredRows}
@@ -400,12 +474,15 @@ export function OrbitWorkspace({
             activeDomain={ws.activeDomain}
             watchlist={ws.watchlist}
             watchlistLoading={ws.watchlistLoading}
+            activeWatchlistIndex={ws.activeWatchlistIndex}
+            scannedWatchlistCount={ws.scannedWatchlistCount}
             dossier={ws.dossier}
             isLoading={ws.dossierQuery.isLoading}
             isFetching={ws.dossierQuery.isFetching}
             error={ws.dossierQuery.error}
             consentFilter={ws.consentFilter}
             regionFilter={ws.regionFilter}
+            allCount={ws.allCount}
             preCount={ws.preCount}
             postCount={ws.postCount}
             rows={ws.filteredRows}
@@ -416,6 +493,8 @@ export function OrbitWorkspace({
             scan={ws.scan}
             scanAccess={ws.scanAccess}
             onSelectDomain={(domain) => ws.selectDomain(domain, "sidebar")}
+            onStepDomain={ws.stepDomain}
+            onRandomDomain={ws.selectRandomDomain}
             onPrefetchDomain={ws.prefetchDomain}
             onBackToWatchlist={ws.clearDomain}
             onConsentChange={ws.setConsentFilter}
