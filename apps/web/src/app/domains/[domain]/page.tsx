@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { DomainDossierView } from "@/components/analytics/domain-dossier-view";
+import { OrbitWorkspace } from "@/components/orbit/orbit-workspace";
 
 interface DomainPageProps {
   params: Promise<{ domain: string }>;
@@ -17,5 +17,5 @@ export async function generateMetadata({ params }: DomainPageProps): Promise<Met
 export default async function DomainDossierPage({ params }: DomainPageProps) {
   const { domain } = await params;
   const decoded = decodeURIComponent(domain);
-  return <DomainDossierView domain={decoded} />;
+  return <OrbitWorkspace initialDomain={decoded} initialViewMode="sidebar" syncUrlQuery={false} />;
 }
