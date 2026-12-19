@@ -192,6 +192,23 @@ class Concentration(DataMeta):
     countries: list[ConcentrationEntry]
 
 
+class FlowEdge(ApiModel):
+    """Requests from one site-origin city to one server city, summed over every monitored site."""
+
+    source_coords: tuple[float, float]
+    target_coords: tuple[float, float]
+    category: Category
+    requests: int
+    domains: int  # monitored sites whose traffic follows this edge
+
+
+class Flows(DataMeta):
+    phase: Phase
+    scanned_domains: int
+    connections: int  # located (host, IP) contacts behind the edges
+    edges: list[FlowEdge]
+
+
 class ViewerLocation(ApiModel):
     source: Literal["ip", "local"]
     city: str | None

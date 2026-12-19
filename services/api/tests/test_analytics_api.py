@@ -166,6 +166,24 @@ async def test_concentration_groups_by_gleif_parent_and_jurisdiction(data, api):
     assert (await api.get("/analytics/concentration?phase=nope")).status_code == 422
 
 
+async def test_flows_fold_contacts_into_origin_to_server_edges(data, api):
+    body = (await api.get("/analytics/flows")).json()
+    assert body["phase"] == "pre_consent" and body["connections"] >= len(body["edges"]) > 0
+    for edge in body["edges"]:
+        assert edge["sourceCoords"] != edge["targetCoords"]
+        assert edge["requests"] > 0 and edge["domains"] >= 1
+        assert edge["category"] in {
+            "EU_SOVEREIGN",
+            "EU_EDGE_US_PARENT",
+            "EU_EDGE_UNCONFIRMED",
+            "NON_EU_DIRECT",
+        }
+    ranks = [(-e["domains"], -e["requests"]) for e in body["edges"]]
+    assert ranks == sorted(ranks)
+    assert len((await api.get("/analytics/flows?limit=1")).json()["edges"]) == 1
+    assert (await api.get("/analytics/flows?phase=nope")).status_code == 422
+
+
 async def test_responses_are_cached_and_invalidated(data, api):
     await api.get("/analytics/summary")
     assert await data.state.cache._client.exists("analytics:summary") == 1

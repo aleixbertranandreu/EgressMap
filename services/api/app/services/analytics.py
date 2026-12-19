@@ -41,6 +41,8 @@ from app.schemas.analytics import (
     DomainSummaryRow,
     DossierSummary,
     EgressArc,
+    FlowEdge,
+    Flows,
     ScoreBreakdown,
     TrendPoint,
     Trends,
@@ -358,6 +360,49 @@ class AnalyticsService:
             unconfirmed_share_pct=pct(total - confirmed),
             operators=operators[:limit],
             countries=by_country[:limit],
+        )
+
+    async def flows(self, phase: Phase = "pre_consent", limit: int = 400) -> Flows:
+        """Every city-resolved contact of every site, folded into origin-city to server-city edges
+        so the globe can show the whole watchlist at once without loading each dossier."""
+        analyses, conns, _ = await self._load()
+        edges: dict[tuple, dict] = {}
+        located = 0
+        for domain, items in conns.items():
+            src = origin_coords_of(origin_of(domain, items))
+            if src is None:
+                continue
+            for c in items:
+                category = c.category
+                if c.phase != phase or category is None or c.lon is None or c.lat is None:
+                    continue
+                located += 1
+                s = (round(src[0], 1), round(src[1], 1))
+                t = (round(c.lon, 1), round(c.lat, 1))
+                if s == t:
+                    continue
+                edge = edges.setdefault((s, t, category), {"requests": 0, "domains": set()})
+                edge["requests"] += c.requests
+                edge["domains"].add(domain)
+        ranked = sorted(
+            (
+                FlowEdge(
+                    source_coords=s,
+                    target_coords=t,
+                    category=cat,
+                    requests=v["requests"],
+                    domains=len(v["domains"]),
+                )
+                for (s, t, cat), v in edges.items()
+            ),
+            key=lambda e: (-e.domains, -e.requests, e.target_coords),
+        )
+        return Flows(
+            **self._meta(analyses).model_dump(),
+            phase=phase,
+            scanned_domains=len(analyses),
+            connections=located,
+            edges=ranked[:limit],
         )
 
     async def trends(self, days: int = 30) -> Trends:

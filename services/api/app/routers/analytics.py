@@ -13,6 +13,7 @@ from app.schemas.analytics import (
     Concentration,
     DomainDossier,
     DomainSummaryRow,
+    Flows,
     Trends,
     ViewerLocation,
 )
@@ -129,6 +130,30 @@ async def concentration(
         f"concentration:{phase}:{limit}",
         Concentration,
         build,
+    )
+
+
+@router.get(
+    "/flows",
+    response_model=Flows,
+    summary="Origin-to-server flows of every monitored site, for the globe's overview",
+    description="Folds every city-resolved probe contact (RIPEstat location, GLEIF-aware "
+    "category) into origin-city to server-city edges.",
+)
+async def flows(
+    db: DbSession,
+    cache: Cache,
+    settings: AppSettings,
+    phase: Annotated[str, Query(pattern="^(pre_consent|post_reject)$")] = "pre_consent",
+    limit: Annotated[int, Query(ge=1, le=1000)] = 400,
+) -> Flows:
+    svc = AnalyticsService(db, settings)
+
+    async def build() -> Flows:
+        return await svc.flows(cast(Phase, phase), limit)
+
+    return await _cached(
+        cache, settings.analytics_cache_ttl_seconds, f"flows:{phase}:{limit}", Flows, build
     )
 
 
