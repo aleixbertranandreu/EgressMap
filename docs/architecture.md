@@ -15,7 +15,7 @@
 ```mermaid
 flowchart TB
     Browser["Browser (Public Scanner / C1 User / C2 Admin)"]
-    Web["apps/web — Next.js 16.5 + MapLibre GL v6 Globe + deck.gl v9 + Recharts v3"]
+    Web["apps/web — Next.js 16.5 + MapLibre GL v6 Globe + deck.gl v9 + hand-built SVG Atlas charts"]
     API["services/api — FastAPI 0.165 (Python 3.14) Public REST Gateway + SSE + Quantum Worker"]
     ING["services/ingestion — Internal gRPC Service (Module E, internal_net only)\nPlaywright 1.65 + @duckduckgo/autoconsent + APScheduler"]
     CRDB[("CockroachDB v26.2 LTS\n3-Node Raft Cluster")]
