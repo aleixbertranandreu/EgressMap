@@ -7,19 +7,30 @@ import { BrandMark } from "@/components/ui/brand-logo";
 import { useAuthSession } from "@/lib/api/use-auth";
 import { cn } from "@/lib/utils";
 
-const NAV_ITEMS = [
-  { href: "/", label: "Orbit" },
-  { href: "/dashboard", label: "Analytics" },
-  { href: "/admin", label: "Admin" },
-] as const;
-
 export function TopNav() {
   const pathname = usePathname();
   const session = useAuthSession();
   const { theme, toggleTheme } = useTheme();
   const isHome = pathname === "/";
-  const isFloatingHero = isHome || pathname === "/login";
+  const isDomainOrbit = pathname.startsWith("/domains/");
+  const isFloatingHero = isHome || isDomainOrbit || pathname === "/login";
   const isLightHero = isFloatingHero && theme === "light";
+
+  const linkClass = (active: boolean) =>
+    cn(
+      "py-1 text-[13px] transition-colors",
+      isFloatingHero
+        ? isLightHero
+          ? active
+            ? "font-medium text-[#1f2328]"
+            : "text-[#424a53] hover:text-[#1f2328]"
+          : active
+            ? "font-medium text-white"
+            : "text-[#8b949e] hover:text-white"
+        : active
+          ? "font-medium text-ink"
+          : "text-muted hover:text-ink",
+    );
 
   return (
     <header
@@ -27,20 +38,20 @@ export function TopNav() {
         "z-40 w-full transition-colors",
         isFloatingHero
           ? isLightHero
-            ? "fixed top-0 right-0 left-0 bg-transparent text-[#141413]"
-            : "fixed top-0 right-0 left-0 bg-transparent text-white"
-          : "sticky top-0 border-b border-border bg-canvas/95 text-ink backdrop-blur-sm",
+            ? "fixed top-0 right-0 left-0 border-b border-[#1f2328]/10 bg-[#f6f8fa]/78 text-[#1f2328] backdrop-blur-sm"
+            : "fixed top-0 right-0 left-0 border-b border-[#21262D]/85 bg-[#0D1117]/82 text-[#F0F6FC] backdrop-blur-sm"
+          : "sticky top-0 border-b border-border bg-canvas text-ink",
       )}
     >
-      <div className="mx-auto flex h-12 max-w-[1440px] items-center justify-between px-5">
+      <div className="mx-auto flex h-12 max-w-[1440px] items-center justify-between px-5 sm:px-6">
         <Link
           href="/"
           className={cn(
             "inline-flex items-center gap-2 py-1 transition-opacity hover:opacity-75 focus-visible:outline-2 focus-visible:outline-offset-2",
             isFloatingHero
               ? isLightHero
-                ? "text-[#141413] focus-visible:outline-[#141413]"
-                : "text-white focus-visible:outline-white"
+                ? "text-[#1f2328] focus-visible:outline-[#1f2328]"
+                : "text-[#f0f6fc] focus-visible:outline-white"
               : "text-ink focus-visible:outline-ink",
           )}
         >
@@ -48,44 +59,29 @@ export function TopNav() {
           <span className="text-[14px] font-semibold tracking-[-0.025em]">EgressMap</span>
         </Link>
 
-        <nav aria-label="Primary" className="flex items-center gap-4">
-          {NAV_ITEMS.map((item) => {
-            const isActive = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
+        <nav aria-label="Primary" className="flex items-center gap-5">
+          <Link href="/" className={linkClass(isHome || isDomainOrbit)}>
+            Orbit
+          </Link>
 
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={cn(
-                  "py-1 text-[13px] transition-colors",
-                  isFloatingHero
-                    ? isLightHero
-                      ? isActive
-                        ? "font-medium text-[#141413]"
-                        : "text-[#434852] hover:text-[#141413]"
-                      : isActive
-                        ? "font-medium text-white"
-                        : "text-white/65 hover:text-white"
-                    : isActive
-                      ? "font-medium text-ink"
-                      : "text-muted hover:text-ink",
-                )}
-              >
-                {item.label}
-              </Link>
-            );
-          })}
+          <Link href="/dashboard" className={linkClass(pathname.startsWith("/dashboard"))}>
+            Analytics
+          </Link>
+
+          <Link href="/admin" className={linkClass(pathname.startsWith("/admin"))}>
+            Admin
+          </Link>
 
           <span
             aria-hidden="true"
             className={cn(
               "h-3.5 w-px",
-              isFloatingHero ? (isLightHero ? "bg-[#141413]/20" : "bg-white/20") : "bg-border",
+              isFloatingHero ? (isLightHero ? "bg-[#1f2328]/20" : "bg-[#21262D]") : "bg-border",
             )}
           />
 
-          {/* On `/` you click the Sun or Moon directly in space; subpages keep the navbar toggle */}
-          {!isHome ? (
+          {/* On Orbit you click the Sun or Moon directly in space; subpages keep the navbar toggle */}
+          {!isHome && !isDomainOrbit ? (
             <button
               type="button"
               onClick={toggleTheme}
@@ -95,8 +91,8 @@ export function TopNav() {
                 "cursor-pointer px-1.5 py-1 text-xs transition-colors",
                 isFloatingHero
                   ? isLightHero
-                    ? "text-[#3f444e] hover:text-[#141413]"
-                    : "text-white/75 hover:text-white"
+                    ? "text-[#424a53] hover:text-[#1f2328]"
+                    : "text-[#8b949e] hover:text-white"
                   : "text-muted hover:text-ink",
               )}
             >
@@ -111,8 +107,8 @@ export function TopNav() {
                 "text-xs transition-colors",
                 isFloatingHero
                   ? isLightHero
-                    ? "text-[#2c3038] hover:text-[#141413]"
-                    : "text-white/85 hover:text-white"
+                    ? "text-[#1f2328] hover:opacity-75"
+                    : "text-[#c9d1d9] hover:text-white"
                   : pathname === "/account"
                     ? "font-medium text-ink"
                     : "text-body hover:text-ink",
@@ -129,8 +125,8 @@ export function TopNav() {
                 "text-xs font-medium transition-colors",
                 isFloatingHero
                   ? isLightHero
-                    ? "text-[#2c3038] hover:text-[#141413]"
-                    : "text-white/85 hover:text-white"
+                    ? "text-[#1f2328] hover:opacity-75"
+                    : "text-[#c9d1d9] hover:text-white"
                   : pathname === "/login"
                     ? "text-ink"
                     : "text-body hover:text-ink",

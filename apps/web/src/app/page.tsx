@@ -1,5 +1,5 @@
-import { OrbitalLanding } from "@/components/landing/orbital-landing";
+import { OrbitWorkspace } from "@/components/orbit/orbit-workspace";
 
 export default function HomePage() {
-  return <OrbitalLanding />;
+  return <OrbitWorkspace />;
 }
