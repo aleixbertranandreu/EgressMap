@@ -1,99 +1,119 @@
 "use client";
 
-import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { useCallback, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { AnycastGapChart } from "@/components/analytics/anycast-gap-chart";
-import { DomainsTable } from "@/components/analytics/domains-table";
 import { TrendsChart } from "@/components/analytics/trends-chart";
-import { OrbitalGlobeDynamic } from "@/components/globe/orbital-globe-dynamic";
 import { DataNotice, FreshnessNotice } from "@/components/ui/data-state";
 import { GradeBadge } from "@/components/ui/grade-scale";
-import { fetchApiJson } from "@/lib/api/client";
 import {
   useAnalyticsDomains,
   useAnalyticsSummary,
   useAnalyticsTrends,
   useAnycastGap,
-  useDomainDossier,
 } from "@/lib/api/hooks";
-import { GRADE_META, scoreToGrade } from "@/lib/grades";
-import type {
-  DomainDossier,
-  EgressArc,
-  RejectOutcome,
-  ScanPhase,
-  SovereigntyCategory,
-} from "@/lib/types";
+import { GRADE_META, GRADES, type SovereigntyGrade, scoreToGrade } from "@/lib/grades";
 import { cn } from "@/lib/utils";
 
-const DASHBOARD_GLOBE_CENTER: [number, number] = [-18, 41];
-
-const CATEGORY_SHORT: Record<SovereigntyCategory, { label: string; className: string }> = {
-  EU_SOVEREIGN: { label: "EU", className: "text-eu-ink" },
-  EU_EDGE_US_PARENT: { label: "CLOUD Act", className: "text-amber-ink" },
-  EU_EDGE_UNCONFIRMED: { label: "EU edge", className: "text-cobalt-ink" },
-  NON_EU_DIRECT: { label: "Non-EU", className: "text-crimson-ink" },
-};
+type SortKey = "score_desc" | "score_asc" | "third_parties" | "persisting";
 
 export function DashboardWorkbench() {
-  const queryClient = useQueryClient();
-  const [selectedDomain, setSelectedDomain] = useState<string | null>(null);
-  const [phase, setPhase] = useState<ScanPhase>("pre_consent");
-  const [selectedArcId, setSelectedArcId] = useState<string | null>(null);
-
-  const handleSelectArc = useCallback((arc: EgressArc) => {
-    setSelectedArcId(arc.id);
-  }, []);
-
-  const handlePrefetchDomain = useCallback(
-    (targetDomain: string) => {
-      void queryClient.prefetchQuery({
-        queryKey: ["analytics", "domain-map", targetDomain],
-        queryFn: () =>
-          fetchApiJson<DomainDossier>(`/analytics/domains/${encodeURIComponent(targetDomain)}/map`),
-        staleTime: 60_000,
-      });
-    },
-    [queryClient],
-  );
-
   const summaryQuery = useAnalyticsSummary();
-  const domainsQuery = useAnalyticsDomains();
+  const domainsQuery = useAnalyticsDomains(100);
   const gapQuery = useAnycastGap();
   const trendsQuery = useAnalyticsTrends();
 
-  const ranked = useMemo(
-    () => (domainsQuery.data ?? []).filter((row) => row.grade !== null),
-    [domainsQuery.data],
-  );
-  const activeDomain = selectedDomain ?? ranked[0]?.domain ?? null;
-  const dossierQuery = useDomainDossier(activeDomain, { keepPrevious: true });
-  const dossier = dossierQuery.data;
-  const arcs = dossier?.arcs;
+  const [search, setSearch] = useState("");
+  const [sectorFilter, setSectorFilter] = useState("ALL");
+  const [gradeFilter, setGradeFilter] = useState<SovereigntyGrade | "ALL">("ALL");
+  const [cloudActOnly, setCloudActOnly] = useState(false);
+  const [sortBy, setSortBy] = useState<SortKey>("score_desc");
 
-  const preConsentCount = useMemo(
-    () => arcs?.filter((arc) => arc.phase === "pre_consent").length ?? 0,
-    [arcs],
+  const rows = domainsQuery.data ?? [];
+
+  const sectors = useMemo(() => {
+    const unique = new Set(rows.map((row) => row.sector));
+    return ["ALL", ...Array.from(unique).sort()];
+  }, [rows]);
+
+  const rankedByScore = useMemo(
+    () =>
+      [...rows]
+        .filter((row) => row.score !== null)
+        .sort((a, b) => (b.score ?? 0) - (a.score ?? 0) || a.domain.localeCompare(b.domain)),
+    [rows],
   );
-  const postRejectCount = useMemo(
-    () => arcs?.filter((arc) => arc.phase === "post_reject").length ?? 0,
-    [arcs],
-  );
-  const visibleArcs = useMemo(
-    () => arcs?.filter((arc) => arc.phase === phase) ?? [],
-    [arcs, phase],
-  );
-  const selectedArc = useMemo(
-    () => visibleArcs.find((arc) => arc.id === selectedArcId) ?? null,
-    [visibleArcs, selectedArcId],
-  );
+
+  const filteredLeaderboard = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const list = rows.filter((row) => {
+      if (sectorFilter !== "ALL" && row.sector !== sectorFilter) return false;
+      if (gradeFilter !== "ALL" && row.grade !== gradeFilter) return false;
+      if (cloudActOnly && !row.cloudActExposed) return false;
+      if (q && !row.domain.toLowerCase().includes(q) && !row.sector.toLowerCase().includes(q)) {
+        return false;
+      }
+      return true;
+    });
+
+    return [...list].sort((a, b) => {
+      if (sortBy === "score_desc") {
+        return (b.score ?? -1) - (a.score ?? -1) || a.domain.localeCompare(b.domain);
+      }
+      if (sortBy === "score_asc") {
+        return (a.score ?? 999) - (b.score ?? 999) || a.domain.localeCompare(b.domain);
+      }
+      if (sortBy === "third_parties") {
+        return b.preConsentThirdParties - a.preConsentThirdParties;
+      }
+      return (b.postRejectPersisting ?? -1) - (a.postRejectPersisting ?? -1);
+    });
+  }, [rows, search, sectorFilter, gradeFilter, cloudActOnly, sortBy]);
+
+  function exportCsv() {
+    const header = [
+      "rank",
+      "domain",
+      "sector",
+      "score",
+      "grade",
+      "pre_consent_3p",
+      "post_reject_persisting",
+      "physical_eu_pct",
+      "legal_eu_pct",
+      "cloud_act_exposed",
+    ];
+    const lines = [
+      header.join(","),
+      ...filteredLeaderboard.map((r, idx) =>
+        [
+          idx + 1,
+          r.domain,
+          r.sector,
+          r.score ?? "",
+          r.grade ?? "",
+          r.preConsentThirdParties,
+          r.postRejectPersisting ?? "",
+          r.physicalEuPct ?? "",
+          r.legalEuPct ?? "",
+          r.cloudActExposed,
+        ].join(","),
+      ),
+    ];
+    const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "egressmap-leaderboard.csv";
+    link.click();
+    URL.revokeObjectURL(url);
+  }
 
   const summary = summaryQuery.data;
   if (summaryQuery.isLoading) {
     return (
       <DashboardShell>
-        <DataNotice kind="loading" title="Loading analytics" />
+        <DataNotice kind="loading" title="Loading sovereignty leaderboard" />
       </DashboardShell>
     );
   }
@@ -119,273 +139,360 @@ export function DashboardWorkbench() {
           action={
             <Link
               href="/admin"
-              className="inline-flex rounded-[4px] bg-ink px-3.5 py-1.5 text-xs font-medium text-canvas transition-opacity hover:opacity-85"
+              className="inline-flex rounded-[8px] bg-ink px-3.5 py-1.5 text-xs font-medium text-canvas transition-opacity hover:opacity-85"
             >
               Open admin console
             </Link>
           }
         >
           {summary.totalDomains} sites are on the watchlist. Every figure here is measured from a
-          real browser scan, so the dashboard fills in as soon as the first scan completes.
+          real browser scan, so the leaderboard fills in as soon as the first scan completes.
         </DataNotice>
       </DashboardShell>
     );
   }
 
-  const grade = summary.avgScore === null ? null : scoreToGrade(summary.avgScore);
-  const gradeMeta = grade ? GRADE_META[grade] : null;
+  const avgGrade = summary.avgScore === null ? null : scoreToGrade(summary.avgScore);
+  const avgGradeMeta = avgGrade ? GRADE_META[avgGrade] : null;
+  const topSite = rankedByScore[0] ?? null;
+  const bottomSite = rankedByScore.at(-1) ?? null;
 
   return (
-    <main className="min-h-[calc(100dvh-48px)] bg-canvas">
+    <main className="min-h-[calc(100dvh-48px)] bg-canvas text-body">
       <div className="mx-auto max-w-[1440px]">
-        {/* Compact Top Masthead Strip */}
-        <section className="border-b border-border px-5 py-6">
-          <div className="flex flex-wrap items-end justify-between gap-6">
-            <div className="max-w-2xl space-y-1.5">
-              <div className="flex flex-wrap items-center gap-3 text-xs text-muted">
-                <span>
-                  Watchlist ·{" "}
-                  <span className="font-mono text-ink tabular-nums">{summary.scannedDomains}</span>{" "}
-                  of <span className="font-mono text-ink tabular-nums">{summary.totalDomains}</span>{" "}
-                  scanned
-                </span>
-                <FreshnessNotice meta={summary} />
-              </div>
-
-              <h1 className="text-[clamp(1.45rem,2.5vw,1.95rem)] leading-[1.15] font-semibold tracking-[-0.03em] text-ink">
-                {summary.anycastIllusionPct !== null ? (
-                  <>
-                    <span className="font-mono text-amber-ink tabular-nums">
-                      {summary.anycastIllusionPct}%
-                    </span>{" "}
-                    of flows across{" "}
-                    <span className="font-mono tabular-nums">{summary.scannedDomains}</span>{" "}
-                    European sites sit on EU servers owned from outside the EU.
-                  </>
-                ) : (
-                  <>
-                    <span className="font-mono tabular-nums">{summary.scannedDomains}</span> sites
-                    scanned. No server locations resolved yet.
-                  </>
-                )}
-              </h1>
+        {/* TOP 3-COLUMN HAIRLINE OBSERVATORY SUMMARY */}
+        <section className="grid divide-y divide-border border-b border-border lg:grid-cols-3 lg:divide-x lg:divide-y-0">
+          {/* Col 1: Coverage & Average Grade */}
+          <div className="space-y-3 px-6 py-6">
+            <div className="flex items-center justify-between gap-2 text-xs text-muted">
+              <span>Watchlist Sovereignty Leaderboard</span>
+              <FreshnessNotice meta={summary} />
             </div>
 
-            <div className="flex flex-wrap items-end gap-8">
-              <div className="w-64 space-y-2">
-                <div className="flex h-1 w-full overflow-hidden bg-border">
-                  <div
-                    style={{ width: `${summary.euSovereignPct ?? 0}%` }}
-                    className="h-full bg-eu-ink"
-                  />
-                  <div
-                    style={{ width: `${summary.anycastIllusionPct ?? 0}%` }}
-                    className="h-full bg-amber-ink"
-                  />
-                  <div
-                    style={{ width: `${summary.euEdgeUnconfirmedPct ?? 0}%` }}
-                    className="h-full bg-cobalt-ink"
-                  />
-                  <div
-                    style={{ width: `${summary.nonEuDirectPct ?? 0}%` }}
-                    className="h-full bg-crimson-ink"
-                  />
-                </div>
-                <div className="flex items-center justify-between font-mono text-[11px] tabular-nums">
-                  <span className="text-eu-ink">{summary.euSovereignPct ?? "—"}% EU</span>
-                  <span className="text-amber-ink">{summary.anycastIllusionPct ?? "—"}% Edge</span>
-                  <span className="text-cobalt-ink">
-                    {summary.euEdgeUnconfirmedPct ?? "—"}% Unk.
-                  </span>
-                  <span className="text-crimson-ink">{summary.nonEuDirectPct ?? "—"}% Non-EU</span>
-                </div>
-              </div>
-
-              {grade && gradeMeta ? (
-                <div className="flex items-end gap-3 border-l border-border pl-6">
-                  <div className="pb-0.5 text-right">
-                    <p className={cn("text-xs font-semibold", gradeMeta.textClass)}>
-                      {gradeMeta.label}
-                    </p>
-                    <p className="font-mono text-[11px] text-muted tabular-nums">
-                      Avg <strong className="text-ink">{summary.avgScore}</strong>/100
-                    </p>
+            <div className="flex items-baseline justify-between gap-4">
+              {avgGrade && avgGradeMeta ? (
+                <>
+                  <div className="flex items-baseline gap-2 font-mono tabular-nums">
+                    <span className="text-4xl leading-none font-semibold tracking-[-0.03em] text-ink">
+                      {summary.avgScore}
+                    </span>
+                    <span className="text-xs text-muted">/ 100 avg</span>
                   </div>
                   <span
                     className={cn(
-                      "select-none font-grade text-[3.1rem] leading-[0.8] font-extrabold tracking-[-0.04em]",
-                      gradeMeta.textClass,
+                      "rounded-[6px] border border-border-strong bg-subtle px-2.5 py-1 font-mono text-xs font-semibold",
+                      avgGradeMeta.textClass,
                     )}
                   >
-                    {grade}
+                    GRADE {avgGrade}
                   </span>
-                </div>
+                </>
+              ) : (
+                <span className="text-sm text-muted">Not graded yet</span>
+              )}
+            </div>
+
+            <p className="text-xs text-muted">
+              <span className="font-mono text-ink tabular-nums">{summary.scannedDomains}</span> of{" "}
+              <span className="font-mono text-ink tabular-nums">{summary.totalDomains}</span>{" "}
+              monitored domains measured via live pre-cookie &amp; post-reject probes.
+            </p>
+          </div>
+
+          {/* Col 2: Top & Bottom Ranked Extremes */}
+          <div className="space-y-3 px-6 py-6">
+            <p className="text-xs font-medium text-ink">Leaderboard Extremes</p>
+            <div className="divide-y divide-border border-y border-border text-xs">
+              {topSite ? (
+                <Link
+                  href={`/?domain=${encodeURIComponent(topSite.domain)}&mode=sidebar`}
+                  className="flex items-center justify-between gap-3 py-2.5 transition-colors hover:bg-subtle/60"
+                >
+                  <div className="min-w-0">
+                    <span className="block text-[10.5px] text-eu-ink">Highest sovereignty</span>
+                    <span className="block truncate font-mono font-medium text-ink">
+                      {topSite.domain}
+                    </span>
+                  </div>
+                  <div className="flex shrink-0 items-baseline gap-2 font-mono tabular-nums">
+                    <span className="text-ink">{topSite.score}/100</span>
+                    {topSite.grade ? <GradeBadge grade={topSite.grade} /> : null}
+                  </div>
+                </Link>
+              ) : null}
+
+              {bottomSite && bottomSite.domain !== topSite?.domain ? (
+                <Link
+                  href={`/?domain=${encodeURIComponent(bottomSite.domain)}&mode=sidebar`}
+                  className="flex items-center justify-between gap-3 py-2.5 transition-colors hover:bg-subtle/60"
+                >
+                  <div className="min-w-0">
+                    <span className="block text-[10.5px] text-crimson-ink">Most exposed</span>
+                    <span className="block truncate font-mono font-medium text-ink">
+                      {bottomSite.domain}
+                    </span>
+                  </div>
+                  <div className="flex shrink-0 items-baseline gap-2 font-mono tabular-nums">
+                    <span className="text-ink">{bottomSite.score}/100</span>
+                    {bottomSite.grade ? <GradeBadge grade={bottomSite.grade} /> : null}
+                  </div>
+                </Link>
               ) : null}
             </div>
           </div>
-        </section>
 
-        {/* PRIMARY SPLIT WORKSPACE: Rankings Table (Left) + Live Globe Inspector (Right) */}
-        <section className="grid border-b border-border lg:grid-cols-[1.22fr_0.78fr]">
-          {/* Left: Watchlist Rankings Front & Center */}
-          <div className="min-w-0 border-b border-border px-5 py-6 lg:border-r lg:border-b-0">
-            <DomainsTable
-              rows={domainsQuery.data ?? []}
-              activeDomain={activeDomain}
-              onHoverDomain={handlePrefetchDomain}
-              onSelectDomain={(domain) => {
-                if (domain === activeDomain) {
-                  dossierQuery.refetch();
-                } else {
-                  setSelectedDomain(domain);
-                }
-                setSelectedArcId(null);
-              }}
-            />
-          </div>
-
-          {/* Right: Synchronized Live Preview Pane */}
-          <aside className="flex flex-col px-5 py-6">
-            <div className="flex items-baseline justify-between gap-3 border-b border-border pb-3">
-              <div className="flex min-w-0 items-baseline gap-2.5">
-                {dossier?.grade ? <GradeBadge grade={dossier.grade} className="text-sm" /> : null}
-                <h2 className="truncate font-mono text-sm font-semibold text-ink">
-                  {activeDomain ?? "Select a site"}
-                </h2>
-                {dossier?.score != null ? (
-                  <span className="font-mono text-xs text-muted tabular-nums">
-                    {dossier.score}/100
-                  </span>
-                ) : null}
-              </div>
-
-              {activeDomain ? (
-                <div className="flex shrink-0 items-center gap-3">
-                  {dossierQuery.isFetching ? (
-                    <span className="font-mono text-[11px] text-cobalt-ink">Updating…</span>
-                  ) : null}
-                  <Link
-                    href={`/domains/${encodeURIComponent(activeDomain)}`}
-                    className="text-xs font-medium text-cobalt-ink hover:underline"
-                  >
-                    Full report
-                  </Link>
-                </div>
+          {/* Col 3: Jurisdiction & Anycast Split */}
+          <div className="space-y-3 px-6 py-6">
+            <div className="flex items-baseline justify-between gap-2 text-xs">
+              <span className="font-medium text-ink">Watchlist Traffic Split</span>
+              {summary.anycastIllusionPct !== null ? (
+                <span className="font-mono text-amber-ink tabular-nums">
+                  {summary.anycastIllusionPct}% Anycast US-parent
+                </span>
               ) : null}
             </div>
 
-            <div className="mt-4 h-[265px] overflow-hidden border border-border">
-              <OrbitalGlobeDynamic
-                arcs={visibleArcs}
-                initialCenter={DASHBOARD_GLOBE_CENTER}
-                initialZoom={1.45}
-                focusCenter={selectedArc ? selectedArc.targetCoords : null}
-                autoRotate={false}
-                showControls
-                showAttribution={false}
-                selectedArcId={selectedArcId}
-                onSelectArc={handleSelectArc}
-                className="size-full"
+            <div className="flex h-2 w-full overflow-hidden rounded-[2px] bg-subtle">
+              <div
+                style={{ width: `${summary.euSovereignPct ?? 0}%` }}
+                className="h-full bg-eu-ink"
+              />
+              <div
+                style={{ width: `${summary.anycastIllusionPct ?? 0}%` }}
+                className="h-full bg-amber-ink"
+              />
+              <div
+                style={{ width: `${summary.euEdgeUnconfirmedPct ?? 0}%` }}
+                className="h-full bg-cobalt-ink"
+              />
+              <div
+                style={{ width: `${summary.nonEuDirectPct ?? 0}%` }}
+                className="h-full bg-crimson-ink"
               />
             </div>
 
-            <div className="mt-4 flex items-center justify-between border-b border-border pb-2.5 text-xs">
-              <div
-                role="tablist"
-                aria-label="Preview consent phase"
-                className="flex items-center gap-4"
-              >
-                <button
-                  role="tab"
-                  type="button"
-                  aria-selected={phase === "pre_consent"}
-                  onClick={() => {
-                    setPhase("pre_consent");
-                    setSelectedArcId(null);
-                  }}
-                  className={cn(
-                    "cursor-pointer transition-colors",
-                    phase === "pre_consent"
-                      ? "font-semibold text-ink underline underline-offset-4"
-                      : "text-muted hover:text-ink",
-                  )}
-                >
-                  Before consent{" "}
-                  <span className="font-mono text-[11px] tabular-nums">{preConsentCount}</span>
-                </button>
-                <button
-                  role="tab"
-                  type="button"
-                  aria-selected={phase === "post_reject"}
-                  onClick={() => {
-                    setPhase("post_reject");
-                    setSelectedArcId(null);
-                  }}
-                  className={cn(
-                    "cursor-pointer transition-colors",
-                    phase === "post_reject"
-                      ? "font-semibold text-ink underline underline-offset-4"
-                      : "text-muted hover:text-ink",
-                  )}
-                >
-                  After reject{" "}
-                  <span className="font-mono text-[11px] tabular-nums">{postRejectCount}</span>
-                </button>
+            <div className="grid grid-cols-4 gap-2 font-mono text-[11px] tabular-nums">
+              <div>
+                <span className="block text-eu-ink">{summary.euSovereignPct ?? "—"}%</span>
+                <span className="font-sans text-[10px] text-muted">EU Sov.</span>
               </div>
-              <span className="text-[11px] text-muted">Click to focus</span>
+              <div>
+                <span className="block text-amber-ink">{summary.anycastIllusionPct ?? "—"}%</span>
+                <span className="font-sans text-[10px] text-muted">EU Edge</span>
+              </div>
+              <div>
+                <span className="block text-cobalt-ink">
+                  {summary.euEdgeUnconfirmedPct ?? "—"}%
+                </span>
+                <span className="font-sans text-[10px] text-muted">Unconf.</span>
+              </div>
+              <div>
+                <span className="block text-crimson-ink">{summary.nonEuDirectPct ?? "—"}%</span>
+                <span className="font-sans text-[10px] text-muted">Non-EU</span>
+              </div>
             </div>
-
-            <div className="max-h-[260px] flex-1 divide-y divide-border overflow-y-auto">
-              {dossierQuery.isLoading ? (
-                <p className="py-5 text-xs text-muted">Loading connections…</p>
-              ) : null}
-              {!dossierQuery.isLoading && visibleArcs.length === 0 ? (
-                <p className="py-5 text-xs leading-relaxed text-muted">
-                  {phase === "post_reject"
-                    ? rejectExplanation(dossier?.rejectOutcome)
-                    : "No located connections for this site."}
-                </p>
-              ) : null}
-              {visibleArcs.map((arc) => {
-                const isSelected = selectedArcId === arc.id;
-                const shortVerdict = arc.category
-                  ? CATEGORY_SHORT[arc.category]
-                  : { label: "Approximate", className: "text-muted" };
-                return (
-                  <button
-                    key={arc.id}
-                    type="button"
-                    onClick={() => setSelectedArcId(isSelected ? null : arc.id)}
-                    className={cn(
-                      "flex w-full cursor-pointer items-center justify-between gap-3 py-2 text-left text-xs transition-colors hover:bg-subtle/70",
-                      isSelected && "bg-subtle px-2",
-                    )}
-                  >
-                    <span className="min-w-0 truncate font-mono text-ink">{arc.targetDomain}</span>
-                    <div className="flex shrink-0 items-center gap-3">
-                      <span className="hidden font-mono text-[11px] text-muted sm:inline">
-                        {arc.physicalCountry}
-                        {arc.legalJurisdiction ? `→${arc.legalJurisdiction}` : ""}
-                      </span>
-                      <span className={cn("text-[11px] font-medium", shortVerdict.className)}>
-                        {shortVerdict.label}
-                      </span>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </aside>
+          </div>
         </section>
 
-        {/* LOWER 2-COLUMN ANALYTICAL STRIP */}
+        {/* PRIMARY LEADERBOARD TABLE */}
+        <section className="border-b border-border px-6 py-6">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-baseline gap-2.5">
+              <h1 className="text-sm font-semibold text-ink">Preloaded Domain Rankings</h1>
+              <span className="font-mono text-xs text-muted tabular-nums">
+                {filteredLeaderboard.length}/{rows.length}
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5 text-xs">
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Filter domain or sector…"
+                aria-label="Filter ranked domains"
+                className="w-48 rounded-[8px] border border-border bg-subtle px-3 py-1.5 font-mono text-xs text-ink placeholder:font-sans placeholder:text-muted focus:border-border-strong focus:outline-none"
+              />
+
+              <select
+                aria-label="Filter by sector"
+                value={sectorFilter}
+                onChange={(e) => setSectorFilter(e.target.value)}
+                className="rounded-[8px] border border-border bg-subtle px-2.5 py-1.5 text-xs text-ink focus:border-border-strong focus:outline-none"
+              >
+                {sectors.map((sector) => (
+                  <option key={sector} value={sector} className="bg-canvas text-ink">
+                    {sector === "ALL" ? "All sectors" : sector}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                aria-label="Filter by grade"
+                value={gradeFilter}
+                onChange={(e) => setGradeFilter(e.target.value as SovereigntyGrade | "ALL")}
+                className="rounded-[8px] border border-border bg-subtle px-2.5 py-1.5 font-mono text-xs text-ink focus:border-border-strong focus:outline-none"
+              >
+                <option value="ALL" className="bg-canvas text-ink">
+                  All grades
+                </option>
+                {GRADES.map((g) => (
+                  <option key={g} value={g} className="bg-canvas text-ink">
+                    Grade {g}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                aria-label="Sort leaderboard"
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as SortKey)}
+                className="rounded-[8px] border border-border bg-subtle px-2.5 py-1.5 text-xs text-ink focus:border-border-strong focus:outline-none"
+              >
+                <option value="score_desc" className="bg-canvas text-ink">
+                  Highest score first
+                </option>
+                <option value="score_asc" className="bg-canvas text-ink">
+                  Lowest score first
+                </option>
+                <option value="third_parties" className="bg-canvas text-ink">
+                  Most 3P hosts
+                </option>
+                <option value="persisting" className="bg-canvas text-ink">
+                  Most post-reject leaks
+                </option>
+              </select>
+
+              <label className="inline-flex cursor-pointer items-center gap-1.5 px-1 text-xs text-body">
+                <input
+                  type="checkbox"
+                  checked={cloudActOnly}
+                  onChange={(e) => setCloudActOnly(e.target.checked)}
+                  className="accent-ink"
+                />
+                CLOUD Act
+              </label>
+
+              <button
+                type="button"
+                onClick={exportCsv}
+                className="cursor-pointer rounded-[8px] border border-border-strong px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:bg-subtle"
+              >
+                Export CSV
+              </button>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-left text-xs">
+              <thead>
+                <tr className="border-b border-border text-[11px] text-muted">
+                  <th className="py-2 pr-3 font-medium">Rank</th>
+                  <th className="px-3 py-2 font-medium">Domain</th>
+                  <th className="px-3 py-2 font-medium">Sector</th>
+                  <th className="px-3 py-2 text-right font-medium">Score / Grade</th>
+                  <th className="px-3 py-2 text-right font-medium">Pre-3P</th>
+                  <th className="px-3 py-2 text-right font-medium">Post-reject</th>
+                  <th className="px-3 py-2 text-right font-medium">Phys EU</th>
+                  <th className="px-3 py-2 text-right font-medium">Legal EU</th>
+                  <th className="px-3 py-2 font-medium">Exposure</th>
+                  <th className="py-2 pl-3 text-right font-medium">Inspect</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {filteredLeaderboard.length === 0 ? (
+                  <tr>
+                    <td colSpan={10} className="py-10 text-center text-xs text-muted">
+                      No domains match the current filter criteria.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredLeaderboard.map((row, idx) => (
+                    <tr key={row.domain} className="transition-colors hover:bg-subtle/60">
+                      <td className="py-2.5 pr-3 font-mono text-[11px] text-muted tabular-nums">
+                        #{String(idx + 1).padStart(2, "0")}
+                      </td>
+                      <td className="px-3 py-2.5">
+                        <Link
+                          href={`/?domain=${encodeURIComponent(row.domain)}&mode=sidebar`}
+                          className="font-mono font-medium text-ink transition-colors hover:text-cobalt-ink hover:underline"
+                        >
+                          {row.domain}
+                        </Link>
+                      </td>
+                      <td className="px-3 py-2.5 text-muted">{row.sector}</td>
+                      <td className="px-3 py-2.5 text-right font-mono tabular-nums">
+                        {row.score !== null && row.grade ? (
+                          <span className="inline-flex items-baseline gap-2">
+                            <span className="text-ink">{row.score}</span>
+                            <GradeBadge grade={row.grade} className="w-4 text-right" />
+                          </span>
+                        ) : (
+                          <span className="text-muted">—</span>
+                        )}
+                      </td>
+                      <td className="px-3 py-2.5 text-right font-mono text-body tabular-nums">
+                        {row.preConsentThirdParties}
+                      </td>
+                      <td className="px-3 py-2.5 text-right font-mono tabular-nums">
+                        {row.postRejectPersisting === null ? (
+                          <span className="text-muted">n/a</span>
+                        ) : (
+                          <span
+                            className={
+                              row.postRejectPersisting > 0 ? "text-amber-ink" : "text-eu-ink"
+                            }
+                          >
+                            {row.postRejectPersisting}
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-3 py-2.5 text-right font-mono text-cobalt-ink tabular-nums">
+                        {row.physicalEuPct !== null ? `${row.physicalEuPct}%` : "—"}
+                      </td>
+                      <td className="px-3 py-2.5 text-right font-mono text-eu-ink tabular-nums">
+                        {row.legalEuPct !== null ? `${row.legalEuPct}%` : "—"}
+                      </td>
+                      <td className="px-3 py-2.5 text-xs">
+                        {row.cloudActExposed ? (
+                          <span className="font-medium text-amber-ink">CLOUD Act</span>
+                        ) : (
+                          <span className="text-muted">None confirmed</span>
+                        )}
+                      </td>
+                      <td className="py-2.5 pl-3 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-3 font-mono text-[11px]">
+                          <Link
+                            href={`/?domain=${encodeURIComponent(row.domain)}&mode=sidebar`}
+                            className="text-cobalt-ink hover:underline"
+                          >
+                            Orbit
+                          </Link>
+                          <Link
+                            href={`/?domain=${encodeURIComponent(row.domain)}&mode=expanded`}
+                            className="text-muted hover:text-ink hover:underline"
+                          >
+                            Trail
+                          </Link>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        {/* LOWER 2-COLUMN ANALYTICAL CHARTS (Module C1 Overlay Comparisons) */}
         <section className="grid divide-y divide-border lg:grid-cols-2 lg:divide-x lg:divide-y-0">
-          <article className="px-5 py-7">
+          <article className="px-6 py-7">
             <h2 className="text-sm font-semibold text-ink">
               Physical EU edge vs. legal EU control
             </h2>
             <p className="mt-0.5 mb-5 text-xs text-muted">
-              EEA datacenters (RIPEstat) compared with EEA ultimate corporate parents (GLEIF).
+              EEA datacenters (RIPEstat / edge PoP) compared with EEA ultimate corporate parents
+              (GLEIF).
             </p>
             {gapQuery.data && gapQuery.data.points.length > 0 ? (
               <AnycastGapChart data={gapQuery.data.points} />
@@ -394,7 +501,7 @@ export function DashboardWorkbench() {
             )}
           </article>
 
-          <article className="px-5 py-7">
+          <article className="px-6 py-7">
             <h2 className="text-sm font-semibold text-ink">
               Sovereignty score &amp; pre-consent third parties
             </h2>
@@ -427,7 +534,7 @@ function RetryButton({ onClick }: { onClick: () => void }) {
     <button
       type="button"
       onClick={onClick}
-      className="cursor-pointer rounded-[4px] border border-border-strong px-3.5 py-1.5 text-xs font-medium text-ink transition-colors hover:bg-subtle"
+      className="cursor-pointer rounded-[8px] border border-border-strong px-3.5 py-1.5 text-xs font-medium text-ink transition-colors hover:bg-subtle"
     >
       Try again
     </button>
@@ -440,17 +547,4 @@ function ChartEmpty({ loading, message }: { loading: boolean; message?: string }
       {loading ? "Loading chart data…" : (message ?? "Not enough data yet.")}
     </p>
   );
-}
-
-function rejectExplanation(outcome: RejectOutcome | undefined): string {
-  switch (outcome) {
-    case "no_banner":
-      return "No cookie banner was recognised, so the reject flow was not evaluated.";
-    case "failed":
-      return "A cookie banner was found but rejecting it did not succeed.";
-    case "not_attempted":
-      return "The reject flow was not evaluated for this scan.";
-    default:
-      return "After rejecting, no located connections remained.";
-  }
 }
