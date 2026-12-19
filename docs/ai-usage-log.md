@@ -163,3 +163,15 @@
 - **Evaluation (What Worked / What Did Not):**
   - *Diagnosis:* six sites drew no visible arc because every connection ends in the site's own city or only resolves to a country; `www.` input looked up a dossier that is stored without it; flicker was confirmed with per-frame crops during a drag and gone after the lift.
   - *Verification:* `services/api` `ruff`, `ty`, `pytest` (111 passed); `apps/web` `biome`, `tsc`, production `next build`; live scan of a new site typed as `www.abc.es` filmed from search to final framing; traces of five sites on the production build with no console errors.
+
+### 2026-12-19 — Orbit polish and expanded panel (Aleix + Claude Code)
+- **Tool & Model:** Claude Code (Claude Opus 5.5)
+- **Skills / MCPs Used:** `egressmap-frontend-craft`; headless Chrome over CDP (burst captures, emulated geolocation, 390 px and 1280 px viewports).
+- **Prompt Summary:** The new globe tags sometimes overlapped; improve the app on our own judgement across every screen, minimal and without AI-looking UI.
+- **Changes:**
+  - Globe: tags placed on the outer side of their points, pushed apart vertically when they meet and kept inside the view; Replay; a short Reject all beat that dims what stops after rejecting and shows how many services still receive data; panel hover highlights an arc; camera zoom follows screen width; cancelled imagery tiles no longer logged as errors.
+  - Orbit: shorter legend that fits at 1280 px, `/` and Escape shortcuts, bottom-sheet panel on phones with the globe above it.
+  - Expanded panel restyled to the sidebar's language (no pill or boxed grade badges, sentence-case headings, count-ups, plain consent labels); ranking sector filter moved to a Base UI select; API note pluralised.
+- **Evaluation (What Worked / What Did Not):**
+  - *Caught during review:* the Base UI select indicator drew its default check next to ours; the phone layout hid the globe entirely once a site was traced; at 1280 px the legend ran under the panel.
+  - *Verification:* `services/api` `ruff`, `ty`, `pytest` (111 passed); `apps/web` `biome`, `tsc`, production `next build`; screenshots of every screen on the production build, with no console errors.
