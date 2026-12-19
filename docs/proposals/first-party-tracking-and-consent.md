@@ -1,6 +1,6 @@
 # Proposal: first-party tracking, undetected banners and thin scans
 
-**Status:** waiting for the Rattle migration of `scoring.py`, `regions.py` and the ingestion probe.
+**Status:** A and B applied on 2026-12-20 (branch `feat/consent-own-tracking`); C still open.
 **Prepared:** 2026-12-19, after reviewing temu.com.
 **Owner of the follow-up:** whoever finishes the verified-core migration.
 
@@ -30,7 +30,16 @@ On branch `feat/orbit-polish`, without touching the files under migration:
   before consent, adding "The score does not count them yet."
 - The no-banner sentence now reads "The automated browser did not detect a consent banner…".
 
-## A. Count first-party tracking in the consent pillar
+## A. Count first-party tracking in the consent pillar (applied)
+
+As applied, the verified function did not change: `analysis.py` adds the own tracking hosts to
+the pre-consent tracker count it passes to `consent_pillar_bp`, and adds own tracking hosts still
+contacted after Reject all to both persisting counts. Two new AnTT theorems in
+`core/proofs/Lib.antt` (`theorem_consent_own_trackers_never_help`,
+`theorem_consent_persisting_own_trackers_never_help`) prove that neither can raise the pillar.
+The contract, the CLI protocol and the 13,697-case differential parity are unchanged.
+
+Original plan:
 
 `services/api/app/domain/scoring.py` (and its verified-core twin):
 
@@ -51,7 +60,12 @@ score -= 0.12 * pre_consent_own_trackers        # is_first_party_tracking hosts,
 - Rattle: add the new argument to `consent_pillar_score` and a property such as "the pillar is
   monotone non-increasing in `pre_consent_own_trackers`".
 
-## B. An undetected banner is not a pass
+## B. An undetected banner is not a pass (applied through A)
+
+Because own trackers now enter the pre-consent count, the existing `no_banner` penalty applies to
+them with no further change.
+
+Original plan:
 
 When `reject_outcome == "no_banner"`:
 

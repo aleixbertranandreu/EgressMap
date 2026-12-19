@@ -198,8 +198,21 @@
 - **Evaluation (What Worked / What Did Not):**
   - *Finding:* the arcs were right (Spain and Dublin), the grade was not: tracking served from `*.temu.com` is first party for the score, and an undetected banner counts as a pass.
   - *Verification:* `services/api` ruff, ty, pytest (114 passed); `apps/web` biome, tsc, production build; temu.com checked on Orbit and in the ranking.
+
 ### 2026-12-19 — Formally Verified Rattle + AnTT Core (`libs/verified-core/`) (Aleix)
 - **Tool & Model:** Antigravity CLI
 - **Prompt Summary:** Migrate EgressMap's pure security- and domain-critical logic (anti-SSRF IPv4/IPv6 filter, GDPR Art. 45 jurisdiction tiers, 3-pillar integer basis-point scoring engine, and RTT speed-of-light guard) to a formally verified Rattle + AnTT native x86-64 crate with machine-checked theorems, transparent Python delegation with graceful fallback, differential equivalence tests, and benchmark documentation.
 - **Generated Artifacts / Code:** `libs/verified-core/{MODULE.bazel,BUILD.bazel,build.sh,README.md,core/{src/lib.rt,specs/Lib.antt,proofs/Lib.antt},cli/{src/main.rt,proofs/Lib.antt},python/egressmap_verified.py,tests/test_differential.py}`, `services/ingestion/app/net/ssrf.py`, `services/ingestion/app/probe/geo_hints.py`, `services/api/app/domain/{regions.py,scoring.py}`, `Makefile`, `README.md`.
 - **Verification:** Bootstrapped Rattle (`Stages 0–5`, Stage 4 == Stage 5 deterministic O3 build); passed `bazel build //core:egressmap_core //cli:egressmap_verified` + `bazel test //core:egressmap_core_test` (204 KB static O3 binary, 20 standalone AnTT theorems, full O3 verdict); passed `make test-verified` (100% parity across 13,697 cases, 14×–17.3× speedup on 20,000 IPv4 anti-SSRF checks); passed `ruff`, `ty`, and `pytest` across `services/api` and `services/ingestion` running live against the compiled Rattle binary.
+
+### 2026-12-20 — Own tracking hosts in the consent pillar, CI checkout (Aleix + Claude Code)
+- **Tool & Model:** Claude Code (Claude Opus 5.5)
+- **Skills / MCPs Used:** `egressmap-fastapi-crdb`; local Rattle toolchain (`bazel build //core:egressmap_core`, `bazel test //core:egressmap_core_test`).
+- **Prompt Summary:** With the verified core merged, apply the proposal in `docs/proposals/first-party-tracking-and-consent.md` and check how close the application is to delivery.
+- **Changes:**
+  - `analysis.py`: own tracking hosts enter the consent pillar as pre-consent trackers and, after Reject all, as persisting trackers. The verified `consent_pillar_bp` is reused unchanged.
+  - `core/proofs/Lib.antt`: two theorems, own trackers before consent and after Reject all can never raise the pillar (22 in total).
+  - `first_party.py`: dropped `insights` and `events` after `insights.alibaba.com` (a content section) was flagged.
+  - `.github/workflows/ci.yml`: manual SHA-256 checkout; `actions/checkout` failed every job on this SHA-256 repository.
+- **Evaluation (What Worked / What Did Not):**
+  - *Verification:* a deliberately false theorem was rejected by `grind` before the two real ones were accepted; differential parity 13,697/13,697; `services/api` ruff, ty, pytest (117 passed, Rattle binary active and with `EGRESSMAP_USE_RATTLE=0`). Score changes on stored data: 7 sites, all with a genuine own tracking host (for example `collector.github.com`, `smetrics.elpais.com`, `tags.caixabank.es`).
