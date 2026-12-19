@@ -19,6 +19,13 @@ export type ConsentFilter = "all" | ScanPhase;
 export type RegionFilter = "all" | "pre" | "post" | "non_eu";
 export type ScanAccess = "member" | "free_trial" | "trial_used";
 
+export interface ScanState {
+  running: boolean;
+  message: string | null;
+  /** The latest stage messages of a live scan, oldest first. */
+  log: string[];
+}
+
 export interface JurisdictionSplit {
   euPct: number;
   usPct: number;
@@ -119,10 +126,7 @@ export function useOrbitWorkspace({
   const [regionFilter, setRegionFilter] = useState<RegionFilter>("all");
   const [selectedArcId, setSelectedArcId] = useState<string | null>(null);
   const [showAllOwnerLegs, setShowAllOwnerLegs] = useState(false);
-  const [scan, setScan] = useState<{ running: boolean; message: string | null }>({
-    running: false,
-    message: null,
-  });
+  const [scan, setScan] = useState<ScanState>({ running: false, message: null, log: [] });
 
   // Hydrate `?domain=...&mode=...` on initial client mount when landing on `/`
   useEffect(() => {
@@ -173,7 +177,7 @@ export function useOrbitWorkspace({
     setConsentFilter("all");
     setRegionFilter("all");
     setSelectedArcId(null);
-    setScan({ running: false, message: null });
+    setScan({ running: false, message: null, log: [] });
   }, [activeDomain]);
 
   const dossierQuery = useDomainDossier(activeDomain, { keepPrevious: true });
@@ -227,11 +231,6 @@ export function useOrbitWorkspace({
   const activeWatchlistRow = useMemo(
     () => (activeDomain ? (watchlist.find((r) => r.domain === activeDomain) ?? null) : null),
     [watchlist, activeDomain],
-  );
-
-  const activeWatchlistIndex = useMemo(
-    () => (activeDomain ? scannedWatchlist.findIndex((r) => r.domain === activeDomain) : -1),
-    [scannedWatchlist, activeDomain],
   );
 
   const allArcs = dossier?.arcs ?? [];
@@ -424,41 +423,19 @@ export function useOrbitWorkspace({
     setSelectedArcId(null);
   }, []);
 
-  const stepDomain = useCallback(
-    (delta: -1 | 1) => {
-      if (scannedWatchlist.length === 0) return;
-      const baseIndex = activeWatchlistIndex === -1 ? 0 : activeWatchlistIndex;
-      const nextIndex = (baseIndex + delta + scannedWatchlist.length) % scannedWatchlist.length;
-      const target = scannedWatchlist[nextIndex];
-      if (target) {
-        setActiveDomain(target.domain);
-        setSelectedArcId(null);
-      }
-    },
-    [scannedWatchlist, activeWatchlistIndex],
-  );
-
-  const selectRandomDomain = useCallback(() => {
-    if (scannedWatchlist.length === 0) return;
-    const candidates = scannedWatchlist.filter((row) => row.domain !== activeDomain);
-    const pool = candidates.length > 0 ? candidates : scannedWatchlist;
-    const chosen = pool[Math.floor(Math.random() * pool.length)];
-    if (chosen) {
-      setActiveDomain(chosen.domain);
-      setViewMode("sidebar");
-      setSelectedArcId(null);
-    }
-  }, [scannedWatchlist, activeDomain]);
-
   const runScan = useCallback(
     async (domainOverride?: string) => {
       const target = domainOverride ?? activeDomain;
       if (!target) return;
-      setScan({ running: true, message: "Queuing live browser scan…" });
+      setScan({ running: true, message: "Queuing a live browser scan", log: [] });
       try {
         const { runId } = await startDomainScan(`https://${target}`);
         await followRun(runId, (event) => {
-          setScan({ running: true, message: event.message });
+          setScan((prev) => ({
+            running: true,
+            message: event.message,
+            log: [...prev.log, event.message].slice(-6),
+          }));
           if (
             event.stage.startsWith("stored:") ||
             event.stage.startsWith("gleif:") ||
@@ -468,9 +445,10 @@ export function useOrbitWorkspace({
           }
         });
         await queryClient.invalidateQueries({ queryKey: ["analytics"] });
-        setScan({ running: false, message: null });
+        setScan({ running: false, message: null, log: [] });
       } catch (err) {
-        setScan({
+        setScan((prev) => ({
+          ...prev,
           running: false,
           message:
             err instanceof ApiRequestError
@@ -478,7 +456,7 @@ export function useOrbitWorkspace({
                 ? "Sign in to run a scan."
                 : err.message
               : "Could not reach the scan service.",
-        });
+        }));
       } finally {
         void queryClient.invalidateQueries({ queryKey: ["scan-quota"] });
       }
@@ -504,10 +482,6 @@ export function useOrbitWorkspace({
     activeDomain,
     selectDomain,
     clearDomain,
-    stepDomain,
-    selectRandomDomain,
-    activeWatchlistIndex,
-    scannedWatchlistCount: scannedWatchlist.length,
     consentFilter,
     setConsentFilter: handleConsentChange,
     regionFilter,

@@ -307,3 +307,19 @@ export interface ScanQuota {
   remaining: number | null;
   resetsInSeconds: number | null;
 }
+
+/** Requests from one site-origin city to one server city, summed over every monitored site. */
+export interface FlowEdge {
+  sourceCoords: [number, number];
+  targetCoords: [number, number];
+  category: SovereigntyCategory;
+  requests: number;
+  domains: number;
+}
+
+export interface Flows extends DataMeta {
+  phase: ScanPhase;
+  scannedDomains: number;
+  connections: number;
+  edges: FlowEdge[];
+}

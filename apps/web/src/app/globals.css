@@ -164,3 +164,13 @@ body {
 .maplibregl-ctrl-attrib a {
   color: rgba(201, 209, 217, 0.85);
 }
+
+/* Indeterminate progress line for live scans. */
+@keyframes scan-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}

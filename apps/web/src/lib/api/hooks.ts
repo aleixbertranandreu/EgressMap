@@ -9,6 +9,7 @@ import type {
   DomainDossier,
   DomainSummaryRow,
   EtlRunRecord,
+  Flows,
   HealthResponse,
   ScanQuota,
   Trends,
@@ -88,6 +89,8 @@ export const useDomainDossier = (domain: string | null, options?: { keepPrevious
       keepPrevious: options?.keepPrevious ?? false,
     },
   );
+
+export const useFlows = () => useApi<Flows>(["analytics", "flows"], "/analytics/flows?limit=400");
 
 export const useAnycastGap = () =>
   useApi<AnycastGap>(["analytics", "anycast-gap"], "/analytics/correlation/anycast-gap");

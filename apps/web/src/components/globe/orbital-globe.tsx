@@ -1,8 +1,7 @@
 "use client";
 
-import { ArcLayer, ScatterplotLayer } from "@deck.gl/layers";
+import { ScatterplotLayer } from "@deck.gl/layers";
 import { MapLibreOverlay } from "@deck.gl/maplibre";
-import { Compass, Minus, Plus } from "lucide-react";
 import {
   Map as MapLibreMap,
   type SkySpecification,
@@ -11,9 +10,10 @@ import {
 } from "maplibre-gl";
 import { type CSSProperties, memo, useEffect, useMemo, useRef, useState } from "react";
 import { CelestialOrb } from "@/components/globe/celestial-orb";
+import { FlowArcLayer } from "@/components/globe/flow-arc-layer";
 import { Starfield } from "@/components/globe/starfield";
 import { useTheme } from "@/components/providers/theme-provider";
-import type { EgressArc, RejectOutcome, SovereigntyCategory } from "@/lib/types";
+import type { EgressArc, FlowEdge, RejectOutcome, SovereigntyCategory } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const ARC_COLORS: Record<SovereigntyCategory, [number, number, number]> = {
@@ -183,6 +183,35 @@ interface CityNode {
   color: [number, number, number];
   radius: number;
   label: string;
+  /** Arcs that end here: the node appears when the first of them arrives. */
+  arcIds: string[];
+  kind: "viewer" | "origin" | "target" | "owner";
+}
+
+/** Seconds an arc takes to draw itself from the origin to its server. */
+const DRAW_SECONDS = 0.9;
+/** Camera flight to the origin before the first arc leaves it. */
+const FLIGHT_SECONDS = 1.35;
+const HIDDEN = 1e6;
+
+function flowSpeed(requests: number): number {
+  return Math.min(0.42, 0.11 + 0.1 * Math.log10(1 + requests));
+}
+
+/** Great-circle distance in degrees. */
+function arcDegrees(a: [number, number], b: [number, number]): number {
+  const rad = Math.PI / 180;
+  const dLat = (b[1] - a[1]) * rad;
+  const dLng = (b[0] - a[0]) * rad;
+  const h =
+    Math.sin(dLat / 2) ** 2 + Math.cos(a[1] * rad) * Math.cos(b[1] * rad) * Math.sin(dLng / 2) ** 2;
+  return (2 * Math.asin(Math.min(1, Math.sqrt(h)))) / rad;
+}
+
+function distanceSq(a: [number, number], b: [number, number]): number {
+  const dx = a[0] - b[0];
+  const dy = a[1] - b[1];
+  return dx * dx + dy * dy;
 }
 
 interface ViewerLeg {
@@ -203,16 +232,21 @@ export interface GlobeViewer {
 
 export interface OrbitalGlobeProps {
   arcs?: EgressArc[];
+  /** Domain being traced: a new value flies to its origin and draws its arcs in sequence. */
+  traceKey?: string | null;
+  /** Changing it (same domain, other filter) redraws the arcs without moving the camera. */
+  revealKey?: string | null;
+  /** Watchlist-wide flows drawn faintly while no domain is traced. */
+  ambientFlows?: FlowEdge[];
+  onTraceProgress?: (drawn: number, total: number) => void;
   viewer?: GlobeViewer | null;
   originCoords?: [number, number] | null;
   originLabel?: string;
   initialCenter?: [number, number];
   initialZoom?: number;
-  focusCenter?: [number, number] | null;
   autoRotate?: boolean;
   orbitSpeedDegPerSec?: number;
   interactive?: boolean;
-  showControls?: boolean;
   showCelestialBody?: boolean;
   interactiveCelestial?: boolean;
   viewportPaddingBottom?: number;
@@ -233,18 +267,22 @@ type DrawableArc = EgressArc & { sourceCoords: [number, number] };
 const EMPTY_ARCS: EgressArc[] = [];
 const DEFAULT_CENTER: [number, number] = [6, 36];
 
+const EMPTY_FLOWS: FlowEdge[] = [];
+
 export const OrbitalGlobe = memo(function OrbitalGlobe({
   arcs: allArcs = EMPTY_ARCS,
+  traceKey = null,
+  revealKey = null,
+  ambientFlows = EMPTY_FLOWS,
+  onTraceProgress,
   viewer = null,
   originCoords = null,
   originLabel,
   initialCenter = DEFAULT_CENTER,
   initialZoom = 1.65,
-  focusCenter = null,
   autoRotate = true,
   orbitSpeedDegPerSec = 1.1,
   interactive = true,
-  showControls = false,
   showCelestialBody = false,
   interactiveCelestial = false,
   viewportPaddingBottom = 0,
@@ -288,6 +326,35 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
   const isDayRef = useRef(isDay);
   isDayRef.current = isDay;
   const [hoverInfo, setHoverInfo] = useState<HoverState | null>(null);
+  const onTraceProgressRef = useRef(onTraceProgress);
+  onTraceProgressRef.current = onTraceProgress;
+  const fitTimerRef = useRef<number | null>(null);
+  const mountedAtRef = useRef(0);
+  const reducedMotionRef = useRef(false);
+  const startsRef = useRef(new Map<string, number>());
+  const traceRef = useRef({
+    trace: null as string | null,
+    reveal: null as string | null,
+    flown: false,
+    fitted: false,
+    epoch: 0,
+    minStart: 0,
+    end: 0,
+    version: 0,
+  });
+  const ambientRef = useRef({ epoch: 0, version: 0 });
+  const progressRef = useRef({ drawn: -1, total: -1 });
+  const renderRef = useRef<((now: number) => void) | null>(null);
+  const sceneRef = useRef<{
+    arcs: DrawableArc[];
+    ownerArcs: (EgressArc & { ownerCoords: [number, number] })[];
+    viewerLegs: ViewerLeg[];
+    cityNodes: CityNode[];
+    selectedArcId: string | null;
+    persistingHosts?: ReadonlySet<string>;
+    ambientFlows: FlowEdge[];
+    traceKey: string | null;
+  } | null>(null);
   const [styleReady, setStyleReady] = useState(false);
 
   const ownerArcs = useMemo(
@@ -323,6 +390,8 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
         color: VIEWER_COLOR,
         radius: 95000,
         label: viewer.label,
+        arcIds: [],
+        kind: "viewer",
       });
     }
 
@@ -336,12 +405,18 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
             color: [244, 244, 245],
             radius: 75000,
             label: arc.sourceDomain,
+            arcIds: [],
+            kind: "origin",
           });
         }
       }
 
       const targetKey = `target:${arc.targetCoords[0].toFixed(2)},${arc.targetCoords[1].toFixed(2)}:${arc.category}`;
-      if (!byKey.has(targetKey)) {
+      const existing = byKey.get(targetKey);
+      if (existing) {
+        existing.arcIds.push(arc.id);
+        if (selectedArcId === arc.id) existing.radius = 120000;
+      } else {
         const place = arc.physicalCity
           ? `${arc.physicalCity}, ${arc.physicalCountry}`
           : arc.physicalCountry;
@@ -351,6 +426,8 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
           color: arcColor(arc, persistingHosts),
           radius: selectedArcId === arc.id ? 120000 : 65000,
           label: arc.precision === "country" ? `${place} (approximate)` : place,
+          arcIds: [arc.id],
+          kind: "target",
         });
       }
 
@@ -366,6 +443,8 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
             color: OWNER_COLOR,
             radius: 90000,
             label: `${arc.legalParent ?? hqPlace} (${arc.ownerCoordsApproximate ? "approx. HQ" : hqPlace})`,
+            arcIds: [`owner:${arc.id}`],
+            kind: "owner",
           });
         }
       }
@@ -379,6 +458,7 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
     const container = containerRef.current;
     if (!container) return;
 
+    mountedAtRef.current = performance.now();
     setWorkerUrl("/maplibre-gl-worker.mjs");
     const cfg = initialConfigRef.current;
 
@@ -450,6 +530,10 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
 
     const pauseOrbit = () => {
       isInteractingRef.current = true;
+      if (fitTimerRef.current !== null) {
+        window.clearTimeout(fitTimerRef.current);
+        fitTimerRef.current = null;
+      }
       if (resumeTimerRef.current !== null) {
         window.clearTimeout(resumeTimerRef.current);
       }
@@ -492,20 +576,6 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
     applyCelestialPaint(map, isDay);
   }, [isDay, styleReady]);
 
-  // Smooth orbital glide when focusCenter coordinates actually change
-  const focusLng = focusCenter ? focusCenter[0] : null;
-  const focusLat = focusCenter ? focusCenter[1] : null;
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map || !styleReady || focusLng === null || focusLat === null) return;
-
-    map.flyTo({
-      center: [focusLng, focusLat],
-      duration: 900,
-      essential: true,
-    });
-  }, [focusLng, focusLat, styleReady]);
-
   // Serene orbital rotation synchronized with frame delta
   useEffect(() => {
     if (!autoRotate || paused || !styleReady) return;
@@ -538,60 +608,274 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
     };
   }, [autoRotate, orbitSpeedDegPerSec, paused, styleReady]);
 
-  // Update deck.gl ArcLayer + ScatterplotLayer ONLY when arcs or selectedArcId change
+  // ---- Trace choreography --------------------------------------------------------------------
+  // Everything time-based lives in refs and is read by a single requestAnimationFrame loop, so
+  // drawing arcs, moving comets and the origin ping never re-render React.
+  sceneRef.current = {
+    arcs,
+    ownerArcs,
+    viewerLegs,
+    cityNodes,
+    selectedArcId,
+    persistingHosts,
+    ambientFlows,
+    traceKey,
+  };
+
+  function traceSeconds(now = performance.now()): number {
+    return (now - traceRef.current.epoch) / 1000;
+  }
+
+  function clearFit() {
+    if (fitTimerRef.current !== null) {
+      window.clearTimeout(fitTimerRef.current);
+      fitTimerRef.current = null;
+    }
+  }
+
+  /** Centre the camera on `center` and zoom out just enough to keep every point on screen. */
+  function frameAround(
+    center: [number, number],
+    points: [number, number][],
+    maxZoom: number,
+    duration: number,
+  ) {
+    const map = mapRef.current;
+    if (!map) return;
+    const reach = points.reduce((d, p) => Math.max(d, arcDegrees(center, p)), 0);
+    const zoom = Math.min(maxZoom, Math.max(1.5, 3.3 - Math.log2(Math.max(reach, 8) / 12)));
+    map.flyTo({ center, zoom, pitch: 14, bearing: 0, duration, curve: 1.2, essential: true });
+  }
+
+  /** Give every arc of the traced domain not seen yet a start time: nearby servers first, then
+   * the connections that persist after Reject all as a second wave. */
+  function schedule(domainArcs: DrawableArc[], persisting?: ReadonlySet<string>): boolean {
+    const tr = traceRef.current;
+    const starts = startsRef.current;
+    const fresh = domainArcs.filter((a) => !starts.has(a.id));
+    if (fresh.length === 0) return false;
+    if (reducedMotionRef.current) {
+      for (const a of fresh) starts.set(a.id, -10);
+      tr.version += 1;
+      return true;
+    }
+    const base = Math.max(traceSeconds(), tr.minStart);
+    const persists = (a: DrawableArc) =>
+      a.phase === "post_reject" || Boolean(persisting?.has(a.targetDomain));
+    const byDistance = (x: DrawableArc, y: DrawableArc) =>
+      distanceSq(x.sourceCoords, x.targetCoords) - distanceSq(y.sourceCoords, y.targetCoords);
+    const firstWave = fresh.filter((a) => !persists(a)).sort(byDistance);
+    const secondWave = fresh.filter(persists).sort(byDistance);
+    const stagger = Math.min(0.055, 1.5 / fresh.length);
+    firstWave.forEach((a, i) => {
+      starts.set(a.id, base + i * stagger);
+    });
+    const secondBase =
+      base + firstWave.length * stagger + (firstWave.length && secondWave.length ? 0.55 : 0);
+    secondWave.forEach((a, i) => {
+      starts.set(a.id, secondBase + i * stagger);
+    });
+    tr.end = Math.max(tr.end, secondBase + secondWave.length * stagger + DRAW_SECONDS);
+    tr.version += 1;
+    return true;
+  }
+
+  // New domain: fly to its origin, then draw. Same domain, other filter: redraw in place.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: helpers only read refs
   useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !styleReady) return;
+    const tr = traceRef.current;
+    const now = performance.now();
+
+    if (traceKey !== tr.trace) {
+      clearFit();
+      startsRef.current.clear();
+      Object.assign(tr, {
+        trace: traceKey,
+        reveal: revealKey,
+        flown: false,
+        fitted: false,
+        end: 0,
+      });
+      tr.version += 1;
+      if (!traceKey) {
+        ambientRef.current.epoch = now;
+        ambientRef.current.version += 1;
+      }
+    } else if (revealKey !== tr.reveal) {
+      startsRef.current.clear();
+      Object.assign(tr, { reveal: revealKey, epoch: now, minStart: 0.05, end: 0 });
+      tr.version += 1;
+    }
+    if (!traceKey) return;
+
+    const domainArcs = arcs.filter((a) => a.sourceDomain === traceKey);
+    const center = originCoords ?? domainArcs[0]?.sourceCoords ?? null;
+    if (!tr.flown) {
+      if (domainArcs.length === 0 || !center) return;
+      const reduced = reducedMotionRef.current;
+      Object.assign(tr, { flown: true, epoch: now, minStart: reduced ? 0 : FLIGHT_SECONDS });
+      if (reduced) {
+        map.jumpTo({ center, zoom: 2.6 });
+      } else {
+        map.flyTo({
+          center,
+          zoom: 2.9,
+          pitch: 28,
+          bearing: 0,
+          duration: FLIGHT_SECONDS * 1000 + 150,
+          curve: 1.42,
+          essential: true,
+        });
+      }
+    }
+
+    if (schedule(domainArcs, persistingHosts) && !tr.fitted) {
+      clearFit();
+      const wait = Math.max(0, tr.end - traceSeconds() + 0.35) * 1000;
+      fitTimerRef.current = window.setTimeout(() => {
+        fitTimerRef.current = null;
+        tr.fitted = true;
+        if (sceneRef.current?.selectedArcId) return;
+        const traced = (sceneRef.current?.arcs ?? []).filter((a) => a.sourceDomain === tr.trace);
+        if (traced[0]) {
+          frameAround(
+            traced[0].sourceCoords,
+            // Country-only fixes sit on a country's centre, not on a server: leave them out.
+            traced.filter((a) => a.precision !== "country").map((a) => a.targetCoords),
+            3.3,
+            1900,
+          );
+        }
+      }, wait);
+    }
+  }, [arcs, traceKey, revealKey, originCoords, styleReady, persistingHosts]);
+
+  // A selected connection: frame its server and its owner's headquarters, then draw that leg.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: helpers only read refs
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !styleReady || !selectedArcId) return;
+    const arc = sceneRef.current?.arcs.find((a) => a.id === selectedArcId);
+    if (!arc) return;
+    clearFit();
+    traceRef.current.fitted = true;
+    const ownerId = `owner:${arc.id}`;
+    startsRef.current.set(ownerId, reducedMotionRef.current ? -10 : traceSeconds() + 0.8);
+    traceRef.current.version += 1;
+    if (hasOwnerLeg(arc)) {
+      const mid: [number, number] = [
+        (arc.targetCoords[0] + arc.ownerCoords[0]) / 2,
+        (arc.targetCoords[1] + arc.ownerCoords[1]) / 2,
+      ];
+      frameAround(mid, [arc.targetCoords, arc.ownerCoords], 3.6, 1300);
+    } else {
+      map.flyTo({ center: arc.targetCoords, zoom: Math.max(map.getZoom(), 3.2), duration: 1000 });
+    }
+  }, [selectedArcId, styleReady]);
+
+  // Headquarters legs switched on all at once draw in quickly, one after another.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: helpers only read refs
+  useEffect(() => {
+    const starts = startsRef.current;
+    const base = traceSeconds();
+    let added = 0;
+    for (const arc of ownerArcs) {
+      const id = `owner:${arc.id}`;
+      if (starts.has(id)) continue;
+      starts.set(id, reducedMotionRef.current ? -10 : base + added * 0.04);
+      added += 1;
+    }
+    if (added) traceRef.current.version += 1;
+  }, [ownerArcs, revealKey, traceKey]);
+
+  useEffect(() => {
+    if (ambientFlows.length === 0) return;
+    ambientRef.current.epoch = performance.now();
+    ambientRef.current.version += 1;
+  }, [ambientFlows]);
+
+  renderRef.current = (now: number) => {
     const overlay = overlayRef.current;
-    if (!overlay || !styleReady) return;
+    const scene = sceneRef.current;
+    if (!overlay || !scene) return;
+    const tr = traceRef.current;
+    const starts = startsRef.current;
+    const reduced = reducedMotionRef.current;
+    const tk = scene.traceKey;
+    const clock = (now - mountedAtRef.current) / 1000;
+    const reveal = tr.flown ? (reduced ? HIDDEN : traceSeconds(now)) : -1;
+    const drawing = !reduced && tr.flown && reveal < tr.end + 0.6;
+    const startOf = (id: string) => starts.get(id) ?? HIDDEN;
+
+    const nodeScale = (n: CityNode): number => {
+      if (n.kind === "viewer") return tr.flown ? 1 : 0;
+      if (!tr.flown) return 0;
+      if (n.kind === "origin") {
+        return n.label === tk ? Math.min(1, Math.max(0, (reveal - tr.minStart + 0.4) / 0.35)) : 0;
+      }
+      let first = HIDDEN;
+      for (const id of n.arcIds) first = Math.min(first, startOf(id));
+      return Math.min(1, Math.max(0, (reveal - first - DRAW_SECONDS * 0.8) / 0.3));
+    };
 
     const nodesLayer = new ScatterplotLayer<CityNode>({
       id: "egressmap-orbital-nodes",
-      data: cityNodes,
+      data: scene.cityNodes,
       pickable: false,
       filled: true,
       stroked: true,
       lineWidthMinPixels: 1,
-      radiusMinPixels: 3.5,
+      radiusMinPixels: 0,
       radiusMaxPixels: 9,
       getPosition: (d) => d.coords,
-      getRadius: (d) => d.radius,
+      getRadius: (d) => d.radius * nodeScale(d),
       getFillColor: (d) => [...d.color, 235],
       getLineColor: [255, 255, 255, 160],
       updateTriggers: {
-        getRadius: [selectedArcId],
+        getRadius: [scene.selectedArcId, tr.version, drawing ? Math.floor(reveal * 30) : "rest"],
       },
     });
 
-    const arcLayer = new ArcLayer<DrawableArc>({
+    const arcLayer = new FlowArcLayer<DrawableArc>({
       id: "egressmap-orbital-arcs",
-      data: arcs,
+      data: scene.arcs,
       greatCircle: true,
       pickable: true,
       autoHighlight: true,
       highlightColor: [255, 255, 255, 235],
+      clock,
+      reveal,
+      drawSeconds: DRAW_SECONDS,
+      pulse: reduced ? 0 : 1,
+      getStartTime: (d) => (d.sourceDomain === tk ? startOf(d.id) : HIDDEN),
+      getFlowSpeed: (d) => flowSpeed(d.requests),
       getSourcePosition: (d) => d.sourceCoords,
       getTargetPosition: (d) => d.targetCoords,
       getSourceColor: (d) => [
-        ...arcColor(d, persistingHosts),
-        d.precision === "country" ? 95 : 200,
+        ...arcColor(d, scene.persistingHosts),
+        d.precision === "country" ? 85 : 180,
       ],
       getTargetColor: (d) => [
-        ...arcColor(d, persistingHosts),
-        d.precision === "country" ? 130 : 235,
+        ...arcColor(d, scene.persistingHosts),
+        d.precision === "country" ? 120 : 225,
       ],
-      getWidth: (d) => (selectedArcId && d.id === selectedArcId ? 2.8 : 1.55),
+      getWidth: (d) => (scene.selectedArcId && d.id === scene.selectedArcId ? 2.8 : 1.45),
       getHeight: (d) =>
-        d.phase === "post_reject" || persistingHosts?.has(d.targetDomain)
+        d.phase === "post_reject" || scene.persistingHosts?.has(d.targetDomain)
           ? 0.42
           : d.category === "NON_EU_DIRECT"
             ? 0.36
             : 0.25,
-      widthMinPixels: 1.2,
+      widthMinPixels: 1.1,
       widthMaxPixels: 3.5,
       updateTriggers: {
-        getWidth: [selectedArcId],
-        getSourceColor: [arcs, persistingHosts],
-        getTargetColor: [arcs, persistingHosts],
-        getHeight: [arcs, persistingHosts],
+        getWidth: [scene.selectedArcId],
+        getStartTime: [tr.version, tk],
+        getSourceColor: [scene.arcs, scene.persistingHosts],
+        getTargetColor: [scene.arcs, scene.persistingHosts],
+        getHeight: [scene.arcs, scene.persistingHosts],
       },
       onHover: (info) => {
         if (info.object) {
@@ -609,21 +893,28 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
       },
     });
 
-    const viewerLayer = new ArcLayer<ViewerLeg>({
+    const viewerLayer = new FlowArcLayer<ViewerLeg>({
       id: "egressmap-viewer-arc",
-      data: viewerLegs,
+      data: scene.viewerLegs,
       greatCircle: true,
       pickable: true,
       autoHighlight: true,
       highlightColor: [255, 255, 255, 240],
+      clock,
+      reveal,
+      drawSeconds: 0.8,
+      pulse: reduced ? 0 : 0.7,
+      getStartTime: () => (tr.flown ? Math.max(0, tr.minStart - 0.7) : HIDDEN),
+      getFlowSpeed: 0.2,
       getSourcePosition: (d) => d.sourceCoords,
       getTargetPosition: (d) => d.targetCoords,
-      getSourceColor: [...VIEWER_COLOR, 240],
-      getTargetColor: [240, 249, 255, 240],
-      getWidth: 2.5,
+      getSourceColor: [...VIEWER_COLOR, 230],
+      getTargetColor: [240, 249, 255, 230],
+      getWidth: 2.2,
       getHeight: 0.34,
-      widthMinPixels: 2,
-      widthMaxPixels: 4.5,
+      widthMinPixels: 1.8,
+      widthMaxPixels: 4,
+      updateTriggers: { getStartTime: [tr.version] },
       onHover: (info) => {
         if (info.object) {
           isInteractingRef.current = true;
@@ -635,47 +926,147 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
       },
     });
 
-    const ownerLayer = new ArcLayer<EgressArc & { ownerCoords: [number, number] }>({
+    const ownerLayer = new FlowArcLayer<EgressArc & { ownerCoords: [number, number] }>({
       id: "egressmap-owner-arcs",
-      data: ownerArcs,
+      data: scene.ownerArcs,
       greatCircle: true,
       pickable: false,
+      clock,
+      reveal: tr.flown ? (reduced ? HIDDEN : traceSeconds(now)) : -1,
+      drawSeconds: 1.1,
+      pulse: reduced ? 0 : 0.6,
+      getStartTime: (d) => startOf(`owner:${d.id}`),
+      getFlowSpeed: 0.16,
       getSourcePosition: (d) => d.targetCoords,
       getTargetPosition: (d) => d.ownerCoords,
-      getSourceColor: (d) => [...OWNER_COLOR, d.id === selectedArcId ? 255 : 120],
-      getTargetColor: (d) => [...OWNER_COLOR, d.id === selectedArcId ? 255 : 170],
-      getWidth: (d) => (d.id === selectedArcId ? 3 : 1.5),
+      getSourceColor: (d) => [...OWNER_COLOR, d.id === scene.selectedArcId ? 255 : 120],
+      getTargetColor: (d) => [...OWNER_COLOR, d.id === scene.selectedArcId ? 255 : 170],
+      getWidth: (d) => (d.id === scene.selectedArcId ? 2.6 : 1.4),
       getHeight: 0.5,
       widthMinPixels: 1,
       widthMaxPixels: 4,
       updateTriggers: {
-        getWidth: [selectedArcId],
-        getSourceColor: [selectedArcId],
-        getTargetColor: [selectedArcId],
+        getStartTime: [tr.version],
+        getWidth: [scene.selectedArcId],
+        getSourceColor: [scene.selectedArcId],
+        getTargetColor: [scene.selectedArcId],
       },
     });
 
-    overlay.setProps({ layers: [nodesLayer, ownerLayer, viewerLayer, arcLayer] });
-  }, [arcs, ownerArcs, viewerLegs, cityNodes, styleReady, selectedArcId, persistingHosts]);
-
-  function handleZoom(delta: number) {
-    const map = mapRef.current;
-    if (!map) return;
-    map.easeTo({ zoom: Math.min(8, Math.max(1.0, map.getZoom() + delta)), duration: 320 });
-  }
-
-  function handleResetView() {
-    const map = mapRef.current;
-    if (!map) return;
-    const cfg = initialConfigRef.current;
-    map.flyTo({
-      center: cfg.center,
-      zoom: cfg.zoom,
-      pitch: 14,
-      bearing: 0,
-      duration: 900,
+    // Sonar ping on the site's own server: quick while the trace draws, then a slow heartbeat.
+    const pingOrigin =
+      tk && tr.flown && !reduced
+        ? scene.cityNodes.find((n) => n.kind === "origin" && n.label === tk)
+        : undefined;
+    const since = reveal - tr.minStart + 0.25;
+    const period = 2.4;
+    const p = since > 0 ? (since % period) / period : 0;
+    const strength = reveal < tr.end ? 1 : Math.max(0.35, 1 - (reveal - tr.end) / 4);
+    const pingLayer = new ScatterplotLayer<CityNode>({
+      id: "egressmap-origin-ping",
+      data: pingOrigin && since > 0 ? [pingOrigin] : [],
+      pickable: false,
+      filled: false,
+      stroked: true,
+      radiusUnits: "meters",
+      lineWidthUnits: "pixels",
+      getLineWidth: 1.2,
+      getPosition: (d) => d.coords,
+      getRadius: 40000 + p * 720000,
+      getLineColor: [255, 255, 255, Math.round(190 * (1 - p) ** 1.6 * strength)],
     });
-  }
+
+    // Watchlist-wide flows on the landing view: faint, slow, and only while nothing is traced.
+    const ambient = ambientRef.current;
+    const day = isDayRef.current;
+    const ambientReveal = (now - ambient.epoch) / 1000;
+    const ambientLayer = new FlowArcLayer<FlowEdge>({
+      id: "egressmap-ambient-flows",
+      data: scene.ambientFlows,
+      visible: !tk,
+      greatCircle: true,
+      pickable: false,
+      clock,
+      reveal: reduced ? HIDDEN : ambientReveal,
+      drawSeconds: 1.2,
+      pulse: reduced ? 0 : 0.5,
+      getStartTime: (_, { index }) => 0.5 + index * 0.03,
+      getFlowSpeed: (d) => 0.05 + 0.025 * Math.log2(1 + d.domains),
+      getSourcePosition: (d) => d.sourceCoords,
+      getTargetPosition: (d) => d.targetCoords,
+      getSourceColor: (d) => [...ARC_COLORS[d.category], day ? 120 : 45],
+      getTargetColor: (d) => [...ARC_COLORS[d.category], day ? 200 : 95],
+      getWidth: (d) => Math.min(2.2, 0.7 + d.domains * 0.14),
+      getHeight: 0.28,
+      widthMinPixels: 0.6,
+      widthMaxPixels: 2.2,
+      updateTriggers: {
+        getStartTime: [ambient.version],
+        getSourceColor: [day],
+        getTargetColor: [day],
+      },
+    });
+
+    overlay.setProps({
+      layers: [ambientLayer, pingLayer, nodesLayer, ownerLayer, viewerLayer, arcLayer],
+    });
+
+    const report = onTraceProgressRef.current;
+    if (report) {
+      let total = 0;
+      let drawn = 0;
+      if (tk && tr.flown) {
+        for (const a of scene.arcs) {
+          if (a.sourceDomain !== tk) continue;
+          const start = starts.get(a.id);
+          if (start === undefined) continue;
+          total += 1;
+          if (start + DRAW_SECONDS <= reveal) drawn += 1;
+        }
+      }
+      const last = progressRef.current;
+      if (last.drawn !== drawn || last.total !== total) {
+        progressRef.current = { drawn, total };
+        report(drawn, total);
+      }
+    }
+  };
+
+  // One frame per display refresh while the globe is visible; a single static frame otherwise.
+  useEffect(() => {
+    if (!styleReady) return;
+    reducedMotionRef.current = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (paused || reducedMotionRef.current) {
+      renderRef.current?.(performance.now());
+      return;
+    }
+    let frame = 0;
+    const tick = (now: number) => {
+      renderRef.current?.(now);
+      frame = window.requestAnimationFrame(tick);
+    };
+    frame = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(frame);
+  }, [styleReady, paused]);
+
+  // Static frames (paused / reduced motion) still follow data and selection changes.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: redraw trigger list on purpose
+  useEffect(() => {
+    if (styleReady && (paused || reducedMotionRef.current)) {
+      renderRef.current?.(performance.now());
+    }
+  }, [
+    arcs,
+    ownerArcs,
+    viewerLegs,
+    cityNodes,
+    selectedArcId,
+    persistingHosts,
+    ambientFlows,
+    traceKey,
+    styleReady,
+    paused,
+  ]);
 
   // Pure GPU horizontal shift when the right sidebar opens: keeps MapLibre's internal camera
   // untouched so closing the sidebar is guaranteed to return the globe to exact center every time.
@@ -751,35 +1142,6 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
             interactive={interactiveCelestial}
             onToggle={interactiveCelestial ? toggleTheme : undefined}
           />
-        </div>
-      ) : null}
-
-      {showControls ? (
-        <div className="absolute right-2.5 bottom-7 z-20 flex flex-col gap-1">
-          <button
-            type="button"
-            aria-label="Zoom in"
-            onClick={() => handleZoom(0.65)}
-            className="grid size-7 cursor-pointer place-items-center rounded-[4px] border border-white/15 bg-[#090d16]/80 text-white/80 backdrop-blur-sm transition-colors hover:border-white/35 hover:text-white"
-          >
-            <Plus className="size-3.5" />
-          </button>
-          <button
-            type="button"
-            aria-label="Zoom out"
-            onClick={() => handleZoom(-0.65)}
-            className="grid size-7 cursor-pointer place-items-center rounded-[4px] border border-white/15 bg-[#090d16]/80 text-white/80 backdrop-blur-sm transition-colors hover:border-white/35 hover:text-white"
-          >
-            <Minus className="size-3.5" />
-          </button>
-          <button
-            type="button"
-            aria-label="Reset orbital view"
-            onClick={handleResetView}
-            className="grid size-7 cursor-pointer place-items-center rounded-[4px] border border-white/15 bg-[#090d16]/80 text-white/80 backdrop-blur-sm transition-colors hover:border-white/35 hover:text-white"
-          >
-            <Compass className="size-3.5" />
-          </button>
         </div>
       ) : null}
 
