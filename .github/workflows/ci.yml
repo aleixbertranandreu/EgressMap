@@ -11,10 +11,17 @@ jobs:
     name: Protobuf lint (Buf)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with:
-          # Full fetch by branch name: a bare commit-id fetch fails on this repository.
-          fetch-depth: 0
+      # The repository uses SHA-256 object names, which actions/checkout cannot clone.
+      - name: Check out
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          AUTH=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          git -c http.extraheader="AUTHORIZATION: basic ${AUTH}" fetch -q --depth 1 origin "${GITHUB_REF}"
+          git checkout -q --detach FETCH_HEAD
+          git log -1 --oneline
           ref: ${{ github.head_ref || github.ref_name }}
       - uses: bufbuild/buf-setup-action@v1
       - run: buf lint proto
@@ -36,10 +43,17 @@ jobs:
     env:
       TEST_VALKEY_URL: valkey://localhost:6390/15
     steps:
-      - uses: actions/checkout@v4
-        with:
-          # Full fetch by branch name: a bare commit-id fetch fails on this repository.
-          fetch-depth: 0
+      # The repository uses SHA-256 object names, which actions/checkout cannot clone.
+      - name: Check out
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          AUTH=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          git -c http.extraheader="AUTHORIZATION: basic ${AUTH}" fetch -q --depth 1 origin "${GITHUB_REF}"
+          git checkout -q --detach FETCH_HEAD
+          git log -1 --oneline
           ref: ${{ github.head_ref || github.ref_name }}
       # Real CockroachDB for the integration tests (the suites skip cleanly without it).
       - name: Start CockroachDB
@@ -70,10 +84,17 @@ jobs:
       run:
         working-directory: apps/web
     steps:
-      - uses: actions/checkout@v4
-        with:
-          # Full fetch by branch name: a bare commit-id fetch fails on this repository.
-          fetch-depth: 0
+      # The repository uses SHA-256 object names, which actions/checkout cannot clone.
+      - name: Check out
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          AUTH=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          git -c http.extraheader="AUTHORIZATION: basic ${AUTH}" fetch -q --depth 1 origin "${GITHUB_REF}"
+          git checkout -q --detach FETCH_HEAD
+          git log -1 --oneline
           ref: ${{ github.head_ref || github.ref_name }}
       - uses: pnpm/action-setup@v4
         with:
@@ -92,10 +113,17 @@ jobs:
     name: Docker images build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with:
-          # Full fetch by branch name: a bare commit-id fetch fails on this repository.
-          fetch-depth: 0
+      # The repository uses SHA-256 object names, which actions/checkout cannot clone.
+      - name: Check out
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          AUTH=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          git -c http.extraheader="AUTHORIZATION: basic ${AUTH}" fetch -q --depth 1 origin "${GITHUB_REF}"
+          git checkout -q --detach FETCH_HEAD
+          git log -1 --oneline
           ref: ${{ github.head_ref || github.ref_name }}
       - run: cp .env.example .env
       - run: docker compose build
