@@ -17,22 +17,25 @@ import type { EgressArc, SovereigntyCategory } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const ARC_COLORS: Record<SovereigntyCategory, [number, number, number]> = {
-  EU_SOVEREIGN: [74, 222, 128],
+  EU_SOVEREIGN: [16, 185, 129],
   EU_EDGE_US_PARENT: [245, 158, 11],
-  EU_EDGE_UNCONFIRMED: [96, 165, 250],
-  NON_EU_DIRECT: [248, 113, 113],
+  EU_EDGE_UNCONFIRMED: [56, 189, 248],
+  NON_EU_DIRECT: [239, 68, 68],
 };
 
 /** First leg (visitor's PC -> website server): sky-blue so it never blends with data flows. */
 const VIEWER_COLOR: [number, number, number] = [56, 189, 248];
-/** Second leg (edge node -> owner's HQ): a colour no sovereignty category uses. */
+/** Second leg (edge node -> owner's HQ): amber-slate hairline accent. */
 const OWNER_COLOR: [number, number, number] = [20, 184, 166];
-/** GDPR Art. 45 adequate countries (CH, GB, JP, CA, ...): calm mint-teal instead of red. */
-const GDPR_ADEQUATE_COLOR: [number, number, number] = [52, 211, 153];
-/** Country-only contacts: the category is unknown, so they stay neutral. */
-const APPROXIMATE_COLOR: [number, number, number] = [148, 155, 168];
+/** GDPR Art. 45 adequate countries (CH, GB, JP, CA, ...): sober green. */
+const GDPR_ADEQUATE_COLOR: [number, number, number] = [16, 185, 129];
+/** Country-only contacts: neutral slate. */
+const APPROXIMATE_COLOR: [number, number, number] = [100, 116, 139];
 
 function arcColor(arc: EgressArc): [number, number, number] {
+  if (arc.phase === "post_reject") {
+    return [245, 158, 11];
+  }
   if (arc.jurisdictionTier === "gdpr_adequate" && arc.category === "NON_EU_DIRECT") {
     return GDPR_ADEQUATE_COLOR;
   }
@@ -180,6 +183,7 @@ export interface OrbitalGlobeProps {
   showCelestialBody?: boolean;
   interactiveCelestial?: boolean;
   viewportPaddingBottom?: number;
+  viewportPaddingRight?: number;
   selectedArcId?: string | null;
   showAllOwnerLegs?: boolean;
   onSelectArc?: (arc: EgressArc) => void;
@@ -208,6 +212,7 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
   showCelestialBody = false,
   interactiveCelestial = false,
   viewportPaddingBottom = 0,
+  viewportPaddingRight = 0,
   selectedArcId = null,
   showAllOwnerLegs = false,
   onSelectArc,
@@ -231,6 +236,7 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
     interactive,
     showAttribution,
     paddingBottom: viewportPaddingBottom,
+    paddingRight: viewportPaddingRight,
     isDay,
   });
   const onCenterChangeRef = useRef(onCenterChange);
@@ -352,8 +358,13 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
       },
     });
 
-    if (cfg.paddingBottom > 0) {
-      map.setPadding({ top: 16, bottom: cfg.paddingBottom, left: 0, right: 0 });
+    if (cfg.paddingBottom > 0 || cfg.paddingRight > 0) {
+      map.setPadding({
+        top: 16,
+        bottom: cfg.paddingBottom,
+        left: 0,
+        right: cfg.paddingRight,
+      });
     }
 
     const overlay = new MapLibreOverlay({
@@ -365,8 +376,13 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
 
     map.on("load", () => {
       map.setProjection({ type: "globe" });
-      if (cfg.paddingBottom > 0) {
-        map.setPadding({ top: 16, bottom: cfg.paddingBottom, left: 0, right: 0 });
+      if (cfg.paddingBottom > 0 || cfg.paddingRight > 0) {
+        map.setPadding({
+          top: 16,
+          bottom: cfg.paddingBottom,
+          left: 0,
+          right: cfg.paddingRight,
+        });
       }
       setMapReady(true);
     });
@@ -418,17 +434,21 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
     };
   }, []);
 
-  // Update viewport padding in-place without recreating the map
+  // Smoothly re-center the globe camera when sidebar or bottom search opens/closes (0 WebGL reload)
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return;
-    map.setPadding({
-      top: viewportPaddingBottom > 0 ? 16 : 0,
-      bottom: viewportPaddingBottom,
-      left: 0,
-      right: 0,
+    map.easeTo({
+      padding: {
+        top: viewportPaddingBottom > 0 || viewportPaddingRight > 0 ? 16 : 0,
+        bottom: viewportPaddingBottom,
+        left: 0,
+        right: viewportPaddingRight,
+      },
+      duration: 420,
+      essential: true,
     });
-  }, [viewportPaddingBottom, mapReady]);
+  }, [viewportPaddingBottom, viewportPaddingRight, mapReady]);
 
   // Instant 0ms Day <-> Night lighting switch via paint properties (zero style/tile reload!)
   useEffect(() => {
@@ -515,12 +535,12 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
       highlightColor: [255, 255, 255, 235],
       getSourcePosition: (d) => d.sourceCoords,
       getTargetPosition: (d) => d.targetCoords,
-      getSourceColor: (d) => [...arcColor(d), d.precision === "country" ? 110 : 220],
-      getTargetColor: (d) => [...arcColor(d), d.precision === "country" ? 150 : 255],
-      getWidth: (d) => (selectedArcId && d.id === selectedArcId ? 3.5 : 2),
-      getHeight: (d) => (d.category === "NON_EU_DIRECT" ? 0.44 : 0.28),
-      widthMinPixels: 1.5,
-      widthMaxPixels: 5,
+      getSourceColor: (d) => [...arcColor(d), d.precision === "country" ? 95 : 195],
+      getTargetColor: (d) => [...arcColor(d), d.precision === "country" ? 130 : 230],
+      getWidth: (d) => (selectedArcId && d.id === selectedArcId ? 2.8 : 1.5),
+      getHeight: (d) => (d.category === "NON_EU_DIRECT" ? 0.38 : 0.26),
+      widthMinPixels: 1.2,
+      widthMaxPixels: 3.5,
       updateTriggers: {
         getWidth: [selectedArcId],
         getSourceColor: [arcs],
@@ -637,9 +657,16 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
 
       <div ref={containerRef} className="relative z-10 size-full" />
 
-      {/* Photorealistic Sun (Day) / Moon (Night) — Click directly to switch Day <-> Night */}
+      {/* Photorealistic Sun (Day) / Moon (Night) — shifts left cleanly when right sidebar opens */}
       {showCelestialBody ? (
-        <div className="absolute top-12 right-3 z-30 sm:top-14 sm:right-[6%]">
+        <div
+          style={{
+            transform:
+              viewportPaddingRight > 0 ? `translateX(-${viewportPaddingRight}px)` : undefined,
+            transition: "transform 420ms cubic-bezier(0.22, 1, 0.36, 1)",
+          }}
+          className="absolute top-12 right-3 z-30 sm:top-14 sm:right-[6%]"
+        >
           <CelestialOrb
             mode={isDay ? "day" : "night"}
             interactive={interactiveCelestial}
@@ -690,7 +717,7 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
               Math.min(hoverInfo.y - 12, (containerRef.current?.clientHeight ?? 420) - 118),
             ),
           }}
-          className="pointer-events-none absolute z-30 w-68 rounded-[4px] border border-white/16 bg-[#0b0e15]/95 p-3 text-xs text-white"
+          className="pointer-events-none absolute z-30 w-72 rounded-[8px] border border-[#21262D] bg-[#0D1117]/95 p-3 text-xs text-[#F0F6FC]"
         >
           {hoverInfo.kind === "viewer" ? (
             <>

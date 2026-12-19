@@ -27,25 +27,25 @@ export const TrendsChart = memo(function TrendsChart({ data }: TrendsChartProps)
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={data} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
           <CartesianGrid
-            stroke={isLight ? "#e3e1da" : "rgba(255,255,255,0.07)"}
+            stroke={isLight ? "#e2e8f0" : "#21262d"}
             strokeDasharray="2 3"
             vertical={false}
           />
           <XAxis
             dataKey="date"
             tick={{
-              fill: isLight ? "#706e66" : "#7c7c86",
+              fill: isLight ? "#656d76" : "#8b949e",
               fontSize: 11,
               fontFamily: "var(--font-geist-mono)",
             }}
-            axisLine={{ stroke: isLight ? "#d4d1c8" : "rgba(255,255,255,0.1)" }}
+            axisLine={{ stroke: isLight ? "#d0d7de" : "#21262d" }}
             tickLine={false}
           />
           <YAxis
             yAxisId="score"
             domain={[0, 100]}
             tick={{
-              fill: isLight ? "#706e66" : "#7c7c86",
+              fill: isLight ? "#656d76" : "#8b949e",
               fontSize: 11,
               fontFamily: "var(--font-geist-mono)",
             }}
@@ -56,7 +56,7 @@ export const TrendsChart = memo(function TrendsChart({ data }: TrendsChartProps)
             yAxisId="leaks"
             orientation="right"
             tick={{
-              fill: isLight ? "#706e66" : "#7c7c86",
+              fill: isLight ? "#656d76" : "#8b949e",
               fontSize: 11,
               fontFamily: "var(--font-geist-mono)",
             }}
@@ -65,12 +65,12 @@ export const TrendsChart = memo(function TrendsChart({ data }: TrendsChartProps)
           />
           <Tooltip
             contentStyle={{
-              backgroundColor: isLight ? "#fbfaf6" : "#1b1d22",
-              border: isLight ? "1px solid #d4d1c8" : "1px solid rgba(255,255,255,0.18)",
-              borderRadius: "4px",
+              backgroundColor: isLight ? "#ffffff" : "#161b22",
+              border: isLight ? "1px solid #d0d7de" : "1px solid #30363d",
+              borderRadius: "8px",
               fontSize: "12px",
               fontFamily: "var(--font-geist)",
-              color: isLight ? "#141413" : "#f4f5f7",
+              color: isLight ? "#1f2328" : "#f0f6fc",
               boxShadow: "none",
             }}
           />
@@ -79,7 +79,7 @@ export const TrendsChart = memo(function TrendsChart({ data }: TrendsChartProps)
               fontSize: "11px",
               fontFamily: "var(--font-geist)",
               paddingTop: "10px",
-              color: isLight ? "#3d3c37" : "#c4c4cc",
+              color: isLight ? "#424a53" : "#c9d1d9",
             }}
             iconType="plainline"
           />
@@ -88,9 +88,9 @@ export const TrendsChart = memo(function TrendsChart({ data }: TrendsChartProps)
             type="monotone"
             dataKey="avgScore"
             name="Average sovereignty score"
-            stroke={isLight ? "#15803d" : "#4ade80"}
+            stroke={isLight ? "#059669" : "#10b981"}
             strokeWidth={1.75}
-            dot={{ r: 2.5, fill: isLight ? "#15803d" : "#4ade80" }}
+            dot={{ r: 2.5, fill: isLight ? "#059669" : "#10b981" }}
             activeDot={{ r: 4 }}
             isAnimationActive={false}
           />
@@ -99,9 +99,9 @@ export const TrendsChart = memo(function TrendsChart({ data }: TrendsChartProps)
             type="monotone"
             dataKey="preConsentThirdParties"
             name="Third parties before consent"
-            stroke={isLight ? "#b45309" : "#f59e0b"}
+            stroke={isLight ? "#d97706" : "#f59e0b"}
             strokeWidth={1.75}
-            dot={{ r: 2.5, fill: isLight ? "#b45309" : "#f59e0b" }}
+            dot={{ r: 2.5, fill: isLight ? "#d97706" : "#f59e0b" }}
             activeDot={{ r: 4 }}
             isAnimationActive={false}
           />
