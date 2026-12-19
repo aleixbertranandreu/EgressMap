@@ -56,16 +56,18 @@ export function TopNav() {
           )}
         >
           <BrandMark className="size-[18px]" />
-          <span className="text-[14px] font-semibold tracking-[-0.025em]">EgressMap</span>
+          <span className="hidden text-[14px] font-semibold tracking-[-0.025em] min-[420px]:inline">
+            EgressMap
+          </span>
         </Link>
 
-        <nav aria-label="Primary" className="flex items-center gap-5">
+        <nav aria-label="Primary" className="flex items-center gap-3.5 whitespace-nowrap sm:gap-5">
           <Link href="/" className={linkClass(isHome || isDomainOrbit)}>
             Orbit
           </Link>
 
-          <Link href="/dashboard" className={linkClass(pathname.startsWith("/dashboard"))}>
-            Analytics
+          <Link href="/atlas" className={linkClass(pathname.startsWith("/atlas"))}>
+            Atlas
           </Link>
 
           <Link href="/admin" className={linkClass(pathname.startsWith("/admin"))}>

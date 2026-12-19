@@ -6,6 +6,7 @@ import { useAuthSession } from "@/lib/api/use-auth";
 import type {
   AnalyticsSummary,
   AnycastGap,
+  Concentration,
   DomainDossier,
   DomainSummaryRow,
   EtlRunRecord,
@@ -91,6 +92,13 @@ export const useDomainDossier = (domain: string | null, options?: { keepPrevious
 
 export const useAnycastGap = () =>
   useApi<AnycastGap>(["analytics", "anycast-gap"], "/analytics/correlation/anycast-gap");
+
+export const useConcentration = (phase: "pre_consent" | "post_reject" = "pre_consent") =>
+  useApi<Concentration>(
+    ["analytics", "concentration", phase],
+    `/analytics/concentration?phase=${phase}&limit=12`,
+    { keepPrevious: true },
+  );
 
 export const useAnalyticsTrends = () =>
   useApi<Trends>(["analytics", "trends"], "/analytics/trends");

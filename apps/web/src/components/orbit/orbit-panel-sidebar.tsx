@@ -175,10 +175,10 @@ export function OrbitPanelSidebar({
                 Random
               </button>
               <Link
-                href="/dashboard"
+                href="/atlas"
                 className="rounded-[6px] border border-border px-2.5 py-1 text-[11px] font-medium text-muted transition-colors hover:border-border-strong hover:text-ink"
               >
-                Rankings
+                Atlas
               </Link>
             </div>
           </div>
