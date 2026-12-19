@@ -179,7 +179,8 @@ def _coherence_note(domain: str, sector: str, fp: list[Connection], tp: list[Con
     if coherent_non_eu_fp and not eu_site:
         return "Global/non-EU native site hosted coherently in its home jurisdiction."
     if adequate > 0:
-        return f"Includes {adequate} endpoint(s) in GDPR Art. 45 adequate countries."
+        noun = "server" if adequate == 1 else "servers"
+        return f"Includes {adequate} {noun} in GDPR Art. 45 adequate countries."
     return "Servers align with European data-residency expectations."
 
 
