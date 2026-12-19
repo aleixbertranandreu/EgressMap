@@ -216,3 +216,13 @@
   - `.github/workflows/ci.yml`: manual SHA-256 checkout; `actions/checkout` failed every job on this SHA-256 repository.
 - **Evaluation (What Worked / What Did Not):**
   - *Verification:* a deliberately false theorem was rejected by `grind` before the two real ones were accepted; differential parity 13,697/13,697; `services/api` ruff, ty, pytest (117 passed, Rattle binary active and with `EGRESSMAP_USE_RATTLE=0`). Score changes on stored data: 7 sites, all with a genuine own tracking host (for example `collector.github.com`, `smetrics.elpais.com`, `tags.caixabank.es`).
+
+### 2026-12-20 — N2 load test and demo runbook (Aleix + Claude Code)
+- **Tool & Model:** Claude Code (Claude Opus 5.5)
+- **Skills / MCPs Used:** `egressmap-resilience-loadtest`; k6 v2.4.0 in Docker against the local API only.
+- **Prompt Summary:** Run and document the mandatory N2 load test, and prepare the class demo.
+- **Changes:** `loadtests/k6_suite.js` (dossier endpoint, per-endpoint metrics), `loadtests/run.sh` (cache off/on × 10/50 VUs), `loadtests/results/*.json`, `docs/loadtest-n2.md`, `docs/demo-runbook.md`.
+- **Evaluation (What Worked / What Did Not):**
+  - *Result:* 24 → 484 requests/s and p95 3,353 → 56 ms at 50 VUs with the Valkey cache; 0 failed requests in all runs.
+  - *Caught during review:* the first run lost its JSON summaries (k6 container user could not write to the mount); the cache invalidation was first described as automatic on every run, but it only happens when a client follows the run to its end.
+  - *Caveat:* k6 shares the host with the stack; the bottleneck without cache is re-scoring every site in one uvicorn worker, not CockroachDB.
