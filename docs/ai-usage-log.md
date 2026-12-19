@@ -186,3 +186,15 @@
 - **Evaluation (What Worked / What Did Not):**
   - *Caught during review:* the hover card stayed over the globe after a click moved the camera.
   - *Verification:* `apps/web` `biome`, `tsc`, production `next build`; a click 6 px away from a server dot selected its connection and played the travel; ranking row opened with its breakdown; all routes 200, no console errors.
+
+### 2026-12-19 — Receiver vs host and first-party tracking flag (Aleix + Claude Code)
+- **Tool & Model:** Claude Code (Claude Opus 5.5)
+- **Skills / MCPs Used:** `egressmap-fastapi-crdb`, `egressmap-frontend-craft`; headless Chrome over CDP.
+- **Prompt Summary:** temu.com looked as if it only sent data to the UK/Ireland and scored B; find out why, fix what can be fixed now and write a proposal for the backend parts under the Rattle migration.
+- **Changes:**
+  - `services/api`: new `app/domain/first_party.py` (own naming list, no tracker dataset); `first_party_tracking` on arcs and in the dossier summary; honest wording when no consent banner is detected. Score unchanged.
+  - `apps/web`: `lib/receiver.ts`; sidebar, selected connection card, hover card, full report and ranking show the site as receiver of its own hosts and the GLEIF company as host, plus an amber note for own tracking hosts contacted before consent.
+  - `docs/proposals/first-party-tracking-and-consent.md`: scoring, no-banner and thin-scan changes to apply after the verified-core migration.
+- **Evaluation (What Worked / What Did Not):**
+  - *Finding:* the arcs were right (Spain and Dublin), the grade was not: tracking served from `*.temu.com` is first party for the score, and an undetected banner counts as a pass.
+  - *Verification:* `services/api` ruff, ty, pytest (114 passed); `apps/web` biome, tsc, production build; temu.com checked on Orbit and in the ranking.
