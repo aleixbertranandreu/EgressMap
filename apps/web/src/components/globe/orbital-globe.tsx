@@ -193,6 +193,15 @@ const DRAW_SECONDS = 0.9;
 /** Camera flight to the origin before the first arc leaves it. */
 const FLIGHT_SECONDS = 1.35;
 const HIDDEN = 1e6;
+/** Interleaved layers share the globe's depth buffer. Anything drawn exactly on the surface
+ * fights the terrain tiles for the same depth and flickers as the camera moves, so points and
+ * arc ends sit a little above it: well under a pixel at the zooms the globe uses. */
+const NODE_LIFT_M = 24000;
+const ARC_LIFT_M = 16000;
+
+function lift(c: [number, number], metres: number): [number, number, number] {
+  return [c[0], c[1], metres];
+}
 
 function flowSpeed(requests: number): number {
   return Math.min(0.42, 0.11 + 0.1 * Math.log10(1 + requests));
@@ -206,6 +215,26 @@ function arcDegrees(a: [number, number], b: [number, number]): number {
   const h =
     Math.sin(dLat / 2) ** 2 + Math.cos(a[1] * rad) * Math.cos(b[1] * rad) * Math.sin(dLng / 2) ** 2;
   return (2 * Math.asin(Math.min(1, Math.sqrt(h)))) / rad;
+}
+
+/** The point a fraction `t` of the way from `a` to `b` along the great circle. */
+function alongGreatCircle(a: [number, number], b: [number, number], t: number): [number, number] {
+  const rad = Math.PI / 180;
+  const toVec = ([lon, lat]: [number, number]): [number, number, number] => [
+    Math.cos(lat * rad) * Math.cos(lon * rad),
+    Math.cos(lat * rad) * Math.sin(lon * rad),
+    Math.sin(lat * rad),
+  ];
+  const [ax, ay, az] = toVec(a);
+  const [bx, by, bz] = toVec(b);
+  const omega = Math.acos(Math.min(1, Math.max(-1, ax * bx + ay * by + az * bz)));
+  if (omega < 1e-6) return a;
+  const ka = Math.sin((1 - t) * omega) / Math.sin(omega);
+  const kb = Math.sin(t * omega) / Math.sin(omega);
+  const x = ka * ax + kb * bx;
+  const y = ka * ay + kb * by;
+  const z = ka * az + kb * bz;
+  return [Math.atan2(y, x) / rad, Math.atan2(z, Math.hypot(x, y)) / rad];
 }
 
 function distanceSq(a: [number, number], b: [number, number]): number {
@@ -238,10 +267,12 @@ export interface OrbitalGlobeProps {
   revealKey?: string | null;
   /** Watchlist-wide flows drawn faintly while no domain is traced. */
   ambientFlows?: FlowEdge[];
-  onTraceProgress?: (drawn: number, total: number) => void;
+  onTraceProgress?: (drawn: number, total: number, local: number) => void;
   viewer?: GlobeViewer | null;
   originCoords?: [number, number] | null;
   originLabel?: string;
+  /** City and country of the traced site's own server, shown next to it on the globe. */
+  originPlace?: string;
   initialCenter?: [number, number];
   initialZoom?: number;
   autoRotate?: boolean;
@@ -278,6 +309,7 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
   viewer = null,
   originCoords = null,
   originLabel,
+  originPlace,
   initialCenter = DEFAULT_CENTER,
   initialZoom = 1.65,
   autoRotate = true,
@@ -341,10 +373,14 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
     minStart: 0,
     end: 0,
     version: 0,
+    /** When the traced site last changed, to tell a slow scan from a quick load. */
+    keyAt: 0,
   });
-  const ambientRef = useRef({ epoch: 0, version: 0 });
-  const progressRef = useRef({ drawn: -1, total: -1 });
+  const ambientRef = useRef({ epoch: 0, version: 0, opacity: 1, frameAt: 0 });
+  const progressRef = useRef({ drawn: -1, total: -1, local: -1 });
   const renderRef = useRef<((now: number) => void) | null>(null);
+  const originTagRef = useRef<HTMLDivElement | null>(null);
+  const viewerTagRef = useRef<HTMLDivElement | null>(null);
   const sceneRef = useRef<{
     arcs: DrawableArc[];
     ownerArcs: (EgressArc & { ownerCoords: [number, number] })[];
@@ -642,9 +678,34 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
   ) {
     const map = mapRef.current;
     if (!map) return;
-    const reach = points.reduce((d, p) => Math.max(d, arcDegrees(center, p)), 0);
-    const zoom = Math.min(maxZoom, Math.max(1.5, 3.3 - Math.log2(Math.max(reach, 8) / 12)));
-    map.flyTo({ center, zoom, pitch: 14, bearing: 0, duration, curve: 1.2, essential: true });
+    let far: [number, number] | null = null;
+    let reach = 0;
+    for (const p of points) {
+      const d = arcDegrees(center, p);
+      if (d > reach) {
+        reach = d;
+        far = p;
+      }
+    }
+    // A server on another continent sits behind the horizon of a globe centred on the site, and
+    // zooming out does not bring it back: lean the camera part of the way towards it instead.
+    let target = center;
+    let span = reach;
+    if (far && reach > 35) {
+      const lean = Math.min(0.3, (reach - 35) / (2 * reach));
+      target = alongGreatCircle(center, far, lean);
+      span = reach * (1 - lean);
+    }
+    const zoom = Math.min(maxZoom, Math.max(1.7, 3.3 - Math.log2(Math.max(span, 8) / 12)));
+    map.flyTo({
+      center: target,
+      zoom,
+      pitch: 14,
+      bearing: 0,
+      duration,
+      curve: 1.2,
+      essential: true,
+    });
   }
 
   /** Give every arc of the traced domain not seen yet a start time: nearby servers first, then
@@ -697,6 +758,7 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
         flown: false,
         fitted: false,
         end: 0,
+        keyAt: now,
       });
       tr.version += 1;
       if (!traceKey) {
@@ -829,7 +891,7 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
       lineWidthMinPixels: 1,
       radiusMinPixels: 0,
       radiusMaxPixels: 9,
-      getPosition: (d) => d.coords,
+      getPosition: (d) => lift(d.coords, NODE_LIFT_M),
       getRadius: (d) => d.radius * nodeScale(d),
       getFillColor: (d) => [...d.color, 235],
       getLineColor: [255, 255, 255, 160],
@@ -851,8 +913,8 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
       pulse: reduced ? 0 : 1,
       getStartTime: (d) => (d.sourceDomain === tk ? startOf(d.id) : HIDDEN),
       getFlowSpeed: (d) => flowSpeed(d.requests),
-      getSourcePosition: (d) => d.sourceCoords,
-      getTargetPosition: (d) => d.targetCoords,
+      getSourcePosition: (d) => lift(d.sourceCoords, ARC_LIFT_M),
+      getTargetPosition: (d) => lift(d.targetCoords, ARC_LIFT_M),
       getSourceColor: (d) => [
         ...arcColor(d, scene.persistingHosts),
         d.precision === "country" ? 85 : 180,
@@ -906,8 +968,8 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
       pulse: reduced ? 0 : 0.7,
       getStartTime: () => (tr.flown ? Math.max(0, tr.minStart - 0.7) : HIDDEN),
       getFlowSpeed: 0.2,
-      getSourcePosition: (d) => d.sourceCoords,
-      getTargetPosition: (d) => d.targetCoords,
+      getSourcePosition: (d) => lift(d.sourceCoords, ARC_LIFT_M),
+      getTargetPosition: (d) => lift(d.targetCoords, ARC_LIFT_M),
       getSourceColor: [...VIEWER_COLOR, 230],
       getTargetColor: [240, 249, 255, 230],
       getWidth: 2.2,
@@ -937,8 +999,8 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
       pulse: reduced ? 0 : 0.6,
       getStartTime: (d) => startOf(`owner:${d.id}`),
       getFlowSpeed: 0.16,
-      getSourcePosition: (d) => d.targetCoords,
-      getTargetPosition: (d) => d.ownerCoords,
+      getSourcePosition: (d) => lift(d.targetCoords, ARC_LIFT_M),
+      getTargetPosition: (d) => lift(d.ownerCoords, ARC_LIFT_M),
       getSourceColor: (d) => [...OWNER_COLOR, d.id === scene.selectedArcId ? 255 : 120],
       getTargetColor: (d) => [...OWNER_COLOR, d.id === scene.selectedArcId ? 255 : 170],
       getWidth: (d) => (d.id === scene.selectedArcId ? 2.6 : 1.4),
@@ -971,7 +1033,7 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
       radiusUnits: "meters",
       lineWidthUnits: "pixels",
       getLineWidth: 1.2,
-      getPosition: (d) => d.coords,
+      getPosition: (d) => lift(d.coords, NODE_LIFT_M),
       getRadius: 40000 + p * 720000,
       getLineColor: [255, 255, 255, Math.round(190 * (1 - p) ** 1.6 * strength)],
     });
@@ -980,10 +1042,21 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
     const ambient = ambientRef.current;
     const day = isDayRef.current;
     const ambientReveal = (now - ambient.epoch) / 1000;
+    // They ease out as the camera flies to a site, and back in on the landing view or while a
+    // new site is still being scanned. Holding them through a quick load avoids a flash between
+    // two traced sites.
+    const ambientTarget = !tk ? 1 : tr.flown ? 0 : now - tr.keyAt > 900 ? 1 : ambient.opacity;
+    const dt = Math.min(0.1, Math.max(0, (now - ambient.frameAt) / 1000));
+    ambient.frameAt = now;
+    ambient.opacity = reduced
+      ? ambientTarget
+      : ambient.opacity + (ambientTarget - ambient.opacity) * Math.min(1, dt * 4);
+    const ambientOpacity = ambient.opacity < 0.01 ? 0 : ambient.opacity;
     const ambientLayer = new FlowArcLayer<FlowEdge>({
       id: "egressmap-ambient-flows",
       data: scene.ambientFlows,
-      visible: !tk,
+      visible: ambientOpacity > 0,
+      opacity: ambientOpacity,
       greatCircle: true,
       pickable: false,
       clock,
@@ -992,8 +1065,8 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
       pulse: reduced ? 0 : 0.5,
       getStartTime: (_, { index }) => 0.5 + index * 0.03,
       getFlowSpeed: (d) => 0.05 + 0.025 * Math.log2(1 + d.domains),
-      getSourcePosition: (d) => d.sourceCoords,
-      getTargetPosition: (d) => d.targetCoords,
+      getSourcePosition: (d) => lift(d.sourceCoords, ARC_LIFT_M),
+      getTargetPosition: (d) => lift(d.targetCoords, ARC_LIFT_M),
       getSourceColor: (d) => [...ARC_COLORS[d.category], day ? 120 : 45],
       getTargetColor: (d) => [...ARC_COLORS[d.category], day ? 200 : 95],
       getWidth: (d) => Math.min(2.2, 0.7 + d.domains * 0.14),
@@ -1011,10 +1084,42 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
       layers: [ambientLayer, pingLayer, nodesLayer, ownerLayer, viewerLayer, arcLayer],
     });
 
+    // The site's name next to its own server, kept in place by writing straight to the DOM.
+    const tag = originTagRef.current;
+    const map = mapRef.current;
+    if (tag && map) {
+      const origin = tk ? scene.cityNodes.find((n) => n.kind === "origin" && n.label === tk) : null;
+      const shown = origin ? nodeScale(origin) : 0;
+      const centre = map.getCenter();
+      const facing = origin ? arcDegrees([centre.lng, centre.lat], origin.coords) < 72 : false;
+      if (origin && shown > 0 && facing) {
+        const p = map.project(origin.coords);
+        tag.style.opacity = String(shown);
+        tag.style.transform = `translate3d(${Math.round(p.x + 12)}px, ${Math.round(p.y - 11)}px, 0)`;
+      } else if (tag.style.opacity !== "0") {
+        tag.style.opacity = "0";
+      }
+      // Where the visitor is, to the left of their point so it never covers the site's tag.
+      const you = viewerTagRef.current;
+      const viewerNode = scene.cityNodes.find((n) => n.kind === "viewer");
+      if (you) {
+        const seen =
+          viewerNode && tr.flown && arcDegrees([centre.lng, centre.lat], viewerNode.coords) < 72;
+        if (viewerNode && seen) {
+          const p = map.project(viewerNode.coords);
+          you.style.opacity = String(Math.min(1, Math.max(0, traceSeconds(now) / 0.6)));
+          you.style.transform = `translate3d(${Math.round(p.x - 12)}px, ${Math.round(p.y - 11)}px, 0) translateX(-100%)`;
+        } else if (you.style.opacity !== "0") {
+          you.style.opacity = "0";
+        }
+      }
+    }
+
     const report = onTraceProgressRef.current;
     if (report) {
       let total = 0;
       let drawn = 0;
+      let local = 0;
       if (tk && tr.flown) {
         for (const a of scene.arcs) {
           if (a.sourceDomain !== tk) continue;
@@ -1022,12 +1127,13 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
           if (start === undefined) continue;
           total += 1;
           if (start + DRAW_SECONDS <= reveal) drawn += 1;
+          if (arcDegrees(a.sourceCoords, a.targetCoords) < 0.3) local += 1;
         }
       }
       const last = progressRef.current;
-      if (last.drawn !== drawn || last.total !== total) {
-        progressRef.current = { drawn, total };
-        report(drawn, total);
+      if (last.drawn !== drawn || last.total !== total || last.local !== local) {
+        progressRef.current = { drawn, total, local };
+        report(drawn, total, local);
       }
     }
   };
@@ -1038,7 +1144,13 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
     reducedMotionRef.current = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (paused || reducedMotionRef.current) {
       renderRef.current?.(performance.now());
-      return;
+      // No frame loop: keep the site's tag on its server while the camera moves.
+      const map = mapRef.current;
+      const follow = () => renderRef.current?.(performance.now());
+      map?.on("move", follow);
+      return () => {
+        map?.off("move", follow);
+      };
     }
     let frame = 0;
     const tick = (now: number) => {
@@ -1124,6 +1236,47 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
         className="relative z-10 size-full will-change-transform sm:[transform:var(--globe-shift)]"
       >
         <div ref={containerRef} className="size-full" />
+        {traceKey && viewer ? (
+          <div
+            ref={viewerTagRef}
+            aria-hidden="true"
+            style={{ opacity: 0 }}
+            className={cn(
+              "pointer-events-none absolute top-0 left-0 rounded-[5px] px-1.5 py-1 text-right leading-tight whitespace-nowrap",
+              isDay ? "bg-white/85 text-[#1f2328]" : "bg-[#0d1117]/80 text-white/90",
+            )}
+          >
+            <span
+              className={cn(
+                "block text-[11px] font-medium",
+                isDay ? "text-[#0369a1]" : "text-[#38bdf8]",
+              )}
+            >
+              You
+            </span>
+            <span className={cn("block text-[10px]", isDay ? "text-[#57606a]" : "text-white/55")}>
+              {viewer.label}
+            </span>
+          </div>
+        ) : null}
+        {traceKey ? (
+          <div
+            ref={originTagRef}
+            aria-hidden="true"
+            style={{ opacity: 0 }}
+            className={cn(
+              "pointer-events-none absolute top-0 left-0 rounded-[5px] px-1.5 py-1 leading-tight whitespace-nowrap",
+              isDay ? "bg-white/85 text-[#1f2328]" : "bg-[#0d1117]/80 text-white/90",
+            )}
+          >
+            <span className="block font-mono text-[11px] font-medium">{traceKey}</span>
+            {originPlace ? (
+              <span className={cn("block text-[10px]", isDay ? "text-[#57606a]" : "text-white/55")}>
+                {originPlace}
+              </span>
+            ) : null}
+          </div>
+        ) : null}
       </div>
 
       {/* Photorealistic Sun (Day) / Moon (Night) — shifts left cleanly when right sidebar opens */}

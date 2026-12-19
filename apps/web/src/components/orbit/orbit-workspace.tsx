@@ -6,7 +6,7 @@ import { OrbitalGlobeDynamic } from "@/components/globe/orbital-globe-dynamic";
 import { OrbitPanelSidebar } from "@/components/orbit/orbit-panel-sidebar";
 import { useTheme } from "@/components/providers/theme-provider";
 import { GradeBadge } from "@/components/ui/grade-scale";
-import { normalizeDomain, useOrbitWorkspace, type ViewMode } from "@/hooks/use-orbit-workspace";
+import { parseSiteInput, useOrbitWorkspace, type ViewMode } from "@/hooks/use-orbit-workspace";
 import { useFlows } from "@/lib/api/hooks";
 import type { EgressArc } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -44,7 +44,7 @@ export function OrbitWorkspace({
 }: OrbitWorkspaceProps) {
   const { theme } = useTheme();
   const isDay = theme === "light";
-  const { viewer } = useDeviceLocation();
+  const { viewer, askOnce: askLocationOnce } = useDeviceLocation();
 
   const ws = useOrbitWorkspace({
     initialDomain,
@@ -76,16 +76,21 @@ export function OrbitWorkspace({
   // Written straight to the DOM: the globe reports every arc it finishes drawing.
   const activeDomainRef = useRef(ws.activeDomain);
   activeDomainRef.current = ws.activeDomain;
-  const handleTraceProgress = useCallback((drawn: number, total: number) => {
+  const handleTraceProgress = useCallback((drawn: number, total: number, local: number) => {
     const el = traceReadoutRef.current;
     const domain = activeDomainRef.current;
     if (!el || !domain) return;
+    const count = `${total} connection${total === 1 ? "" : "s"}`;
     el.textContent =
       total === 0
         ? domain
         : drawn < total
-          ? `Tracing ${domain}, ${drawn} of ${total} connections`
-          : `${domain}, ${total} connections`;
+          ? `Tracing ${domain}, ${drawn} of ${count}`
+          : local === total
+            ? `${domain}, all ${count} end where the site is hosted`
+            : local > 0
+              ? `${domain}, ${count}, ${local} where the site is hosted`
+              : `${domain}, ${count}`;
   }, []);
 
   // Direct DOM coordinate readout so globe rotation triggers 0 React re-renders
@@ -110,6 +115,7 @@ export function OrbitWorkspace({
     setQuery("");
     setSearchOpen(false);
     setActiveOption(-1);
+    askLocationOnce();
     ws.selectDomain(domain, "sidebar");
   }
 
@@ -120,9 +126,14 @@ export function OrbitWorkspace({
       trace(picked.domain);
       return;
     }
-    const parsed = normalizeDomain(query);
+    const parsed = parseSiteInput(query);
     if (parsed) {
-      trace(parsed);
+      setInputError(null);
+      setQuery("");
+      setSearchOpen(false);
+      setActiveOption(-1);
+      askLocationOnce();
+      ws.traceSite(parsed);
     } else if (suggestions[0]) {
       trace(suggestions[0].domain);
     } else {
@@ -151,7 +162,12 @@ export function OrbitWorkspace({
   const placeLine = [ws.dossier?.originCity, ws.dossier?.originCountry].filter(Boolean).join(", ");
 
   // Rotate only on the landing view: a traced site keeps the camera where the trace put it.
-  const shouldRotate = orbiting && panelMode === "collapsed" && !ws.activeDomain;
+  // While a new site is being scanned the globe keeps turning until there is something to draw.
+  const awaitingTrace =
+    Boolean(ws.activeDomain) &&
+    !ws.visibleGlobeArcs.some((a) => a.sourceDomain === ws.activeDomain);
+  const shouldRotate =
+    orbiting && (ws.activeDomain ? awaitingTrace && ws.scan.running : panelMode === "collapsed");
 
   const phaseLabel =
     ws.consentFilter === "all"
@@ -184,6 +200,7 @@ export function OrbitWorkspace({
                 : ws.dossier.domain
               : undefined
           }
+          originPlace={ws.dossier?.domain === ws.activeDomain ? placeLine : undefined}
           initialCenter={LANDING_CENTER}
           initialZoom={2.25}
           viewportPaddingBottom={200}
@@ -547,7 +564,7 @@ export function OrbitWorkspace({
             scanAccess={ws.scanAccess}
             onBackToOrbit={() => ws.setViewMode("sidebar")}
             onCollapseToGlobe={() => ws.setViewMode("collapsed")}
-            onSelectDomain={(domain) => ws.selectDomain(domain, "expanded")}
+            onTraceSite={(site) => ws.traceSite(site, "expanded")}
             onConsentChange={ws.setConsentFilter}
             onRegionChange={ws.setRegionFilter}
             onRunScan={() => void ws.runScan()}

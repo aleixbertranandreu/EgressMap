@@ -5,7 +5,7 @@ import { GradeSpectrumBar } from "@/components/ui/grade-scale";
 import {
   type ConsentFilter,
   type JurisdictionSplit,
-  normalizeDomain,
+  parseSiteInput,
   type RegionFilter,
   type ScanAccess,
   type TrafficCategoryStat,
@@ -47,7 +47,7 @@ interface OrbitPanelExpandedProps {
   scanAccess: ScanAccess;
   onBackToOrbit: () => void;
   onCollapseToGlobe: () => void;
-  onSelectDomain: (domain: string) => void;
+  onTraceSite: (site: { domain: string; url: string }) => void;
   onConsentChange: (next: ConsentFilter) => void;
   onRegionChange: (next: RegionFilter) => void;
   onRunScan: () => void;
@@ -70,7 +70,7 @@ export function OrbitPanelExpanded({
   scanAccess,
   onBackToOrbit,
   onCollapseToGlobe,
-  onSelectDomain,
+  onTraceSite,
   onConsentChange,
   onRegionChange,
   onRunScan,
@@ -103,14 +103,14 @@ export function OrbitPanelExpanded({
 
   function handleDomainSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const parsed = normalizeDomain(searchInput);
+    const parsed = parseSiteInput(searchInput);
     if (!parsed) {
       setSearchError("Enter a valid domain (e.g. udl.cat)");
       return;
     }
     setSearchError(null);
     setSearchInput("");
-    onSelectDomain(parsed);
+    onTraceSite(parsed);
   }
 
   const gradeMeta = dossier?.grade ? GRADE_META[dossier.grade] : null;

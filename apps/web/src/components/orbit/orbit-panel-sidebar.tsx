@@ -182,7 +182,7 @@ export function OrbitPanelSidebar({
                 </p>
               </div>
               {scan.running || scan.log.length > 0 ? <ScanLog scan={scan} /> : null}
-              {!scan.running && scan.message && scan.log.length === 0 ? (
+              {!scan.running && scan.message ? (
                 <p className="text-crimson-ink">{scan.message}</p>
               ) : null}
               {scanAccess === "trial_used" ? (

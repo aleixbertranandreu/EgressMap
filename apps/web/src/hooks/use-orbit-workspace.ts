@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiRequestError, fetchApiJson } from "@/lib/api/client";
 import { useAnalyticsDomains, useDomainDossier, useScanQuota } from "@/lib/api/hooks";
 import { followRun, startDomainScan } from "@/lib/api/stream";
@@ -90,17 +90,30 @@ export function isEeaCountry(code: string | null | undefined): boolean {
   return Boolean(code && EEA_COUNTRIES.has(code.toUpperCase()));
 }
 
-export function normalizeDomain(raw: string): string | null {
+/** What the user typed, as a site key and as the URL to scan. The key drops a leading `www.`
+ * exactly like the ingestion service does when it stores a scan, so a site traced as
+ * `www.example.com` finds the dossier stored under `example.com`. */
+export function parseSiteInput(raw: string): { domain: string; url: string } | null {
   const trimmed = raw.trim();
   if (!trimmed) return null;
   try {
     const withProtocol = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
     const parsed = new URL(withProtocol);
-    if (!parsed.hostname?.includes(".")) return null;
-    return parsed.hostname.toLowerCase();
+    const host = parsed.hostname?.toLowerCase();
+    if (!host?.includes(".")) return null;
+    const domain = host.startsWith("www.") ? host.slice(4) : host;
+    if (!domain.includes(".")) return null;
+    return {
+      domain,
+      url: `${parsed.protocol}//${host}${parsed.pathname === "/" ? "" : parsed.pathname}`,
+    };
   } catch {
     return null;
   }
+}
+
+export function normalizeDomain(raw: string): string | null {
+  return parseSiteInput(raw)?.domain ?? null;
 }
 
 export interface UseOrbitWorkspaceOptions {
@@ -424,18 +437,15 @@ export function useOrbitWorkspace({
   }, []);
 
   const runScan = useCallback(
-    async (domainOverride?: string) => {
+    async (domainOverride?: string, urlOverride?: string) => {
       const target = domainOverride ?? activeDomain;
       if (!target) return;
-      setScan({ running: true, message: "Queuing a live browser scan", log: [] });
-      try {
-        const { runId } = await startDomainScan(`https://${target}`);
+      const note = (message: string) =>
+        setScan((prev) => ({ running: true, message, log: [...prev.log, message].slice(-6) }));
+      const attempt = async (url: string) => {
+        const { runId } = await startDomainScan(url);
         await followRun(runId, (event) => {
-          setScan((prev) => ({
-            running: true,
-            message: event.message,
-            log: [...prev.log, event.message].slice(-6),
-          }));
+          note(event.message);
           if (
             event.stage.startsWith("stored:") ||
             event.stage.startsWith("gleif:") ||
@@ -444,8 +454,33 @@ export function useOrbitWorkspace({
             void queryClient.invalidateQueries({ queryKey: ["analytics"] });
           }
         });
+      };
+      const stored = () =>
+        fetchApiJson<DomainDossier>(`/analytics/domains/${encodeURIComponent(target)}/map`).then(
+          () => true,
+          () => false,
+        );
+
+      setScan({ running: true, message: "Queuing a live browser scan", log: [] });
+      try {
+        const first = urlOverride ?? `https://${target}`;
+        await attempt(first);
+        // Some sites only answer on www: retry there once before giving up.
+        if (!(await stored()) && !new URL(first).hostname.startsWith("www.")) {
+          note(`Nothing stored for ${target}, retrying on www.${target}`);
+          await attempt(`https://www.${target}`);
+        }
         await queryClient.invalidateQueries({ queryKey: ["analytics"] });
-        setScan({ running: false, message: null, log: [] });
+        if (await stored()) {
+          setScan({ running: false, message: null, log: [] });
+        } else {
+          setScan((prev) => ({
+            ...prev,
+            running: false,
+            message:
+              "The scan finished but nothing could be measured. The site may block automated browsers or be unreachable.",
+          }));
+        }
       } catch (err) {
         setScan((prev) => ({
           ...prev,
@@ -464,6 +499,39 @@ export function useOrbitWorkspace({
     [activeDomain, queryClient],
   );
 
+  // A site typed into search that has never been measured is scanned straight away, so the
+  // globe can draw it as soon as the pipeline stores it.
+  const pendingScanRef = useRef<{ domain: string; url: string } | null>(null);
+  const traceSite = useCallback(
+    (site: { domain: string; url: string }, mode: ViewMode = "sidebar") => {
+      pendingScanRef.current = site;
+      setActiveDomain(site.domain);
+      setViewMode(mode);
+      setSelectedArcId(null);
+    },
+    [],
+  );
+  useEffect(() => {
+    const pending = pendingScanRef.current;
+    if (!pending || pending.domain !== activeDomain || dossierQuery.isLoading) return;
+    if (dossierQuery.error !== "not_found") {
+      if (dossierQuery.data?.domain === pending.domain || dossierQuery.error) {
+        pendingScanRef.current = null;
+      }
+      return;
+    }
+    pendingScanRef.current = null;
+    if (scanAccess !== "trial_used" && !scan.running) void runScan(pending.domain, pending.url);
+  }, [
+    activeDomain,
+    dossierQuery.isLoading,
+    dossierQuery.error,
+    dossierQuery.data,
+    scanAccess,
+    scan.running,
+    runScan,
+  ]);
+
   const exportJsonReport = useCallback(() => {
     if (!dossier) return;
     const payload = { exportedAt: new Date().toISOString(), dossier };
@@ -481,6 +549,7 @@ export function useOrbitWorkspace({
     setViewMode,
     activeDomain,
     selectDomain,
+    traceSite,
     clearDomain,
     consentFilter,
     setConsentFilter: handleConsentChange,

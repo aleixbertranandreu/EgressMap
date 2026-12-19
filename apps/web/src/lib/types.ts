@@ -126,7 +126,7 @@ export interface DataStatus {
 }
 
 export interface ViewerLocation {
-  source: "ip" | "local";
+  source: "ip" | "network" | "local";
   city: string | null;
   country: string | null;
   coords: [number, number] | null;
