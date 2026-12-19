@@ -13,6 +13,8 @@ jobs:
     steps:
       # The repository uses SHA-256 object names, which actions/checkout cannot clone.
       - name: Check out
+        # Jobs default to a package folder, which does not exist until the code is fetched.
+        working-directory: ${{ github.workspace }}
         env:
           TOKEN: ${{ github.token }}
         run: |
@@ -22,7 +24,6 @@ jobs:
           git -c http.extraheader="AUTHORIZATION: basic ${AUTH}" fetch -q --depth 1 origin "${GITHUB_REF}"
           git checkout -q --detach FETCH_HEAD
           git log -1 --oneline
-          ref: ${{ github.head_ref || github.ref_name }}
       - uses: bufbuild/buf-setup-action@v1
       - run: buf lint proto
 
@@ -45,6 +46,8 @@ jobs:
     steps:
       # The repository uses SHA-256 object names, which actions/checkout cannot clone.
       - name: Check out
+        # Jobs default to a package folder, which does not exist until the code is fetched.
+        working-directory: ${{ github.workspace }}
         env:
           TOKEN: ${{ github.token }}
         run: |
@@ -54,7 +57,6 @@ jobs:
           git -c http.extraheader="AUTHORIZATION: basic ${AUTH}" fetch -q --depth 1 origin "${GITHUB_REF}"
           git checkout -q --detach FETCH_HEAD
           git log -1 --oneline
-          ref: ${{ github.head_ref || github.ref_name }}
       # Real CockroachDB for the integration tests (the suites skip cleanly without it).
       - name: Start CockroachDB
         run: |
@@ -86,6 +88,8 @@ jobs:
     steps:
       # The repository uses SHA-256 object names, which actions/checkout cannot clone.
       - name: Check out
+        # Jobs default to a package folder, which does not exist until the code is fetched.
+        working-directory: ${{ github.workspace }}
         env:
           TOKEN: ${{ github.token }}
         run: |
@@ -95,7 +99,6 @@ jobs:
           git -c http.extraheader="AUTHORIZATION: basic ${AUTH}" fetch -q --depth 1 origin "${GITHUB_REF}"
           git checkout -q --detach FETCH_HEAD
           git log -1 --oneline
-          ref: ${{ github.head_ref || github.ref_name }}
       - uses: pnpm/action-setup@v4
         with:
           version: 12.15.0
@@ -115,6 +118,8 @@ jobs:
     steps:
       # The repository uses SHA-256 object names, which actions/checkout cannot clone.
       - name: Check out
+        # Jobs default to a package folder, which does not exist until the code is fetched.
+        working-directory: ${{ github.workspace }}
         env:
           TOKEN: ${{ github.token }}
         run: |
@@ -124,6 +129,5 @@ jobs:
           git -c http.extraheader="AUTHORIZATION: basic ${AUTH}" fetch -q --depth 1 origin "${GITHUB_REF}"
           git checkout -q --detach FETCH_HEAD
           git log -1 --oneline
-          ref: ${{ github.head_ref || github.ref_name }}
       - run: cp .env.example .env
       - run: docker compose build
