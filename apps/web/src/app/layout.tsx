@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Archivo, Geist, Geist_Mono, Instrument_Serif } from "next/font/google";
+import { Archivo, Geist, Geist_Mono } from "next/font/google";
 import type { ReactNode } from "react";
 import { TopNav } from "@/components/layout/top-nav";
 import { QueryProvider } from "@/components/providers/query-provider";
@@ -27,14 +27,6 @@ const archivo = Archivo({
   display: "swap",
 });
 
-const instrumentSerif = Instrument_Serif({
-  subsets: ["latin"],
-  weight: "400",
-  style: ["normal", "italic"],
-  variable: "--font-instrument",
-  display: "swap",
-});
-
 export const metadata: Metadata = {
   title: {
     default: "EgressMap — European Web Sovereignty from Orbit",
@@ -54,7 +46,7 @@ export default function RootLayout({ children }: RootLayoutProps) {
       lang="en"
       data-theme="dark"
       suppressHydrationWarning
-      className={`${geist.variable} ${geistMono.variable} ${archivo.variable} ${instrumentSerif.variable}`}
+      className={`${geist.variable} ${geistMono.variable} ${archivo.variable}`}
     >
       <body className="min-h-screen bg-canvas font-sans text-[14px] leading-relaxed text-body antialiased selection:bg-cobalt-bg selection:text-ink">
         <ThemeProvider>

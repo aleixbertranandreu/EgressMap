@@ -2,7 +2,7 @@
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Kicker, Segmented, Swatch } from "@/components/atlas/atlas-kit";
+import { Segmented } from "@/components/ui/segmented";
 import { fetchApiJson } from "@/lib/api/client";
 import { useUsersList } from "@/lib/api/hooks";
 import type { EndpointUsageStat } from "@/lib/types";
@@ -35,7 +35,7 @@ export function AdminUsage() {
     <div className="space-y-16">
       <section className="grid gap-x-14 gap-y-8 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
         <div>
-          <h2 className="font-serif text-[34px] leading-tight text-ink">Platform usage</h2>
+          <h2 className="text-[17px] font-semibold tracking-[-0.02em] text-ink">Platform usage</h2>
           <p className="mt-2 text-[14px] leading-relaxed text-body">
             Measured by the API itself on every request: volume per endpoint, the share that failed
             with a server error, and the 95th-percentile latency.
@@ -43,7 +43,7 @@ export function AdminUsage() {
           <dl className="mt-8 grid grid-cols-2 border-t border-border">
             <div className="py-4 pr-4">
               <dt className="text-[12px] text-muted">Requests</dt>
-              <dd className="font-serif text-[44px] leading-none text-ink tabular-nums">
+              <dd className="mt-1 font-mono text-[22px] font-medium leading-none text-ink tabular-nums">
                 {total.toLocaleString("en")}
               </dd>
             </div>
@@ -51,7 +51,7 @@ export function AdminUsage() {
               <dt className="text-[12px] text-muted">Server errors</dt>
               <dd
                 className={cn(
-                  "font-serif text-[44px] leading-none tabular-nums",
+                  "mt-1 font-mono text-[22px] font-medium leading-none tabular-nums",
                   errors >= 1 ? "text-crimson-ink" : "text-eu-ink",
                 )}
               >
@@ -74,15 +74,16 @@ export function AdminUsage() {
             />
             <div className="flex items-center gap-4 text-[12px] text-muted">
               <span className="inline-flex items-center gap-1.5">
-                <Swatch shape="bar" className="text-ink" /> requests
+                <span aria-hidden="true" className="h-[3px] w-3 rounded-[1px] bg-ink" /> requests
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <Swatch shape="bar" className="text-cobalt-ink" /> p95 latency
+                <span aria-hidden="true" className="h-[2px] w-3 rounded-[1px] bg-cobalt-ink" /> p95
+                latency
               </span>
             </div>
           </div>
 
-          <div className="grid grid-cols-[minmax(0,1fr)_4.5rem_4rem_4.5rem] gap-3 border-b border-ink pb-2 font-mono text-[10.5px] tracking-[0.12em] text-ink uppercase">
+          <div className="grid grid-cols-[minmax(0,1fr)_4.5rem_4rem_4.5rem] gap-3 border-b border-border pb-2.5 text-[11px] font-medium text-muted">
             <span>Endpoint</span>
             <span className="text-right">Req</span>
             <span className="text-right">5xx</span>
@@ -147,14 +148,16 @@ export function AdminUsage() {
 
       <section className="grid gap-x-14 gap-y-6 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
         <div>
-          <h3 className="font-serif text-[26px] leading-tight text-ink">Per user</h3>
+          <h3 className="text-[15px] font-semibold tracking-[-0.01em] text-ink">Per user</h3>
           <p className="mt-2 text-[14px] leading-relaxed text-body">
             Signed-in requests in the last 24 hours. Anonymous visitors are counted per endpoint
             above, never per person.
           </p>
         </div>
         <div className="min-w-0">
-          <Kicker className="border-b border-ink pb-2 text-ink">Most active accounts</Kicker>
+          <h3 className="border-b border-border pb-2.5 text-sm font-semibold text-ink">
+            Most active accounts
+          </h3>
           {people.length === 0 ? (
             <p className="py-8 text-[13px] text-muted">
               No signed-in requests in the last 24 hours.

@@ -2,7 +2,6 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { Kicker } from "@/components/atlas/atlas-kit";
 import { ApiRequestError } from "@/lib/api/client";
 import { useAnalyticsSummary, useEtlHistory } from "@/lib/api/hooks";
 import { followRun, startEtlRun } from "@/lib/api/stream";
@@ -90,10 +89,12 @@ export function AdminPipelines() {
     <div className="space-y-16">
       <section className="grid gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
         <div>
-          <Kicker className="border-b border-ink pb-2 text-ink">Run a pipeline</Kicker>
+          <h3 className="border-b border-border pb-2.5 text-sm font-semibold text-ink">
+            Run a pipeline
+          </h3>
           <PipelineAction
             title="Scan the watchlist"
-            detail={`Playwright probe and RIPEstat geolocation${watchlist ? ` · ${watchlist} sites tracked` : ""}`}
+            detail={`Playwright probe and RIPEstat geolocation${watchlist ? `, ${watchlist} sites on the watchlist` : ""}`}
             note="Loads every site before consent and after “Reject all”. Takes a few minutes."
             busy={running === "ripestat"}
             disabled={running !== null}
@@ -110,8 +111,8 @@ export function AdminPipelines() {
         </div>
 
         <div className="min-w-0">
-          <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-ink pb-2">
-            <Kicker className="text-ink">The wire · live run events</Kicker>
+          <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-border pb-2.5">
+            <h3 className="text-sm font-semibold text-ink">Live run events</h3>
             <span
               className={cn(
                 "font-mono text-[11px]",
@@ -151,7 +152,7 @@ export function AdminPipelines() {
                 <dt className="text-[12px] text-muted">{label}</dt>
                 <dd
                   className={cn(
-                    "font-serif text-[40px] leading-none tabular-nums",
+                    "mt-1 font-mono text-[22px] font-medium leading-none tabular-nums",
                     label === "Errors" && (value ?? 0) > 0 ? "text-amber-ink" : "text-ink",
                   )}
                 >
@@ -195,8 +196,8 @@ export function AdminPipelines() {
       </section>
 
       <section>
-        <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-ink pb-2">
-          <Kicker className="text-ink">Run ledger</Kicker>
+        <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-border pb-2.5">
+          <h3 className="text-sm font-semibold text-ink">Run history</h3>
           <span className="text-[12px] text-muted">{history.length} recorded runs</span>
         </div>
         {history.length === 0 ? (
@@ -281,14 +282,14 @@ function PipelineAction({
 }) {
   return (
     <div className="border-b border-border py-6">
-      <h3 className="font-serif text-[26px] leading-tight text-ink">{title}</h3>
+      <h3 className="text-[15px] font-semibold tracking-[-0.01em] text-ink">{title}</h3>
       <p className="mt-1 font-mono text-[11px] text-muted">{detail}</p>
       <p className="mt-3 text-[13.5px] leading-relaxed text-body">{note}</p>
       <button
         type="button"
         onClick={onRun}
         disabled={disabled}
-        className="mt-4 inline-flex cursor-pointer items-center gap-2 bg-ink px-3.5 py-2 text-[13px] font-medium text-canvas transition-opacity hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-40"
+        className="mt-4 inline-flex cursor-pointer items-center gap-2 rounded-[8px] bg-ink px-3.5 py-2 text-xs font-medium text-canvas transition-opacity hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-40"
       >
         {busy ? (
           <>
@@ -296,9 +297,7 @@ function PipelineAction({
             Running…
           </>
         ) : (
-          <>
-            Run now <span aria-hidden="true">→</span>
-          </>
+          <>Run now</>
         )}
       </button>
     </div>

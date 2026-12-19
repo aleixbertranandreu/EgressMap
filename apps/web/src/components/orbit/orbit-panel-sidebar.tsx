@@ -175,10 +175,10 @@ export function OrbitPanelSidebar({
                 Random
               </button>
               <Link
-                href="/atlas"
+                href="/ranking"
                 className="rounded-[6px] border border-border px-2.5 py-1 text-[11px] font-medium text-muted transition-colors hover:border-border-strong hover:text-ink"
               >
-                Atlas
+                Ranking
               </Link>
             </div>
           </div>
@@ -242,7 +242,7 @@ export function OrbitPanelSidebar({
                   }}
                   className="cursor-pointer rounded-[8px] bg-ink px-3.5 py-2 text-xs font-medium text-canvas transition-opacity hover:opacity-90"
                 >
-                  Trace {parsedCustomQuery} live →
+                  Trace {parsedCustomQuery} live
                 </button>
               ) : null}
             </div>
@@ -332,7 +332,7 @@ export function OrbitPanelSidebar({
               onClick={onBackToWatchlist}
               className="cursor-pointer text-muted transition-colors hover:text-ink"
             >
-              ← Suggested sites
+              Back to suggestions
             </button>
             <span className="font-mono text-muted">
               {isLoading ? "Loading" : error === "not_found" ? "Not scanned" : "Offline"}
@@ -414,7 +414,7 @@ export function OrbitPanelSidebar({
             onClick={onBackToWatchlist}
             className="cursor-pointer text-muted transition-colors hover:text-ink"
           >
-            ← Suggestions
+            Back to suggestions
           </button>
 
           <div className="flex items-center gap-1.5">

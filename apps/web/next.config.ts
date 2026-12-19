@@ -5,7 +5,10 @@ const nextConfig: NextConfig = {
   reactCompiler: true,
   poweredByHeader: false,
   async redirects() {
-    return [{ source: "/dashboard", destination: "/atlas", permanent: false }];
+    return [
+      { source: "/dashboard", destination: "/ranking", permanent: false },
+      { source: "/atlas", destination: "/ranking", permanent: false },
+    ];
   },
   experimental: {
     optimizePackageImports: ["lucide-react"],

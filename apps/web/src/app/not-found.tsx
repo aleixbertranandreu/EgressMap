@@ -3,29 +3,27 @@ import Link from "next/link";
 export default function NotFoundPage() {
   return (
     <main className="min-h-dvh bg-canvas">
-      <div className="mx-auto max-w-[720px] px-5 pt-32 pb-24 sm:px-8">
-        <p className="border-b border-ink pb-3 font-mono text-[10.5px] font-medium tracking-[0.14em] text-ink uppercase">
-          EgressMap <span className="mx-1.5 text-muted">/</span> 404
-        </p>
-        <h1 className="mt-8 font-serif text-[48px] leading-[1] tracking-[-0.02em] text-ink">
-          This page left <em>no trace.</em>
+      <div className="mx-auto max-w-[560px] px-5 pt-32 pb-24 sm:px-8">
+        <p className="font-mono text-xs text-muted">404</p>
+        <h1 className="mt-2 text-[22px] font-semibold tracking-[-0.03em] text-ink">
+          Page not found
         </h1>
-        <p className="mt-5 max-w-[52ch] text-[15px] leading-relaxed text-body">
-          The page or site report you asked for does not exist. Trace a site on the globe, or read
-          the Atlas for every site we have measured.
+        <p className="mt-2 max-w-[52ch] text-[14px] leading-relaxed text-muted">
+          The page or site report you asked for does not exist. Trace a site on Orbit, or open the
+          ranking to see every site we have measured.
         </p>
-        <div className="mt-8 flex flex-wrap items-center gap-5">
+        <div className="mt-6 flex flex-wrap items-center gap-2">
           <Link
             href="/"
-            className="bg-ink px-4 py-2.5 text-[13px] font-medium text-canvas transition-opacity hover:opacity-85"
+            className="rounded-[8px] bg-ink px-3.5 py-2 text-xs font-medium text-canvas transition-opacity hover:opacity-90"
           >
-            Back to the globe
+            Back to Orbit
           </Link>
           <Link
-            href="/atlas"
-            className="text-[13px] text-ink underline decoration-border-strong underline-offset-4 hover:decoration-ink"
+            href="/ranking"
+            className="rounded-[8px] border border-border-strong px-3.5 py-2 text-xs font-medium text-ink transition-colors hover:bg-subtle"
           >
-            Open the Atlas
+            Open the ranking
           </Link>
         </div>
       </div>

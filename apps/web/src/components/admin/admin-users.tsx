@@ -1,7 +1,7 @@
 "use client";
 
 import { type FormEvent, useState } from "react";
-import { Kicker, Segmented } from "@/components/atlas/atlas-kit";
+import { Segmented } from "@/components/ui/segmented";
 import { ApiRequestError, fetchApiJson } from "@/lib/api/client";
 import { useUsersList } from "@/lib/api/hooks";
 import type { UserRecord } from "@/lib/types";
@@ -52,7 +52,7 @@ export function AdminUsers({ currentUserId }: { currentUserId: string }) {
   return (
     <div className="grid gap-x-14 gap-y-12 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
       <div>
-        <h2 className="font-serif text-[34px] leading-tight text-ink">Users</h2>
+        <h2 className="text-[17px] font-semibold tracking-[-0.02em] text-ink">Users</h2>
         <p className="mt-2 text-[14px] leading-relaxed text-body">
           Create accounts, promote or demote operators, and remove accounts. Removing is a soft
           delete: the account stops working and every session is revoked at once.
@@ -61,8 +61,8 @@ export function AdminUsers({ currentUserId }: { currentUserId: string }) {
       </div>
 
       <div className="min-w-0">
-        <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-ink pb-2">
-          <Kicker className="text-ink">Accounts</Kicker>
+        <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-border pb-2.5">
+          <h3 className="text-sm font-semibold text-ink">Accounts</h3>
           <span className="font-mono text-[11px] text-muted tabular-nums">
             {list.length} accounts · {admins} admin{admins === 1 ? "" : "s"}
           </span>
@@ -185,8 +185,8 @@ function CreateUser({ onCreated }: { onCreated: () => void }) {
   }
 
   return (
-    <form onSubmit={submit} className="mt-8 border-t border-ink pt-5">
-      <Kicker className="text-ink">New account</Kicker>
+    <form onSubmit={submit} className="mt-8 border-t border-border pt-6">
+      <h3 className="text-sm font-semibold text-ink">New account</h3>
       <label className="mt-4 block">
         <span className="text-[12px] text-muted">Email</span>
         <input
@@ -195,7 +195,7 @@ function CreateUser({ onCreated }: { onCreated: () => void }) {
           autoComplete="off"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          className="mt-1 block w-full border-0 border-b border-border-strong bg-transparent px-0 py-1.5 text-[14px] text-ink focus:border-ink focus:outline-none"
+          className="mt-1.5 block w-full rounded-[8px] border border-border bg-subtle px-3 py-2 text-xs text-ink placeholder:text-muted focus:border-border-strong focus:outline-none"
         />
       </label>
       <label className="mt-4 block">
@@ -207,7 +207,7 @@ function CreateUser({ onCreated }: { onCreated: () => void }) {
           autoComplete="new-password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          className="mt-1 block w-full border-0 border-b border-border-strong bg-transparent px-0 py-1.5 text-[14px] text-ink focus:border-ink focus:outline-none"
+          className="mt-1.5 block w-full rounded-[8px] border border-border bg-subtle px-3 py-2 text-xs text-ink placeholder:text-muted focus:border-border-strong focus:outline-none"
         />
       </label>
       <div className="mt-5 flex flex-wrap items-center justify-between gap-4">
@@ -223,7 +223,7 @@ function CreateUser({ onCreated }: { onCreated: () => void }) {
         <button
           type="submit"
           disabled={busy}
-          className="cursor-pointer bg-ink px-3.5 py-2 text-[13px] font-medium text-canvas transition-opacity hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:opacity-40"
+          className="cursor-pointer rounded-[8px] bg-ink px-3.5 py-2 text-xs font-medium text-canvas transition-opacity hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:opacity-40"
         >
           {busy ? "Creating…" : "Create account"}
         </button>

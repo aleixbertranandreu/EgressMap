@@ -126,3 +126,15 @@
 - **Evaluation (What Worked / What Did Not):**
   - *Caught during review:* the first Anycast chart showed 15 identical "+100 pt" rows, and its copy blamed every gap on non-EU owners although part of it is owners GLEIF has not confirmed. Identical rows are now folded into one, and the copy says "not a confirmed EU company". The masthead (scored sites) and the concentration chapter (loaded sites) used different totals; both are now labelled.
   - *Verification:* `services/api` `ruff`, `ty`, `pytest` (108 passed against CockroachDB + Valkey); `apps/web` `biome check`, `tsc --noEmit`, `next build` (9/9 routes); screenshots at 1440 px in both themes and at 390 px, with 0 console errors on `/atlas`, `/admin` (all tabs), `/login`, `/account` and Orbit.
+
+### 2026-12-19 — Atlas replaced by a minimalist Ranking, new top bar (Aleix + Claude Code)
+- **Tool & Model:** Claude Code (Claude Opus 5.5)
+- **Skills / MCPs Used:** `egressmap-frontend-craft`, `web-design-guidelines`; headless Chrome over CDP for screenshots and console checks.
+- **Prompt Summary:** The Atlas was rejected in review: too long, and its serif headlines, mono-uppercase kickers and editorial chapters read as generic AI styling. Replace it with a simple ranking in Orbit's own visual language, fix the top bar, drop the serif and every emoji or arrow glyph, and bring Admin, Login, Account and 404 in line.
+- **Changes:**
+  - `apps/web`: new `/ranking` (summary strip, grade distribution that doubles as a filter, search and sector filter, sortable rows with score bar, grade, an overlaid EU-location (RIPEstat) vs EU-ownership (GLEIF) bar, third parties before consent and after Reject all; stacked layout on mobile). `/atlas` and `/dashboard` redirect to it; the Atlas components, Instrument Serif and the unused `useConcentration` hook are gone (the API endpoint stays).
+  - Top bar: Orbit / Ranking / Admin (admins only) as chips with a clear active state; signed-in users get a Base UI account menu (account settings, Day/Night, sign out).
+  - Admin, Login, Account and 404 restyled with Orbit's tokens (sentence-case headings, 8 px inputs and buttons, chip toggles); arrow and check glyphs removed everywhere, including text-only edits in Orbit's back buttons.
+- **Evaluation (What Worked / What Did Not):**
+  - *Human critique:* "the idea was simply a minimalist ranking"; the editorial Atlas was too much and looked AI-made. The pivot keeps the same data and C1 coverage (aggregated summary, overlay chart, filtering) in a single dense table.
+  - *Verification:* `biome check .`, `tsc --noEmit`, `next build` inside the web image; screenshots at 1440 px in both themes and at 390 px with 0 console errors on `/ranking` (including grade filter and sorting), `/admin`, `/login`, `/account` and Orbit.

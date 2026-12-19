@@ -2,7 +2,7 @@
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useDeferredValue, useState } from "react";
-import { Kicker, Segmented } from "@/components/atlas/atlas-kit";
+import { Segmented } from "@/components/ui/segmented";
 import { fetchApiPage } from "@/lib/api/client";
 import type { RawObservation } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -34,7 +34,9 @@ export function AdminRawData() {
     <section>
       <div className="grid gap-x-14 gap-y-6 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)] lg:items-end">
         <div>
-          <h2 className="font-serif text-[34px] leading-tight text-ink">Raw retrieved data</h2>
+          <h2 className="text-[17px] font-semibold tracking-[-0.02em] text-ink">
+            Raw retrieved data
+          </h2>
           <p className="mt-2 text-[14px] leading-relaxed text-body">
             Every server contact exactly as the ETL stored it, joined with its RIPEstat network and
             its GLEIF legal parent. Nothing on this tab is aggregated.
@@ -52,7 +54,7 @@ export function AdminRawData() {
               }}
               placeholder="e.g. elpais.com"
               spellCheck={false}
-              className="mt-1 block w-full border-0 border-b border-border-strong bg-transparent px-0 py-1.5 font-mono text-[13px] text-ink placeholder:text-muted/70 focus:border-ink focus:ring-0 focus:outline-none"
+              className="mt-1.5 block w-full rounded-[8px] border border-border bg-subtle px-3 py-2 font-mono text-xs placeholder:font-sans text-ink placeholder:text-muted focus:border-border-strong focus:outline-none"
             />
           </label>
           <Segmented
@@ -71,8 +73,8 @@ export function AdminRawData() {
         </div>
       </div>
 
-      <div className="mt-8 flex flex-wrap items-baseline justify-between gap-3 border-b border-ink pb-2">
-        <Kicker className="text-ink">scan_observations</Kicker>
+      <div className="mt-8 flex flex-wrap items-baseline justify-between gap-3 border-b border-border pb-2.5">
+        <h3 className="text-sm font-semibold text-ink">scan_observations</h3>
         <span className="font-mono text-[11px] text-muted tabular-nums">
           {total.toLocaleString("en")} rows
         </span>
@@ -159,7 +161,7 @@ export function AdminRawData() {
           onClick={() => setPage((p) => p - 1)}
           className="cursor-pointer text-ink disabled:cursor-default disabled:text-muted/50"
         >
-          ← Newer
+          Newer
         </button>
         <span className="font-mono text-[11.5px] text-muted tabular-nums">
           page {page} of {pages}
@@ -170,7 +172,7 @@ export function AdminRawData() {
           onClick={() => setPage((p) => p + 1)}
           className="cursor-pointer text-ink disabled:cursor-default disabled:text-muted/50"
         >
-          Older →
+          Older
         </button>
       </nav>
     </section>

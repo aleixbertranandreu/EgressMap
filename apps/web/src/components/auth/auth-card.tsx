@@ -4,8 +4,8 @@ import { motion } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
-import { Kicker, Segmented } from "@/components/atlas/atlas-kit";
 import { OrbitalGlobeDynamic } from "@/components/globe/orbital-globe-dynamic";
+import { Segmented } from "@/components/ui/segmented";
 import { AuthError, loginWithPassword, registerWithPassword } from "@/lib/api/auth";
 import { logoutSession } from "@/lib/api/client";
 import { useAnalyticsDomains } from "@/lib/api/hooks";
@@ -23,7 +23,7 @@ function nextPath(fallback: string): string {
 }
 
 const inputClass =
-  "mt-1.5 block w-full border-0 border-b border-border-strong bg-transparent px-0 py-2 text-[15px] text-ink placeholder:text-muted/60 transition-colors focus:border-ink focus:outline-none";
+  "mt-1.5 block w-full rounded-[8px] border border-border bg-subtle px-3 py-2.5 text-[13px] text-ink placeholder:text-muted focus:border-border-strong focus:outline-none";
 
 export function AuthCard() {
   const router = useRouter();
@@ -67,12 +67,12 @@ export function AuthCard() {
     try {
       if (mode === "login") {
         const next = await loginWithPassword(email.trim(), password);
-        router.push(nextPath(next.role === "admin" ? "/admin" : "/atlas"));
+        router.push(nextPath(next.role === "admin" ? "/admin" : "/ranking"));
         return;
       }
       const result = await registerWithPassword(email.trim(), password);
       if (result.session) {
-        router.push(nextPath("/atlas"));
+        router.push(nextPath("/ranking"));
         return;
       }
       setMode("login");
@@ -93,53 +93,41 @@ export function AuthCard() {
   }
 
   return (
-    <main className="grid min-h-dvh bg-canvas lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-      <section className="flex min-h-dvh flex-col justify-between px-6 pt-24 pb-8 sm:px-12 lg:px-16 xl:px-24">
-        <Kicker className="border-b border-ink pb-3 text-ink">
-          EgressMap <span className="mx-1.5 text-muted">/</span> Account
-        </Kicker>
-
+    <main className="grid min-h-dvh bg-canvas lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+      <section className="flex min-h-dvh flex-col px-6 pt-12 sm:px-12 lg:px-16">
         <motion.div
-          initial={{ opacity: 0, y: 8 }}
+          initial={{ opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.24, ease: "easeOut" }}
-          className="w-full max-w-[420px] py-12"
+          transition={{ duration: 0.2, ease: "easeOut" }}
+          className="my-auto w-full max-w-[380px] self-center py-16"
         >
           {session ? (
             <SignedIn email={session.email} role={session.role} />
           ) : (
             <>
-              <h1 className="font-serif text-[46px] leading-[1] tracking-[-0.02em] text-ink sm:text-[54px]">
-                {mode === "login" ? (
-                  <>
-                    Welcome <em>back.</em>
-                  </>
-                ) : (
-                  <>
-                    Follow the <em>data.</em>
-                  </>
-                )}
+              <h1 className="text-[22px] font-semibold tracking-[-0.03em] text-ink">
+                {mode === "login" ? "Sign in to EgressMap" : "Create an account"}
               </h1>
-              <p className="mt-4 text-[15px] leading-relaxed text-body">
+              <p className="mt-1.5 text-[13px] leading-relaxed text-muted">
                 {mode === "login"
-                  ? "Sign in to trace any site without the free-trial limit and keep reading the Atlas."
-                  : "An account lifts the free-trial limit on live scans. It takes an email and a password, nothing else."}
+                  ? "Trace any site without the free-trial limit."
+                  : "An account lifts the free-trial limit on live scans. Only an email and a password are needed."}
               </p>
 
               <Segmented
-                label="Sign in or register"
+                label="Sign in or create an account"
                 value={mode}
                 options={[
                   { value: "login", label: "Sign in" },
                   { value: "register", label: "Create account" },
                 ]}
                 onChange={switchMode}
-                className="mt-8"
+                className="mt-6"
               />
 
-              <form onSubmit={handleSubmit} className="mt-6 space-y-6" noValidate={false}>
+              <form onSubmit={handleSubmit} className="mt-5 space-y-4">
                 <label className="block">
-                  <span className="text-[12.5px] text-muted">Email</span>
+                  <span className="text-xs font-medium text-body">Email</span>
                   <input
                     type="email"
                     required
@@ -152,34 +140,35 @@ export function AuthCard() {
                 </label>
 
                 <div>
-                  <label className="block">
-                    <span className="flex items-baseline justify-between text-[12.5px] text-muted">
+                  <div className="flex items-baseline justify-between">
+                    <label htmlFor="auth-password" className="text-xs font-medium text-body">
                       Password
-                      <button
-                        type="button"
-                        onClick={() => setShowPassword((v) => !v)}
-                        aria-pressed={showPassword}
-                        className="cursor-pointer text-[12px] text-muted underline-offset-4 hover:text-ink hover:underline"
-                      >
-                        {showPassword ? "Hide" : "Show"}
-                      </button>
-                    </span>
-                    <input
-                      type={showPassword ? "text" : "password"}
-                      required
-                      minLength={mode === "register" ? 8 : undefined}
-                      autoComplete={mode === "login" ? "current-password" : "new-password"}
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      className={inputClass}
-                    />
-                  </label>
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((v) => !v)}
+                      aria-pressed={showPassword}
+                      className="cursor-pointer text-[11px] font-medium text-muted hover:text-ink"
+                    >
+                      {showPassword ? "Hide" : "Show"}
+                    </button>
+                  </div>
+                  <input
+                    id="auth-password"
+                    type={showPassword ? "text" : "password"}
+                    required
+                    minLength={mode === "register" ? 8 : undefined}
+                    autoComplete={mode === "login" ? "current-password" : "new-password"}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className={inputClass}
+                  />
                 </div>
 
                 {mode === "register" ? (
                   <>
                     <label className="block">
-                      <span className="text-[12.5px] text-muted">Repeat the password</span>
+                      <span className="text-xs font-medium text-body">Repeat the password</span>
                       <input
                         type={showPassword ? "text" : "password"}
                         required
@@ -190,20 +179,24 @@ export function AuthCard() {
                         className={inputClass}
                       />
                     </label>
-                    <ul
-                      aria-label="Password requirements"
-                      className="flex flex-wrap gap-x-4 gap-y-1 text-[12.5px]"
-                    >
+                    <ul aria-label="Password requirements" className="space-y-1 text-[11.5px]">
                       {checks.map((check) => (
                         <li
                           key={check.label}
                           className={cn(
-                            "inline-flex items-center gap-1.5 transition-colors",
+                            "flex items-center gap-2 transition-colors",
                             check.ok ? "text-eu-ink" : "text-muted",
                           )}
                         >
-                          <span aria-hidden="true">{check.ok ? "✓" : "·"}</span>
+                          <span
+                            aria-hidden="true"
+                            className={cn(
+                              "size-1.5 rounded-full transition-colors",
+                              check.ok ? "bg-eu-ink" : "bg-border-strong",
+                            )}
+                          />
                           {check.label}
+                          <span className="sr-only">{check.ok ? "(met)" : "(not met)"}</span>
                         </li>
                       ))}
                     </ul>
@@ -214,10 +207,8 @@ export function AuthCard() {
                   <p
                     role={status.error ? "alert" : "status"}
                     className={cn(
-                      "border-l-2 pl-3 text-[13.5px] leading-relaxed",
-                      status.error
-                        ? "border-crimson-ink text-crimson-ink"
-                        : "border-eu-ink text-eu-ink",
+                      "text-xs leading-relaxed",
+                      status.error ? "text-crimson-ink" : "text-eu-ink",
                     )}
                   >
                     {status.text}
@@ -227,31 +218,25 @@ export function AuthCard() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="group inline-flex w-full cursor-pointer items-center justify-between bg-ink px-4 py-3 text-[14px] font-medium text-canvas transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:opacity-50"
+                  className="w-full cursor-pointer rounded-[8px] bg-ink py-2.5 text-[13px] font-medium text-canvas transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:opacity-50"
                 >
-                  {submitting ? "One moment…" : mode === "login" ? "Sign in" : "Create account"}
-                  <span
-                    aria-hidden="true"
-                    className="transition-transform group-hover:translate-x-0.5"
-                  >
-                    →
-                  </span>
+                  {submitting ? "One moment" : mode === "login" ? "Sign in" : "Create account"}
                 </button>
               </form>
+
+              <p className="mt-6 text-[11.5px] leading-relaxed text-muted">
+                Passwords are hashed with Argon2 and sessions use short-lived rotating tokens. The{" "}
+                <Link
+                  href="/ranking"
+                  className="text-body underline underline-offset-4 hover:text-ink"
+                >
+                  ranking
+                </Link>{" "}
+                and Orbit work without an account.
+              </p>
             </>
           )}
         </motion.div>
-
-        <p className="text-[12px] leading-relaxed text-muted">
-          Passwords are hashed with Argon2. Sessions use short-lived tokens that rotate.{" "}
-          <Link
-            href="/atlas"
-            className="text-ink underline decoration-border-strong underline-offset-4 hover:decoration-ink"
-          >
-            Read the Atlas without an account
-          </Link>
-          .
-        </p>
       </section>
 
       <GlobePanel />
@@ -262,34 +247,33 @@ export function AuthCard() {
 function SignedIn({ email, role }: { email: string; role: "user" | "admin" }) {
   return (
     <div>
-      <h1 className="font-serif text-[46px] leading-[1] tracking-[-0.02em] text-ink">
-        You are <em>signed in.</em>
-      </h1>
-      <dl className="mt-8 grid grid-cols-[5rem_minmax(0,1fr)] gap-y-2 border-y border-border py-4 text-[14px]">
-        <dt className="text-muted">Account</dt>
-        <dd className="truncate font-mono text-[13px] text-ink">{email}</dd>
-        <dt className="text-muted">Role</dt>
-        <dd className={cn("capitalize", role === "admin" ? "text-cobalt-ink" : "text-ink")}>
-          {role}
-        </dd>
-      </dl>
-      <div className="mt-8 flex flex-wrap items-center gap-5">
+      <h1 className="text-[22px] font-semibold tracking-[-0.03em] text-ink">You are signed in</h1>
+      <p className="mt-1.5 truncate font-mono text-[13px] text-body">{email}</p>
+      <p
+        className={cn(
+          "mt-0.5 text-xs capitalize",
+          role === "admin" ? "text-cobalt-ink" : "text-muted",
+        )}
+      >
+        {role}
+      </p>
+      <div className="mt-6 flex flex-col gap-2">
         <Link
-          href={role === "admin" ? "/admin" : "/atlas"}
-          className="bg-ink px-4 py-2.5 text-[13px] font-medium text-canvas transition-opacity hover:opacity-85"
+          href={role === "admin" ? "/admin" : "/ranking"}
+          className="rounded-[8px] bg-ink py-2.5 text-center text-[13px] font-medium text-canvas transition-opacity hover:opacity-90"
         >
-          Continue to {role === "admin" ? "the control room" : "the Atlas"} →
+          {role === "admin" ? "Open Admin" : "Open the ranking"}
         </Link>
         <Link
           href="/account"
-          className="text-[13px] text-ink underline decoration-border-strong underline-offset-4 hover:decoration-ink"
+          className="rounded-[8px] border border-border-strong py-2.5 text-center text-[13px] font-medium text-ink transition-colors hover:bg-subtle"
         >
           Account settings
         </Link>
         <button
           type="button"
           onClick={() => void logoutSession()}
-          className="cursor-pointer text-[13px] text-muted hover:text-ink"
+          className="mt-1 cursor-pointer text-xs text-muted hover:text-ink"
         >
           Sign out
         </button>
@@ -298,7 +282,7 @@ function SignedIn({ email, role }: { email: string; role: "user" | "admin" }) {
   );
 }
 
-/** The globe as a plate, captioned with one live finding from the Atlas. */
+/** The globe, captioned with one live figure from the ranking. */
 function GlobePanel() {
   const domains = useAnalyticsDomains(100);
   const scored = (domains.data ?? []).filter((r) => r.score !== null);
@@ -318,20 +302,17 @@ function GlobePanel() {
         className="absolute inset-0 size-full"
       />
       {scored.length > 0 ? (
-        <figure className="absolute bottom-8 left-8 z-20 max-w-[400px] border border-border-strong bg-canvas px-5 py-4">
-          <figcaption className="text-[13.5px] leading-relaxed text-ink">
-            <span className="font-serif text-[22px] leading-none tabular-nums">
-              {usOwned} of {scored.length}
-            </span>{" "}
-            European sites we measured talk to a US-owned company before you click anything.{" "}
-            <Link
-              href="/atlas"
-              className="underline decoration-border-strong underline-offset-4 hover:decoration-ink"
-            >
-              Read why
-            </Link>
-          </figcaption>
-        </figure>
+        <Link
+          href="/ranking"
+          className="absolute bottom-6 left-6 z-20 block max-w-[340px] rounded-[8px] border border-border-strong bg-canvas/95 px-4 py-3 transition-colors hover:border-ink/40"
+        >
+          <span className="block font-mono text-[18px] font-medium text-ink tabular-nums">
+            {usOwned} / {scored.length}
+          </span>
+          <span className="mt-0.5 block text-xs leading-relaxed text-muted">
+            European sites we measured contact a US-owned company before the visitor consents.
+          </span>
+        </Link>
       ) : null}
     </aside>
   );

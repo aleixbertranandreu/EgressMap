@@ -434,7 +434,7 @@ export function OrbitWorkspace({
               onClick={() => ws.setViewMode("collapsed")}
               className="cursor-pointer text-muted hover:text-ink"
             >
-              Close →
+              Close
             </button>
             <button
               type="button"
