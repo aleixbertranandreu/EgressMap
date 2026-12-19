@@ -9,7 +9,7 @@ from sqlalchemy import func, select
 from app.deps import AdminUser, AuthSvc, CurrentUser, DbSession
 from app.errors import ERROR_RESPONSES, ApiError
 from app.repositories import users as repo
-from app.schemas.auth import Role, RoleUpdate, UserRecord, UserUpdate
+from app.schemas.auth import Role, RoleUpdate, UserCreate, UserRecord, UserUpdate
 from app.security import hash_password
 
 router = APIRouter(prefix="/users", tags=["users"], responses=ERROR_RESPONSES)
@@ -56,6 +56,20 @@ async def list_users(
     rows, total = await repo.list_page(db, page=page, limit=limit, role=role)
     response.headers["X-Total-Count"] = str(total)
     return [await _record(db, u) for u in rows]
+
+
+@router.post(
+    "",
+    response_model=UserRecord,
+    status_code=status.HTTP_201_CREATED,
+    summary="Create a user (admin)",
+)
+async def create_user(body: UserCreate, db: DbSession, _: AdminUser) -> UserRecord:
+    if await repo.email_taken(db, body.email):
+        raise ApiError(409, "EMAIL_ALREADY_REGISTERED", "An account with this email exists.")
+    user = await repo.create(db, body.email, hash_password(body.password), role=body.role)
+    await db.commit()
+    return await _record(db, user)
 
 
 @router.get("/{user_id}", response_model=UserRecord, summary="Get a user")

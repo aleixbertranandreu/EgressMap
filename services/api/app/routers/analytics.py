@@ -1,14 +1,16 @@
 import re
-from typing import Annotated
+from typing import Annotated, cast
 
 from fastapi import APIRouter, Query, Request, Response
 from pydantic import BaseModel
 
 from app.deps import AppSettings, Cache, DbSession
+from app.domain.analysis import Phase
 from app.errors import ERROR_RESPONSES, ApiError
 from app.schemas.analytics import (
     AnalyticsSummary,
     AnycastGap,
+    Concentration,
     DomainDossier,
     DomainSummaryRow,
     Trends,
@@ -100,6 +102,33 @@ async def anycast_gap(db: DbSession, cache: Cache, settings: AppSettings) -> Any
     svc = AnalyticsService(db, settings)
     return await _cached(
         cache, settings.analytics_cache_ttl_seconds, "gap", AnycastGap, svc.anycast_gap
+    )
+
+
+@router.get(
+    "/concentration",
+    response_model=Concentration,
+    summary="Who receives the traffic: requests by legal operator and jurisdiction",
+    description="Joins probe requests with RIPEstat ASN holders and GLEIF legal parents.",
+)
+async def concentration(
+    db: DbSession,
+    cache: Cache,
+    settings: AppSettings,
+    phase: Annotated[str, Query(pattern="^(pre_consent|post_reject)$")] = "pre_consent",
+    limit: Annotated[int, Query(ge=1, le=50)] = 12,
+) -> Concentration:
+    svc = AnalyticsService(db, settings)
+
+    async def build() -> Concentration:
+        return await svc.concentration(cast(Phase, phase), limit)
+
+    return await _cached(
+        cache,
+        settings.analytics_cache_ttl_seconds,
+        f"concentration:{phase}:{limit}",
+        Concentration,
+        build,
     )
 
 
