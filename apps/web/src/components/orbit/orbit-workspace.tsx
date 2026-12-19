@@ -123,7 +123,7 @@ export function OrbitWorkspace({
           initialCenter={LANDING_CENTER}
           initialZoom={2.25}
           focusCenter={ws.selectedArc ? ws.selectedArc.targetCoords : null}
-          viewportPaddingBottom={ws.viewMode === "collapsed" ? 225 : 24}
+          viewportPaddingBottom={200}
           viewportPaddingRight={ws.viewMode === "sidebar" ? 420 : 0}
           autoRotate={shouldRotate}
           orbitSpeedDegPerSec={0.8}

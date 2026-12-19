@@ -9,7 +9,7 @@ import {
   type StyleSpecification,
   setWorkerUrl,
 } from "maplibre-gl";
-import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, memo, useEffect, useMemo, useRef, useState } from "react";
 import { CelestialOrb } from "@/components/globe/celestial-orb";
 import { Starfield } from "@/components/globe/starfield";
 import { useTheme } from "@/components/providers/theme-provider";
@@ -137,7 +137,8 @@ function buildUnifiedEarthStyle(isDay: boolean): StyleSpecification {
         type: "raster",
         source: "earth-night-lights",
         paint: {
-          "raster-opacity": 1,
+          "raster-opacity": isDay ? 0 : 1,
+          "raster-opacity-transition": { duration: 400, delay: 0 },
           "raster-saturation": 0.42,
           "raster-contrast": 0,
           "raster-brightness-min": 0.02,
@@ -150,12 +151,12 @@ function buildUnifiedEarthStyle(isDay: boolean): StyleSpecification {
         type: "raster",
         source: "earth-terrain",
         paint: {
-          "raster-opacity": isDay ? 1 : 0.3,
-          "raster-opacity-transition": { duration: 450, delay: 0 },
-          "raster-saturation": isDay ? 0.08 : -0.25,
-          "raster-contrast": isDay ? 0.06 : 0.08,
-          "raster-brightness-min": isDay ? 0.1 : 0.06,
-          "raster-brightness-max": isDay ? 1 : 0.85,
+          "raster-opacity": isDay ? 1 : 0.26,
+          "raster-opacity-transition": { duration: 400, delay: 0 },
+          "raster-saturation": isDay ? 0.08 : -0.35,
+          "raster-contrast": isDay ? 0.06 : 0.12,
+          "raster-brightness-min": isDay ? 0.1 : 0.02,
+          "raster-brightness-max": isDay ? 1 : 0.64,
           "raster-fade-duration": 250,
         },
       },
@@ -164,13 +165,16 @@ function buildUnifiedEarthStyle(isDay: boolean): StyleSpecification {
 }
 
 function applyCelestialPaint(map: MapLibreMap, isDay: boolean) {
-  if (!map.isStyleLoaded()) return;
+  // Never gate on map.isStyleLoaded(): MapLibre returns false whenever high-zoom tiles are in flight.
+  if (!map.getLayer("earth-terrain-layer") || !map.getLayer("earth-night-lights-layer")) return;
   map.setSky(isDay ? DAY_SKY : NIGHT_SKY);
-  map.setPaintProperty("earth-terrain-layer", "raster-opacity", isDay ? 1 : 0.3);
-  map.setPaintProperty("earth-terrain-layer", "raster-saturation", isDay ? 0.08 : -0.25);
-  map.setPaintProperty("earth-terrain-layer", "raster-contrast", isDay ? 0.06 : 0.08);
-  map.setPaintProperty("earth-terrain-layer", "raster-brightness-min", isDay ? 0.1 : 0.06);
-  map.setPaintProperty("earth-terrain-layer", "raster-brightness-max", isDay ? 1 : 0.85);
+  map.setPaintProperty("earth-night-lights-layer", "raster-opacity", isDay ? 0 : 1);
+  map.setPaintProperty("earth-terrain-layer", "raster-opacity", isDay ? 1 : 0.26);
+  map.setPaintProperty("earth-terrain-layer", "raster-saturation", isDay ? 0.08 : -0.35);
+  map.setPaintProperty("earth-terrain-layer", "raster-contrast", isDay ? 0.06 : 0.12);
+  map.setPaintProperty("earth-terrain-layer", "raster-brightness-min", isDay ? 0.1 : 0.02);
+  map.setPaintProperty("earth-terrain-layer", "raster-brightness-max", isDay ? 1 : 0.64);
+  map.triggerRepaint();
 }
 
 interface CityNode {
@@ -281,8 +285,10 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
   const lastCoordsEmitRef = useRef(0);
   const isInteractingRef = useRef(false);
   const resumeTimerRef = useRef<number | null>(null);
+  const isDayRef = useRef(isDay);
+  isDayRef.current = isDay;
   const [hoverInfo, setHoverInfo] = useState<HoverState | null>(null);
-  const [mapReady, setMapReady] = useState(false);
+  const [styleReady, setStyleReady] = useState(false);
 
   const ownerArcs = useMemo(
     () =>
@@ -393,12 +399,12 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
       },
     });
 
-    if (cfg.paddingBottom > 0 || cfg.paddingRight > 0) {
+    if (cfg.paddingBottom > 0) {
       map.setPadding({
         top: 16,
         bottom: cfg.paddingBottom,
         left: 0,
-        right: cfg.paddingRight,
+        right: 0,
       });
     }
 
@@ -409,17 +415,27 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
 
     map.addControl(overlay);
 
-    map.on("load", () => {
+    // Use `style.load` (fires in ~5ms once style JSON is parsed) rather than `load`,
+    // because `load` waits for every external Esri/NASA tile and can stall indefinitely
+    // while orbiting or zooming deeply — which previously blocked Day/Night paint updates!
+    const handleStyleReady = () => {
       map.setProjection({ type: "globe" });
-      if (cfg.paddingBottom > 0 || cfg.paddingRight > 0) {
+      applyCelestialPaint(map, isDayRef.current);
+      if (cfg.paddingBottom > 0) {
         map.setPadding({
           top: 16,
           bottom: cfg.paddingBottom,
           left: 0,
-          right: cfg.paddingRight,
+          right: 0,
         });
       }
-      setMapReady(true);
+      setStyleReady(true);
+    };
+
+    map.on("style.load", handleStyleReady);
+    map.on("load", () => {
+      applyCelestialPaint(map, isDayRef.current);
+      setStyleReady(true);
     });
 
     map.on("move", () => {
@@ -469,46 +485,30 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
     };
   }, []);
 
-  // Smoothly re-center the globe camera when sidebar or bottom search opens/closes (0 WebGL reload)
+  // Instant 0ms Day <-> Night lighting switch via paint properties (works at every zoom level!)
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !mapReady) return;
-    map.easeTo({
-      padding: {
-        top: viewportPaddingBottom > 0 || viewportPaddingRight > 0 ? 16 : 0,
-        bottom: viewportPaddingBottom,
-        left: 0,
-        right: viewportPaddingRight,
-      },
-      duration: 420,
-      essential: true,
-    });
-  }, [viewportPaddingBottom, viewportPaddingRight, mapReady]);
-
-  // Instant 0ms Day <-> Night lighting switch via paint properties (zero style/tile reload!)
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map || !mapReady) return;
+    if (!map || !styleReady) return;
     applyCelestialPaint(map, isDay);
-  }, [isDay, mapReady]);
+  }, [isDay, styleReady]);
 
   // Smooth orbital glide when focusCenter coordinates actually change
   const focusLng = focusCenter ? focusCenter[0] : null;
   const focusLat = focusCenter ? focusCenter[1] : null;
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !mapReady || focusLng === null || focusLat === null) return;
+    if (!map || !styleReady || focusLng === null || focusLat === null) return;
 
     map.flyTo({
       center: [focusLng, focusLat],
       duration: 900,
       essential: true,
     });
-  }, [focusLng, focusLat, mapReady]);
+  }, [focusLng, focusLat, styleReady]);
 
   // Serene orbital rotation synchronized with frame delta
   useEffect(() => {
-    if (!autoRotate || paused) return;
+    if (!autoRotate || paused || !styleReady) return;
 
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reducedMotion) return;
@@ -521,7 +521,7 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
       lastTime = now;
 
       const map = mapRef.current;
-      if (map && !isInteractingRef.current && map.isStyleLoaded()) {
+      if (map && !isInteractingRef.current && !map.isMoving()) {
         const center = map.getCenter();
         let nextLng = center.lng + orbitSpeedDegPerSec * dtSec;
         if (nextLng > 180) nextLng -= 360;
@@ -536,12 +536,12 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
     return () => {
       window.cancelAnimationFrame(frameId);
     };
-  }, [autoRotate, orbitSpeedDegPerSec, paused]);
+  }, [autoRotate, orbitSpeedDegPerSec, paused, styleReady]);
 
   // Update deck.gl ArcLayer + ScatterplotLayer ONLY when arcs or selectedArcId change
   useEffect(() => {
     const overlay = overlayRef.current;
-    if (!overlay || !mapReady) return;
+    if (!overlay || !styleReady) return;
 
     const nodesLayer = new ScatterplotLayer<CityNode>({
       id: "egressmap-orbital-nodes",
@@ -656,7 +656,7 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
     });
 
     overlay.setProps({ layers: [nodesLayer, ownerLayer, viewerLayer, arcLayer] });
-  }, [arcs, ownerArcs, viewerLegs, cityNodes, mapReady, selectedArcId, persistingHosts]);
+  }, [arcs, ownerArcs, viewerLegs, cityNodes, styleReady, selectedArcId, persistingHosts]);
 
   function handleZoom(delta: number) {
     const map = mapRef.current;
@@ -668,8 +668,27 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
     const map = mapRef.current;
     if (!map) return;
     const cfg = initialConfigRef.current;
-    map.flyTo({ center: cfg.center, zoom: cfg.zoom, pitch: 14, bearing: 0, duration: 900 });
+    map.flyTo({
+      center: cfg.center,
+      zoom: cfg.zoom,
+      pitch: 14,
+      bearing: 0,
+      duration: 900,
+    });
   }
+
+  // Pure GPU horizontal shift when the right sidebar opens: keeps MapLibre's internal camera
+  // untouched so closing the sidebar is guaranteed to return the globe to exact center every time.
+  const sidebarShiftX = viewportPaddingRight > 0 ? Math.round(viewportPaddingRight / 2) : 0;
+  const sidebarShiftY = viewportPaddingRight > 0 ? 32 : 0;
+  const globeShiftTransform =
+    sidebarShiftX > 0
+      ? `translate3d(-${sidebarShiftX}px, ${sidebarShiftY}px, 0)`
+      : "translate3d(0, 0, 0)";
+  const celestialShiftTransform =
+    viewportPaddingRight > 0
+      ? `translate3d(-${viewportPaddingRight}px, 0, 0)`
+      : "translate3d(0, 0, 0)";
 
   return (
     <div
@@ -703,17 +722,29 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
         className={isDay ? "opacity-45" : "opacity-100"}
       />
 
-      <div ref={containerRef} className="relative z-10 size-full" />
+      {/* Pure GPU slide keeps globe centered in open space without mutating MapLibre padding */}
+      <div
+        style={
+          {
+            "--globe-shift": globeShiftTransform,
+            transition: "transform 420ms cubic-bezier(0.22, 1, 0.36, 1)",
+          } as CSSProperties
+        }
+        className="relative z-10 size-full will-change-transform sm:[transform:var(--globe-shift)]"
+      >
+        <div ref={containerRef} className="size-full" />
+      </div>
 
       {/* Photorealistic Sun (Day) / Moon (Night) — shifts left cleanly when right sidebar opens */}
       {showCelestialBody ? (
         <div
-          style={{
-            transform:
-              viewportPaddingRight > 0 ? `translateX(-${viewportPaddingRight}px)` : undefined,
-            transition: "transform 420ms cubic-bezier(0.22, 1, 0.36, 1)",
-          }}
-          className="absolute top-16 right-4 z-30 sm:top-16 sm:right-[6%]"
+          style={
+            {
+              "--celestial-shift": celestialShiftTransform,
+              transition: "transform 420ms cubic-bezier(0.22, 1, 0.36, 1)",
+            } as CSSProperties
+          }
+          className="absolute top-16 right-4 z-30 will-change-transform sm:top-16 sm:right-[4%] sm:[transform:var(--celestial-shift)]"
         >
           <CelestialOrb
             mode={isDay ? "day" : "night"}
@@ -759,7 +790,7 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
             left: Math.max(
               16,
               Math.min(
-                hoverInfo.x + 16,
+                hoverInfo.x - sidebarShiftX + 16,
                 Math.max(
                   16,
                   (containerRef.current?.clientWidth ?? 800) - viewportPaddingRight - 312,
@@ -768,7 +799,10 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
             ),
             top: Math.max(
               60,
-              Math.min(hoverInfo.y - 12, (containerRef.current?.clientHeight ?? 500) - 160),
+              Math.min(
+                hoverInfo.y + sidebarShiftY - 12,
+                (containerRef.current?.clientHeight ?? 500) - 160,
+              ),
             ),
           }}
           className="pointer-events-none absolute z-30 w-72 rounded-[8px] border border-[#21262D] bg-[#0D1117]/95 p-3.5 text-xs text-[#F0F6FC]"
