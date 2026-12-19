@@ -16,6 +16,7 @@ import { useTheme } from "@/components/providers/theme-provider";
 import { GradeBadge } from "@/components/ui/grade-scale";
 import { parseSiteInput, useOrbitWorkspace, type ViewMode } from "@/hooks/use-orbit-workspace";
 import { useFlows } from "@/lib/api/hooks";
+import { receiverOf } from "@/lib/receiver";
 import type { EgressArc } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useDeviceLocation } from "@/lib/viewer-location";
@@ -696,6 +697,7 @@ function SelectedConnection({ arc, onClear }: { arc: EgressArc; onClear: () => v
   const ownerPlace = arc.ownerCity
     ? `${arc.ownerCity}, ${arc.ownerCountry}`
     : (arc.ownerCountry ?? null);
+  const receiver = receiverOf(arc);
   return (
     <div className="pointer-events-auto w-[320px] rounded-[8px] border border-border-strong bg-canvas/92 px-3.5 py-3 text-xs">
       <div className="flex items-start justify-between gap-3">
@@ -716,7 +718,18 @@ function SelectedConnection({ arc, onClear }: { arc: EgressArc; onClear: () => v
           {server}
           {arc.edgePop ? <span className="text-muted"> ({arc.edgePop})</span> : null}
         </dd>
-        <dt className="text-muted">Owner</dt>
+        {receiver.own ? (
+          <>
+            <dt className="text-muted">Receiver</dt>
+            <dd className="text-body">
+              <span className="text-ink">{receiver.name}</span>
+              <span className={receiver.tracking ? "text-amber-ink" : "text-muted"}>
+                , {receiver.tracking ? "its own tracking" : "its own server"}
+              </span>
+            </dd>
+          </>
+        ) : null}
+        <dt className="text-muted">{receiver.own ? "Hosted by" : "Owner"}</dt>
         <dd className="text-body">
           {arc.legalParent ? (
             <>
@@ -735,7 +748,9 @@ function SelectedConnection({ arc, onClear }: { arc: EgressArc; onClear: () => v
       {arc.legalParent && arc.ownerCountry && arc.ownerCountry !== arc.physicalCountry ? (
         <p className="mt-2.5 flex items-center gap-2 text-[11px] text-muted">
           <span aria-hidden="true" className="h-px w-4 bg-[#14b8a6]" />
-          The teal line on the globe joins the server to its owner&rsquo;s headquarters.
+          {receiver.own
+            ? "The teal line on the globe joins the server to its host’s headquarters."
+            : "The teal line on the globe joins the server to its owner’s headquarters."}
         </p>
       ) : null}
     </div>

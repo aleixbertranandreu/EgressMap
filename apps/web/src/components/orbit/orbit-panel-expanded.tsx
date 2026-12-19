@@ -12,6 +12,7 @@ import {
   type TrafficCategoryStat,
 } from "@/hooks/use-orbit-workspace";
 import { GRADE_META } from "@/lib/grades";
+import { ownLabel, ownTrackingNote, receiverOf } from "@/lib/receiver";
 import type { DomainDossier, EgressArc } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -416,6 +417,11 @@ export function OrbitPanelExpanded({
                 >
                   {dossier.summary.afterReject}
                 </p>
+                {ownTrackingNote(dossier) ? (
+                  <p className="text-xs leading-relaxed text-amber-ink">
+                    {ownTrackingNote(dossier)}
+                  </p>
+                ) : null}
               </div>
 
               {/* Col 3: Traffic Summary */}
@@ -504,7 +510,7 @@ export function OrbitPanelExpanded({
                       <th className="py-2.5 pr-3 font-medium">#</th>
                       <th className="px-3 py-2.5 font-medium">Country</th>
                       <th className="px-3 py-2.5 font-medium">Host</th>
-                      <th className="px-3 py-2.5 font-medium">Owner (GLEIF)</th>
+                      <th className="px-3 py-2.5 font-medium">Receiver (GLEIF owner)</th>
                       <th className="px-3 py-2.5 font-medium">Network</th>
                       <th className="px-3 py-2.5 text-right font-medium">Requests</th>
                       <th className="px-3 py-2.5 font-medium">Role</th>
@@ -531,6 +537,7 @@ export function OrbitPanelExpanded({
                         const hqText = arc.ownerCity
                           ? `${arc.ownerCity}, ${arc.ownerCountry}`
                           : arc.ownerCountry;
+                        const receiver = receiverOf(arc);
                         return (
                           <tr key={arc.id} className="transition-colors hover:bg-subtle/60">
                             <td className="py-3 pr-3 font-mono text-[11px] text-muted tabular-nums">
@@ -561,9 +568,23 @@ export function OrbitPanelExpanded({
                             </td>
                             <td className="max-w-[250px] px-3 py-3">
                               <span className="block truncate font-medium text-ink">
-                                {arc.legalParent ?? "Unconfirmed owner"}
+                                {receiver.own
+                                  ? receiver.name
+                                  : (arc.legalParent ?? "Unconfirmed owner")}
+                                {receiver.own ? (
+                                  <span
+                                    className={cn(
+                                      "font-normal",
+                                      receiver.tracking ? "text-amber-ink" : "text-muted",
+                                    )}
+                                  >
+                                    {" "}
+                                    · {ownLabel(receiver)}
+                                  </span>
+                                ) : null}
                               </span>
                               <span className="mt-0.5 block truncate font-mono text-[10.5px] text-muted">
+                                {receiver.own && receiver.host ? `on ${receiver.host}, ` : ""}
                                 {hqText ?? "—"}
                                 {arc.lei ? ` · ${arc.lei}` : ""}
                               </span>

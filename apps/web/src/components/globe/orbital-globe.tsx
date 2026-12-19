@@ -13,6 +13,7 @@ import { CelestialOrb } from "@/components/globe/celestial-orb";
 import { FlowArcLayer } from "@/components/globe/flow-arc-layer";
 import { Starfield } from "@/components/globe/starfield";
 import { useTheme } from "@/components/providers/theme-provider";
+import { receiverOf } from "@/lib/receiver";
 import type { EgressArc, FlowEdge, RejectOutcome, SovereigntyCategory } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -66,7 +67,7 @@ function consentVerdict(
     };
   }
   return {
-    label: "Before consent, no banner",
+    label: "Before consent, no banner detected",
     toneClass: "text-[#38bdf8]",
   };
 }
@@ -1617,8 +1618,21 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
                         {hoverInfo.arc.precision === "country" ? " (approx.)" : ""}
                       </span>
                     </p>
+                    {receiverOf(hoverInfo.arc).own ? (
+                      <p>
+                        Receiver:{" "}
+                        <span
+                          className={
+                            hoverInfo.arc.firstPartyTracking ? "text-[#f59e0b]" : "text-white/90"
+                          }
+                        >
+                          {hoverInfo.arc.sourceDomain}, its own{" "}
+                          {hoverInfo.arc.firstPartyTracking ? "tracking" : "server"}
+                        </span>
+                      </p>
+                    ) : null}
                     <p>
-                      Owner:{" "}
+                      {receiverOf(hoverInfo.arc).own ? "Host" : "Owner"}:{" "}
                       <span className="text-white/90">
                         {hoverInfo.arc.legalParent
                           ? `${hoverInfo.arc.legalParent} (${hoverInfo.arc.ownerCity ? `${hoverInfo.arc.ownerCity}, ` : ""}${hoverInfo.arc.legalJurisdiction})`

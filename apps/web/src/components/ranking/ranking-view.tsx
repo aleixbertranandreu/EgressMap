@@ -7,6 +7,7 @@ import { GradeBadge } from "@/components/ui/grade-scale";
 import { SelectField } from "@/components/ui/select-field";
 import { useAnalyticsDomains, useAnalyticsSummary, useDomainDossier } from "@/lib/api/hooks";
 import { GRADE_META, GRADES, type SovereigntyGrade, scoreToGrade } from "@/lib/grades";
+import { ownTrackingNote, receiverOf } from "@/lib/receiver";
 import type { DomainDossier, DomainSummaryRow, RejectOutcome } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -22,7 +23,7 @@ const COLUMNS =
 
 const NO_REJECT: Record<RejectOutcome, string> = {
   clicked: "",
-  no_banner: "No banner",
+  no_banner: "No banner seen",
   failed: "Not tested",
   not_attempted: "Not tested",
 };
@@ -498,6 +499,9 @@ function RowDetail({ domain }: { domain: string }) {
             >
               {data.summary.afterReject}
             </p>
+            {ownTrackingNote(data) ? (
+              <p className="text-[12px] leading-relaxed text-amber-ink">{ownTrackingNote(data)}</p>
+            ) : null}
             <div className="flex items-center gap-4 pt-1">
               <Link
                 href={`${href}&mode=sidebar`}
@@ -593,12 +597,14 @@ function countriesOf(dossier: DomainDossier): BreakdownRow[] {
     .slice(0, 5);
 }
 
-/** Requests per legal owner, busiest five. */
+/** Requests per receiver (the site itself for its own hosts, else the legal owner), busiest five. */
 function ownersOf(dossier: DomainDossier): BreakdownRow[] {
   const owners = new Map<string, { tag: string | null; value: number }>();
   for (const arc of dossier.arcs) {
-    const name = arc.legalParent ?? arc.targetDomain;
-    const entry = owners.get(name) ?? { tag: arc.ownerCountry, value: 0 };
+    const receiver = receiverOf(arc);
+    const name = receiver.own ? `${receiver.name}, itself` : receiver.name;
+    const tag = receiver.own ? dossier.originCountry : arc.ownerCountry;
+    const entry = owners.get(name) ?? { tag, value: 0 };
     entry.value += arc.requests;
     owners.set(name, entry);
   }
