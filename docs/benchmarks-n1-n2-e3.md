@@ -26,7 +26,24 @@ Executed with `grafana/k6` (`loadtests/k6_suite.js`, `loadtests/run.sh`) across 
 | `GET /analytics/correlation/anycast-gap` | 2,193.96 ms | **26.20 ms** | 3,511.25 ms | **55.88 ms** | **62.8×** |
 | `GET /analytics/domains/{domain}/map` | 1,047.49 ms | **26.92 ms** | 2,143.85 ms | **56.54 ms** | **37.9×** |
 
-**Key takeaway:** Without Valkey caching, re-scoring every site on each request in the single uvicorn API worker saturates at ~24 req/s and climbs to `3.35 s` p95 at 50 VUs. Enabling Valkey 9.2 read-through caching lifts sustained throughput **20.1×** (`483.7 req/s`), drops p95 latency **59.8×** to `56.05 ms` (well under the `750 ms` SLO), and maintains **0.00% failed requests** across 30,909 requests. See also [`docs/loadtest-n2.md`](./loadtest-n2.md) for raw JSON artifact links and caveats.
+**Key takeaway:** Without Valkey caching, re-scoring every site on each request in the single uvicorn API worker saturates at ~24 req/s and climbs to `3.35 s` p95 at 50 VUs. Enabling Valkey 9.2 read-through caching lifts sustained throughput **20.1×** (`483.7 req/s`), drops p95 latency **59.8×** to `56.05 ms` (well under the `750 ms` SLO), and maintains **0.00% failed requests** across 30,909 requests.
+
+### Setup, reproduction and limits
+
+| Item | Value |
+| :--- | :--- |
+| Script | [`loadtests/k6_suite.js`](../loadtests/k6_suite.js), runner [`loadtests/run.sh`](../loadtests/run.sh), raw k6 summaries in [`loadtests/results/`](../loadtests/results/) |
+| Tool | k6 v2.4.0 (`grafana/k6` image, `--network host`), `constant-vus`, 0.2 s think time per iteration |
+| Data | 59 measured sites in the 3-node CockroachDB cluster |
+| Host | one workstation, 20 cores, 30 GiB RAM; k6, API, database and cache share it |
+| API | one uvicorn worker, as shipped in `services/api/Dockerfile` |
+
+Reproduce with `BASE_URL=http://localhost:8000 loadtests/run.sh`: it restarts the API with `CACHE_ENABLED=false`, runs both levels, then repeats them with the cache on.
+
+- **Why the uncached API flatlines at ~24 req/s:** going from 10 to 50 users adds only queueing (p50 0.4 s → 2 s). The work is CPU-bound Python re-scoring every site in a single worker.
+- **Trade-off of the cache:** analytics can be up to 60 s older than the database. Responses carry `data_age_seconds` and `stale`, and runs followed from the UI to the end delete every `analytics:` key.
+- **Limits:** k6 shares the machine with the stack; cached runs start warm (they measure the hit path users get within the TTL); database time was not measured separately.
+- **If load grew:** several uvicorn workers, then storing each site's analysis when its scan finishes so a miss reads one row instead of recomputing every site.
 
 ---
 

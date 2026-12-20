@@ -4,9 +4,9 @@
 
 ## Scope & Responsibilities
 
-- **Product Surface:** Public landing + live on-demand URL scanner + shareable public domain sovereignty dossiers (`/domains/[domain]`) + the editorial **Atlas** (`/atlas`, **C1**: hand-built SVG charts, no chart library) + Admin Control Plane (**C2**) + Quantum QAOA Max-Cut Workbench (**F**).
+- **Product Surface:** Orbit landing with the live on-demand scanner on the 3D globe (`/`) + shareable domain dossiers (`/domains/[domain]`) + the sovereignty **Ranking** (`/ranking`, **C1**) + Account + Admin Control Plane (**C2**) + Quantum QAOA Max-Cut Workbench (`/quantum`, **F**).
 - **Visual Law — Editorial Intelligence (Light-First):**
-  - Reference prototype: `../../docs/vision_prototype.html`.
+  - Source of truth for tokens: `src/app/globals.css` (`@theme`).
   - Palette: Warm paper canvas `#F7F6F3`, crisp flat surfaces `#FFFFFF`, subtle `#FBFBFA`, hairline borders `#EAEAEA` / `#DCDAD5`, obsidian ink `#111111`, body `#2F3437`, muted `#787774`.
   - Semantic Sovereignty Tokens (strictly reserved for sovereignty/telemetry meaning):
     - `EU_SOVEREIGN`: `#346538` on `#EDF3EC`

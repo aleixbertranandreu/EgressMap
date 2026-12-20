@@ -27,7 +27,7 @@ curl -s localhost:8000/health   # every service "healthy"
 | 5:00 | **N1, live failure** (below). | N1 |
 | 7:00 | **Module F** (owned by the quantum work; add its step here). | F |
 | 8:00 | **Verified core:** Rattle + AnTT theorems, 13,697-case parity. | |
-| 8:30 | **N2:** before/after table from [`loadtest-n2.md`](./loadtest-n2.md). | N2 |
+| 8:30 | **N2:** before/after table from [`benchmarks-n1-n2-e3.md`](./benchmarks-n1-n2-e3.md). | N2 |
 | 9:30 | Wrap-up. | |
 
 ## N1: live failure
