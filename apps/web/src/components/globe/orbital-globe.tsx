@@ -369,8 +369,9 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
   const onSelectArcRef = useRef(onSelectArc);
   onSelectArcRef.current = onSelectArc;
   const lastCoordsEmitRef = useRef(0);
-  const isInteractingRef = useRef(false);
-  const resumeTimerRef = useRef<number | null>(null);
+  const isPointerDownRef = useRef(false);
+  const isHoveringArcRef = useRef(false);
+  const resumeAtRef = useRef(0);
   const isDayRef = useRef(isDay);
   isDayRef.current = isDay;
   const [hoverInfo, setHoverInfo] = useState<HoverState | null>(null);
@@ -608,41 +609,79 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
       cb([c.lng, c.lat]);
     });
 
-    const pauseOrbit = () => {
-      isInteractingRef.current = true;
+    const cancelFit = () => {
       if (fitTimerRef.current !== null) {
         window.clearTimeout(fitTimerRef.current);
         fitTimerRef.current = null;
       }
-      if (resumeTimerRef.current !== null) {
-        window.clearTimeout(resumeTimerRef.current);
+    };
+
+    const RESUME_DELAY_MS = 350;
+
+    const handlePointerDown = () => {
+      isPointerDownRef.current = true;
+      cancelFit();
+    };
+
+    const handlePointerRelease = () => {
+      if (isPointerDownRef.current) {
+        isPointerDownRef.current = false;
+        resumeAtRef.current = performance.now() + RESUME_DELAY_MS;
       }
     };
 
-    const scheduleResume = () => {
-      if (resumeTimerRef.current !== null) {
-        window.clearTimeout(resumeTimerRef.current);
-      }
-      resumeTimerRef.current = window.setTimeout(() => {
-        isInteractingRef.current = false;
-      }, 4500);
+    const handleWheelOrGesture = () => {
+      cancelFit();
+      resumeAtRef.current = performance.now() + RESUME_DELAY_MS;
     };
 
-    map.on("mousedown", pauseOrbit);
-    map.on("touchstart", pauseOrbit);
-    map.on("wheel", pauseOrbit);
-    map.on("mouseup", scheduleResume);
-    map.on("touchend", scheduleResume);
-    map.on("dragend", scheduleResume);
-    map.on("zoomend", scheduleResume);
+    const handleDragOrZoomEnd = () => {
+      isPointerDownRef.current = false;
+      resumeAtRef.current = performance.now() + RESUME_DELAY_MS;
+    };
+
+    const handleCanvasLeave = () => {
+      isHoveringArcRef.current = false;
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        isPointerDownRef.current = false;
+        isHoveringArcRef.current = false;
+      }
+    };
+
+    const canvas = map.getCanvas();
+    canvas.addEventListener("pointerdown", handlePointerDown);
+    canvas.addEventListener("pointerleave", handleCanvasLeave);
+    window.addEventListener("pointerup", handlePointerRelease);
+    window.addEventListener("mouseup", handlePointerRelease);
+    window.addEventListener("pointercancel", handlePointerRelease);
+    window.addEventListener("blur", handlePointerRelease);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    map.on("mousedown", handlePointerDown);
+    map.on("touchstart", handlePointerDown);
+    map.on("wheel", handleWheelOrGesture);
+    map.on("dragstart", handlePointerDown);
+    map.on("mouseup", handlePointerRelease);
+    map.on("touchend", handlePointerRelease);
+    map.on("dragend", handleDragOrZoomEnd);
+    map.on("zoomend", handleDragOrZoomEnd);
+    map.on("rotateend", handleDragOrZoomEnd);
+    map.on("pitchend", handleDragOrZoomEnd);
 
     mapRef.current = map;
     overlayRef.current = overlay;
 
     return () => {
-      if (resumeTimerRef.current !== null) {
-        window.clearTimeout(resumeTimerRef.current);
-      }
+      canvas.removeEventListener("pointerdown", handlePointerDown);
+      canvas.removeEventListener("pointerleave", handleCanvasLeave);
+      window.removeEventListener("pointerup", handlePointerRelease);
+      window.removeEventListener("mouseup", handlePointerRelease);
+      window.removeEventListener("pointercancel", handlePointerRelease);
+      window.removeEventListener("blur", handlePointerRelease);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
       map.remove();
       mapRef.current = null;
       overlayRef.current = null;
@@ -671,9 +710,20 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
       lastTime = now;
 
       const map = mapRef.current;
-      if (map && !isInteractingRef.current && !map.isMoving()) {
+      if (
+        map &&
+        !isPointerDownRef.current &&
+        !isHoveringArcRef.current &&
+        !map.isMoving() &&
+        now >= resumeAtRef.current
+      ) {
+        // Gentle ramp-in after user releases the globe so orbit resumes seamlessly
+        const sinceResume = resumeAtRef.current > 0 ? Math.max(0, now - resumeAtRef.current) : 450;
+        const ramp = Math.min(1, sinceResume / 450);
+        const zoomScale = Math.max(0.28, Math.min(1, 2.5 / Math.max(1, map.getZoom())));
+        const speed = orbitSpeedDegPerSec * zoomScale * (0.25 + 0.75 * ramp);
         const center = map.getCenter();
-        let nextLng = center.lng + orbitSpeedDegPerSec * dtSec;
+        let nextLng = center.lng + speed * dtSec;
         if (nextLng > 180) nextLng -= 360;
         map.jumpTo({ center: [nextLng, center.lat] });
       }
@@ -1009,11 +1059,11 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
         const arc = arcOfNode(info.object as CityNode | undefined);
         pointer(Boolean(arc));
         if (arc) {
-          isInteractingRef.current = true;
+          isHoveringArcRef.current = true;
           setHoverInfo({ kind: "egress", arc, x: info.x, y: info.y });
         } else {
           setHoverInfo(null);
-          isInteractingRef.current = false;
+          isHoveringArcRef.current = false;
         }
       },
       onClick: (info) => {
@@ -1085,11 +1135,11 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
       onHover: (info) => {
         pointer(Boolean(info.object));
         if (info.object) {
-          isInteractingRef.current = true;
+          isHoveringArcRef.current = true;
           setHoverInfo({ kind: "egress", arc: info.object as EgressArc, x: info.x, y: info.y });
         } else {
           setHoverInfo(null);
-          isInteractingRef.current = false;
+          isHoveringArcRef.current = false;
         }
       },
       onClick: (info) => {
@@ -1124,11 +1174,11 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
       updateTriggers: { getStartTime: [tr.version] },
       onHover: (info) => {
         if (info.object) {
-          isInteractingRef.current = true;
+          isHoveringArcRef.current = true;
           setHoverInfo({ kind: "viewer", leg: info.object as ViewerLeg, x: info.x, y: info.y });
         } else {
           setHoverInfo(null);
-          isInteractingRef.current = false;
+          isHoveringArcRef.current = false;
         }
       },
     });
@@ -1538,7 +1588,7 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
               transition: "transform 420ms cubic-bezier(0.22, 1, 0.36, 1)",
             } as CSSProperties
           }
-          className="absolute top-16 right-4 z-30 will-change-transform sm:top-16 sm:right-[4%] sm:[transform:var(--celestial-shift)]"
+          className="absolute top-20 right-6 z-30 will-change-transform sm:top-20 sm:right-10 sm:[transform:var(--celestial-shift)]"
         >
           <CelestialOrb
             mode={isDay ? "day" : "night"}

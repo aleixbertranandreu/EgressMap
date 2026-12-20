@@ -208,7 +208,7 @@ export function OrbitWorkspace({
     Boolean(ws.activeDomain) &&
     !ws.visibleGlobeArcs.some((a) => a.sourceDomain === ws.activeDomain);
   const shouldRotate =
-    orbiting && (ws.activeDomain ? awaitingTrace && ws.scan.running : panelMode === "collapsed");
+    orbiting && (ws.activeDomain ? awaitingTrace && ws.scan.running : panelMode !== "expanded");
 
   const phaseLabel =
     ws.consentFilter === "all"
@@ -255,7 +255,7 @@ export function OrbitWorkspace({
           viewportPaddingBottom={200}
           viewportPaddingRight={panelMode === "sidebar" ? 420 : 0}
           autoRotate={shouldRotate}
-          orbitSpeedDegPerSec={0.8}
+          orbitSpeedDegPerSec={1.35}
           showCelestialBody={panelMode !== "expanded"}
           interactiveCelestial={panelMode !== "expanded"}
           showAttribution={false}
