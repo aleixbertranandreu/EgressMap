@@ -272,3 +272,13 @@ Each of us drives the agents; none of them merges anything. All agents read the 
   - *Final pass:* switching theme now opens the new one as a circle from the Sun or Moon (View Transitions API, instant with reduced motion) instead of flashing the whole screen, and the saved theme applies before the first paint. The ranking's permanent “Partial sources” warning became a neutral sentence saying what is approximate. Walked through every account and admin flow with a throwaway user (created, signed in, signed out, removed).
   - *This log:* added the team AI setup (Claude Code and Antigravity orchestrated through Herdr), dated the undated entries and removed a duplicated one.
 - **Evaluation:** the first README draft said QAOA puts sites that share infrastructure on opposite sides; it is the reverse (the two groups share as little as possible), corrected after checking the solver. Recording under software WebGL gave 4 frames/s; switching headless Chrome to Vulkan gave 60. Checks: ingestion ruff, ty, pytest 114; web biome, tsc; the rescanned site scores 50 (D) with 10 arcs.
+
+
+### 2026-12-20 — Orbit Minimalist Controls, Auto-Orbit Resume & Photorealistic Celestial Toggle (Bru)
+- **Tool & Model:** Antigravity CLI (Gemini)
+- **Skills / MCPs Used:** `egressmap-frontend-craft`, `web-design-guidelines`, Playwright headless Chromium visual verification
+- **Prompt Summary:** Remove default landing arrows before any search, replace desktop sidebar `Expand`/`Close` buttons with compact border arrow handles, fix the 3D globe stopping rotation permanently after dragging/releasing, and redesign the Day/Night Sun & Moon celestial toggle visuals.
+- **Generated Artifacts / Code:** `apps/web/src/components/orbit/{orbit-workspace.tsx,orbit-panel-sidebar.tsx}`, `apps/web/src/components/globe/{orbital-globe.tsx,celestial-orb.tsx}`, `apps/web/src/components/layout/top-nav.tsx`, `apps/web/public/celestial/{sun.webp,moon.webp}`.
+- **Evaluation (What Worked / What Did Not):**
+  - *Root causes fixed:* Globe auto-orbit previously overloaded one `isInteractingRef` with a 4.5s timeout and missed `mouseup` outside the canvas or wheel events at zoom bounds; splitting pointer-down, arc-hover, and a 350ms timestamp resume with smooth speed ramp-in plus window-level release listeners reliably resumes rotation. The previous `sun.webp`/`moon.webp` had dark pre-multiplied edge rings from wide masking; tight sub-pixel circular cropping inside the bright limb + pure optical CSS corona and 3D lunar terminator lighting eliminated all cutout artifacts.
+  - *Verification:* Passed `biome check .` (58 files), `next build`, and live Playwright verification of drag/wheel resume and Day/Night screenshots (idle + hover).
