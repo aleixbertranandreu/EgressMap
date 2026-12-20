@@ -1,6 +1,7 @@
 "use client";
 
 import { Menu } from "@base-ui/react/menu";
+import { Moon, Sun } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { type ThemeMode, useTheme } from "@/components/providers/theme-provider";
@@ -81,11 +82,21 @@ export function TopNav() {
                 onClick={toggleTheme}
                 aria-label={theme === "dark" ? "Switch to day mode" : "Switch to night mode"}
                 className={cn(
-                  "cursor-pointer rounded-[6px] px-2 py-1 text-[13px] whitespace-nowrap text-muted transition-colors hover:bg-subtle/60 hover:text-ink sm:px-2.5",
+                  "inline-flex cursor-pointer items-center gap-1.5 rounded-[6px] border border-border px-2.5 py-1 text-[12px] font-medium whitespace-nowrap text-body transition-colors hover:border-border-strong hover:bg-subtle hover:text-ink",
                   focusRing,
                 )}
               >
-                {theme === "dark" ? "Day" : "Night"}
+                {theme === "dark" ? (
+                  <>
+                    <Sun className="size-3.5 text-amber-ink" aria-hidden="true" />
+                    <span>Day</span>
+                  </>
+                ) : (
+                  <>
+                    <Moon className="size-3.5 text-cobalt-ink" aria-hidden="true" />
+                    <span>Night</span>
+                  </>
+                )}
               </button>
               {pathname === "/login" ? null : (
                 <Link
@@ -167,7 +178,14 @@ function AccountMenu({ email, role }: { email: string; role: "user" | "admin" })
                     closeOnClick={false}
                     className={itemClass}
                   >
-                    {label}
+                    <span className="inline-flex items-center gap-2">
+                      {value === "light" ? (
+                        <Sun className="size-3.5 text-amber-ink" aria-hidden="true" />
+                      ) : (
+                        <Moon className="size-3.5 text-cobalt-ink" aria-hidden="true" />
+                      )}
+                      {label}
+                    </span>
                     <Menu.RadioItemIndicator className="size-1.5 rounded-full bg-ink" />
                   </Menu.RadioItem>
                 ))}

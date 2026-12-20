@@ -133,7 +133,8 @@ export function OrbitPanelSidebar({
           </h2>
           {meta ? <p className="mt-0.5 truncate text-[11.5px] text-muted">{meta}</p> : null}
         </div>
-        <div className="-mr-2 flex shrink-0 items-center">
+        {/* Mobile-only sheet controls; desktop uses the unobtrusive side-edge arrows */}
+        <div className="-mr-2 flex shrink-0 items-center sm:hidden">
           {dossier ? (
             <button type="button" onClick={onExpand} className={textButton}>
               Expand

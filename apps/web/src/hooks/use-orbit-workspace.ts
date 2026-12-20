@@ -434,6 +434,7 @@ export function useOrbitWorkspace({
 
   const clearDomain = useCallback(() => {
     setActiveDomain(null);
+    setViewMode("collapsed");
     setSelectedArcId(null);
   }, []);
 

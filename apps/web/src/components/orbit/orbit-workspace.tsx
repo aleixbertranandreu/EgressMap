@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronLeft, ChevronRight, Maximize2, RotateCcw, X } from "lucide-react";
 import dynamic from "next/dynamic";
 import {
   type FormEvent,
@@ -15,7 +16,6 @@ import { OrbitPanelSidebar } from "@/components/orbit/orbit-panel-sidebar";
 import { useTheme } from "@/components/providers/theme-provider";
 import { GradeBadge } from "@/components/ui/grade-scale";
 import { parseSiteInput, useOrbitWorkspace, type ViewMode } from "@/hooks/use-orbit-workspace";
-import { useFlows } from "@/lib/api/hooks";
 import { receiverOf } from "@/lib/receiver";
 import type { EgressArc } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -61,7 +61,6 @@ export function OrbitWorkspace({
     syncUrlQuery,
   });
 
-  const flows = useFlows();
   const [query, setQuery] = useState("");
   const [inputError, setInputError] = useState<string | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -143,6 +142,15 @@ export function OrbitWorkspace({
     [ws],
   );
 
+  function handleClearSearch() {
+    setQuery("");
+    setInputError(null);
+    setSearchOpen(false);
+    setActiveOption(-1);
+    setHoveredArcId(null);
+    ws.clearDomain();
+  }
+
   function trace(domain: string) {
     setInputError(null);
     setQuery("");
@@ -209,7 +217,7 @@ export function OrbitWorkspace({
     Boolean(ws.activeDomain) &&
     !ws.visibleGlobeArcs.some((a) => a.sourceDomain === ws.activeDomain);
   const shouldRotate =
-    orbiting && (ws.activeDomain ? awaitingTrace && ws.scan.running : panelMode === "collapsed");
+    orbiting && (ws.activeDomain ? awaitingTrace && ws.scan.running : panelMode !== "expanded");
 
   const phaseLabel =
     ws.consentFilter === "all"
@@ -237,7 +245,6 @@ export function OrbitWorkspace({
           arcs={ws.visibleGlobeArcs}
           traceKey={ws.activeDomain}
           revealKey={ws.activeDomain ? `${ws.activeDomain}:${ws.consentFilter}` : null}
-          ambientFlows={flows.data?.edges}
           onTraceProgress={handleTraceProgress}
           viewer={ws.activeDomain && viewer ? { coords: viewer.coords, label: viewer.label } : null}
           originCoords={ws.dossier?.originCoords ?? null}
@@ -257,7 +264,7 @@ export function OrbitWorkspace({
           viewportPaddingBottom={200}
           viewportPaddingRight={panelMode === "sidebar" ? 420 : 0}
           autoRotate={shouldRotate}
-          orbitSpeedDegPerSec={0.8}
+          orbitSpeedDegPerSec={1.35}
           showCelestialBody={panelMode !== "expanded"}
           interactiveCelestial={panelMode !== "expanded"}
           showAttribution={false}
@@ -397,19 +404,17 @@ export function OrbitWorkspace({
         )}
       </div>
 
-      {/* Bottom-right on the landing view: ambient flow summary. */}
+      {/* Bottom-right on the landing view: live orbital coordinates. */}
       <div
+        ref={coordsElRef}
+        aria-hidden="true"
         className={cn(
-          "pointer-events-none fixed right-6 bottom-4 z-20 hidden font-mono text-[11px] tabular-nums transition-opacity duration-300 sm:flex",
+          "pointer-events-none fixed right-6 bottom-4 z-20 hidden font-mono text-[11px] tabular-nums transition-opacity duration-300 sm:block",
           isDay ? "text-[#4f545e]" : "text-white/55",
           panelMode === "collapsed" && !ws.activeDomain ? "opacity-100" : "opacity-0",
         )}
       >
-        {flows.data ? (
-          <span>
-            {flows.data.scannedDomains} sites · {flows.data.connections} flows
-          </span>
-        ) : null}
+        {formatCoord(LANDING_CENTER[1], "N", "S")} {formatCoord(LANDING_CENTER[0], "E", "W")}
       </div>
 
       {/* Landing search. Once a site is traced only the search stays, so the trace is visible. */}
@@ -540,6 +545,23 @@ export function OrbitWorkspace({
                   : "text-[#f0f6fc] placeholder:text-[#8b949e]",
               )}
             />
+            {ws.activeDomain ? (
+              <button
+                type="button"
+                onClick={handleClearSearch}
+                aria-label={`Clear ${ws.activeDomain} search and arrows`}
+                title="Clear search and arrows"
+                className={cn(
+                  "inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-[6px] border px-2.5 py-1.5 text-xs font-medium transition-colors",
+                  isDay
+                    ? "border-[#141413]/15 text-[#424a53] hover:border-[#141413]/30 hover:bg-[#eef2f6] hover:text-[#1f2328]"
+                    : "border-[#30363D] text-[#8b949e] hover:border-[#484f58] hover:bg-[#161b22] hover:text-[#f0f6fc]",
+                )}
+              >
+                <RotateCcw className="size-3" aria-hidden="true" />
+                <span>Clear</span>
+              </button>
+            ) : null}
             <button
               type="submit"
               className={cn(
@@ -581,11 +603,11 @@ export function OrbitWorkspace({
         </form>
       </section>
 
-      {/* Reopen the panel of the traced site after closing it. */}
+      {/* Reopen the panel of the traced site after closing it, or clear its trace. */}
       {ws.activeDomain ? (
         <div
           className={cn(
-            "fixed top-1/2 right-0 z-30 -translate-y-1/2 transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
+            "fixed top-1/2 right-0 z-30 flex -translate-y-1/2 items-stretch overflow-hidden rounded-l-[8px] border border-r-0 border-border bg-canvas/95 transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
             panelMode === "collapsed"
               ? "translate-x-0 opacity-100"
               : "pointer-events-none translate-x-full opacity-0",
@@ -595,10 +617,20 @@ export function OrbitWorkspace({
             type="button"
             onClick={() => ws.setViewMode("sidebar")}
             aria-label={`Open the panel for ${ws.activeDomain}`}
-            className="flex cursor-pointer items-center gap-2 rounded-l-[8px] border border-r-0 border-border bg-canvas/95 px-3 py-2.5 font-mono text-[11px] text-ink transition-colors hover:border-border-strong hover:bg-subtle"
+            className="flex cursor-pointer items-center gap-2 px-3 py-2.5 font-mono text-[11px] text-ink transition-colors hover:bg-subtle"
           >
+            <ChevronLeft className="size-4 text-muted" />
             <span className="max-w-[130px] truncate">{ws.activeDomain}</span>
             {activeGrade ? <GradeBadge grade={activeGrade} className="text-[11px]" /> : null}
+          </button>
+          <button
+            type="button"
+            onClick={handleClearSearch}
+            aria-label={`Clear ${ws.activeDomain} search`}
+            title="Clear search"
+            className="grid cursor-pointer place-items-center border-l border-border px-2.5 text-muted transition-colors hover:bg-subtle hover:text-ink"
+          >
+            <X className="size-3.5" />
           </button>
         </div>
       ) : null}
@@ -610,10 +642,44 @@ export function OrbitWorkspace({
           panelMode === "expanded"
             ? "top-0 z-50 h-dvh w-screen translate-x-0 border-l-0 opacity-100"
             : panelMode === "sidebar"
-              ? "top-[46dvh] z-30 h-[54dvh] w-full translate-x-0 overflow-hidden rounded-t-[12px] border-t border-border opacity-100 sm:top-12 sm:h-[calc(100dvh-48px)] sm:w-[420px] sm:rounded-none sm:border-t-0 sm:border-l"
+              ? "top-[46dvh] z-30 h-[54dvh] w-full translate-x-0 max-sm:overflow-hidden rounded-t-[12px] border-t border-border opacity-100 sm:top-12 sm:h-[calc(100dvh-48px)] sm:w-[420px] sm:rounded-none sm:border-t-0 sm:border-l"
               : "pointer-events-none top-12 z-30 h-[calc(100dvh-48px)] w-[420px] translate-x-full border-l border-border opacity-0",
         )}
       >
+        {/* Side-edge arrow controls mounted on the left border separator with the globe (desktop) */}
+        {panelMode === "sidebar" ? (
+          <div className="absolute top-1/2 -left-8 z-40 hidden -translate-y-1/2 flex-col overflow-hidden rounded-l-[8px] border border-r-0 border-border bg-canvas sm:flex">
+            <button
+              type="button"
+              onClick={() => ws.setViewMode("collapsed")}
+              aria-label="Collapse sidebar to Orbit"
+              title="Collapse to Orbit"
+              className="grid size-8 cursor-pointer place-items-center border-b border-border text-muted transition-colors hover:bg-subtle hover:text-ink"
+            >
+              <ChevronRight className="size-4" />
+            </button>
+            {ws.dossier ? (
+              <button
+                type="button"
+                onClick={() => ws.setViewMode("expanded")}
+                aria-label="Expand to full screen"
+                title="Expand to full screen"
+                className="grid size-8 cursor-pointer place-items-center border-b border-border text-muted transition-colors hover:bg-subtle hover:text-ink"
+              >
+                <Maximize2 className="size-3.5" />
+              </button>
+            ) : null}
+            <button
+              type="button"
+              onClick={handleClearSearch}
+              aria-label="Clear search and arrows"
+              title="Clear search"
+              className="grid size-8 cursor-pointer place-items-center text-muted transition-colors hover:bg-subtle hover:text-ink"
+            >
+              <X className="size-3.5" />
+            </button>
+          </div>
+        ) : null}
         {panelMode === "expanded" ? (
           <OrbitPanelExpanded
             activeDomain={ws.activeDomain}
