@@ -7,11 +7,27 @@
 
 ---
 
+## How we work with AI
+
+Each of us drives the agents; none of them merges anything. All agents read the same rules: the root [`AGENTS.md`](../AGENTS.md), the scoped `AGENTS.md` of each package and the skills in `.agents/skills/`, so they follow one stack and one style.
+
+| | Aleix | Bru |
+| :-- | :-- | :-- |
+| Agents | **Claude Code** (Claude Opus 5.5) and **Antigravity CLI** (Gemini) | **Antigravity CLI** (Gemini) |
+| How they run | Side by side as panes of the **Herdr** terminal multiplexer | Antigravity sessions |
+| Split of work | Claude Code leads: plans, hard debugging, refactors, tests and final review. Antigravity takes bulk or self-contained work (for example the Rattle core and the quantum module) and its diff is reviewed before it is merged | Frontend globe, panels and theming |
+
+**Orchestration through Herdr.** Herdr keeps every agent in a named pane, so one agent can read what another is doing and send it a message instead of guessing. We used it to run work in parallel without collisions: Claude Code polished the Orbit frontend while Antigravity migrated the scoring and anti-SSRF core to Rattle, then reviewed and integrated that branch; the same happened with the quantum module. Each task lives on its own branch, and every PR goes to `development`, where the other team member reviews and merges it.
+
+**What did not work, and the rule we took from it.** The agents share one local Docker stack. Twice a job started by one agent disturbed another's: a k6 run restarted the API during another benchmark, and a test-only Valkey started during a `docker compose up`. The rule we took from it: an agent announces through Herdr before restarting shared containers, and only benchmarks from clean, uncontested runs are kept.
+
+---
+
 ## Log Format
 
 ```markdown
 ### YYYY-MM-DD — <Short Feature / Area> (<Aleix | Bru>)
-- **Tool & Model:** e.g. Antigravity CLI — Gemini 4 / Claude / Cursor
+- **Tool & Model:** e.g. Claude Code (Claude Opus 5.5) / Antigravity CLI (Gemini), and how they were orchestrated (Herdr)
 - **Skills / MCPs Used:** e.g. `egressmap-frontend-craft`, `context7`, `chrome-devtools`
 - **Prompt Summary:** What was asked (key constraints & intent).
 - **Generated Artifacts / Code:** Files created or modified.
@@ -49,7 +65,7 @@
   - *Human critiques that dramatically improved the UI:* Rejected initial serif/monospace mix and tinted boxes behind letters/badges as "too AI-made", rejected oversized Earth on `/domains/[domain]` in favor of information-first layout, and directed light emanation from the active `S–F` bar segment rather than the grade letter.
   - *Verification:* Passed `biome check .` (39 files, 0 errors/warnings) and `tsc --noEmit` cleanly across all commits.
 
-## Backend, ingestion and real-data frontend (Aleix + Claude)
+### 2026-12-12 — Backend, ingestion and real-data frontend (Aleix + Claude Code)
 
 - **Prompt Summary:** Build the whole backend (CockroachDB/Valkey, FastAPI auth + analytics + ETL proxy, gRPC ingestion with Playwright two-phase probe, RIPEstat and GLEIF clients) and remove every fixture so the UI only shows measured data.
 - **Generated Artifacts / Code:** `libs/db`, `services/api/**`, `services/ingestion/**`, `apps/web/src/lib/api/{hooks,stream,client}.ts`, dashboard/dossier/admin components.
@@ -59,7 +75,7 @@
   - *Known limit:* `no_banner` means autoconsent recognised no banner (e.g. El País uses a pay-or-consent wall with no reject option), not that none exists.
   - *Tests:* API 76, ingestion 104 (real CockroachDB/Valkey/Chromium/gRPC), biome + tsc + `next build` clean.
 
-## Free trial for anonymous visitors (Aleix + Claude)
+### 2026-12-14 — Free trial for anonymous visitors (Aleix + Claude Code)
 
 - **Prompt Summary:** Let a visitor try the app before signing in: one free scan per IP.
 - **Generated Artifacts / Code:** `services/api/app/services/trial.py`, `GET /analytics/scan/quota`, optional-auth `POST /analytics/scan`, `apps/web` dossier scan states.
@@ -74,20 +90,20 @@
   - *Key design changes:* Removed animated starfields from reading/analytics/admin pages in favor of a flat matte-obsidian canvas, eliminated uppercase monospace eyebrows and `font-serif` remnants, restricted `Geist Mono` strictly to machine/numeric telemetry, replaced pill buttons and floating map badges with crisp architectural `rounded-md`/`rounded-lg` framing and flush hairline dividers, and right-aligned all tabular numeric columns.
   - *Verification:* Passed `biome check .` (47 files, 0 errors), `tsc --noEmit`, and `next build` (8/8 routes) with zero diff on `/` (`orbital-landing.tsx` / `page.tsx`).
 
-## Scoring honesty fixes (Aleix + Claude)
+### 2026-12-14 — Scoring honesty fixes (Aleix + Claude Code)
 
 - **Prompt Summary:** A first-party-only site (Wikipedia) was graded F, and the score panel looked overloaded.
 - **Finding (verified against RIPEstat):** 55 % of stored observations pointed to MaxMind's generic US centroid (37.751, -97.822): a country-level fallback to the block's registered country, not a server location. Separately, the dashboard headline counted *unresolved* GLEIF owners as "US control".
 - **Changes:** country-only fixes are reported as `approximateEndpoints` and not scored; a new `EU_EDGE_UNCONFIRMED` category (weight 0.5) keeps unresolved owners from being called US-controlled; sites with nothing located are "not graded"; the dossier score panel drops the duplicated S–F bar, jargon multipliers and repeated consent rows.
 - **Effect on the 28-site watchlist:** average 24 → 48, non-EU direct 56 % → 11 %. The numbers moved because the earlier ones were partly an artefact, not because sites changed. 3 new API tests.
 
-## Dossier clarity and complete map (Aleix + Claude)
+### 2026-12-14 — Dossier clarity and complete map (Aleix + Claude Code)
 
 - **Prompt Summary:** The domain page showed a wall of jargon and the map skipped most third parties (udl.cat: 14 country-only and 2 unlocated contacts were dropped, and Meta was drawn only at the Barcelona edge node, never at its owner).
 - **Changes:** the API now returns every contact with a `precision` (city or country), an approximate owner leg (centre of the owner's country), the unlocated list, a plain-English `summary` (headline, counts, what still receives data after rejecting cookies) and a `status` explaining partial or stale data. Country-only contacts carry no category and never enter the score. The dossier page now leads with the verdict, a large map with a second-colour owner leg, a before/after-rejecting-cookies switch and a short service table; technical detail is folded away.
 - **Verification:** `ruff`, `ty`, `pytest` (domain tests), `tsc`, `biome`, `next build`, and the live page on `/domains/udl.cat` with 0 console errors. API integration tests could not run locally because the test database would clash with the running stack.
 
-## Fair 50/50 per-provider scoring, public-EU operators, and origin fallback (Aleix + Gemini)
+### 2026-12-14 — Fair 50/50 per-provider scoring, public-EU operators, and origin fallback (Aleix + Antigravity / Gemini)
 
 - **Prompt Summary:** No domain could score S/A due to duplicate subdomain weighting, unresolved public/academic EU ASNs, and missing GLEIF aliases; `correos.es`/`infojobs.net` drew zero arcs on the globe when origin lacked city coordinates; added a batch of EU/public/cloud sites.
 - **Changes:**
@@ -96,7 +112,7 @@
   - `apps/web/src/components/globe/orbital-globe.tsx` & `domain-dossier-view.tsx`: render target nodes and owner HQ legs even when origin coordinates are missing, and update the scoring explanation & company verdict priority.
 - **Verification:** `services/api` (`ruff`, `ty`, `50 passed, 44 skipped`), `services/ingestion` (`ruff`, `ty`, `105 passed`), `apps/web` (`biome`, `tsc`, `next build`), live scans across the new batch + `udl.cat`/`correos.es`, and Chrome DevTools inspection on `/domains/hetzner.com`, `/domains/correos.es`, and `/dashboard`.
 
-## Visitor-to-server first hop and branch rule update (Aleix + Gemini)
+### 2026-12-14 — Visitor-to-server first hop and branch rule update (Aleix + Antigravity / Gemini)
 
 - **Prompt Summary:** Add the missing first-hop arc from the visiting user's PC to the website's main server, remove the personal-name branch rule in `AGENTS.md`, and verify the full integration test suite before opening the PR.
 - **Changes:**
@@ -204,12 +220,6 @@
   - *Finding:* the arcs were right (Spain and Dublin), the grade was not: tracking served from `*.temu.com` is first party for the score, and an undetected banner counts as a pass.
   - *Verification:* `services/api` ruff, ty, pytest (114 passed); `apps/web` biome, tsc, production build; temu.com checked on Orbit and in the ranking.
 
-### 2026-12-19 — Formally Verified Rattle + AnTT Core (`libs/verified-core/`) (Aleix)
-- **Tool & Model:** Antigravity CLI
-- **Prompt Summary:** Migrate EgressMap's pure security- and domain-critical logic (anti-SSRF IPv4/IPv6 filter, GDPR Art. 45 jurisdiction tiers, 3-pillar integer basis-point scoring engine, and RTT speed-of-light guard) to a formally verified Rattle + AnTT native x86-64 crate with machine-checked theorems, transparent Python delegation with graceful fallback, differential equivalence tests, and benchmark documentation.
-- **Generated Artifacts / Code:** `libs/verified-core/{MODULE.bazel,BUILD.bazel,build.sh,README.md,core/{src/lib.rt,specs/Lib.antt,proofs/Lib.antt},cli/{src/main.rt,proofs/Lib.antt},python/egressmap_verified.py,tests/test_differential.py}`, `services/ingestion/app/net/ssrf.py`, `services/ingestion/app/probe/geo_hints.py`, `services/api/app/domain/{regions.py,scoring.py}`, `Makefile`, `README.md`.
-- **Verification:** Bootstrapped Rattle (`Stages 0–5`, Stage 4 == Stage 5 deterministic O3 build); passed `bazel build //core:egressmap_core //cli:egressmap_verified` + `bazel test //core:egressmap_core_test` (204 KB static O3 binary, 20 standalone AnTT theorems, full O3 verdict); passed `make test-verified` (100% parity across 13,697 cases, 14×–17.3× speedup on 20,000 IPv4 anti-SSRF checks); passed `ruff`, `ty`, and `pytest` across `services/api` and `services/ingestion` running live against the compiled Rattle binary.
-
 ### 2026-12-20 — Own tracking hosts in the consent pillar, CI checkout (Aleix + Claude Code)
 - **Tool & Model:** Claude Code (Claude Opus 5.5)
 - **Skills / MCPs Used:** `egressmap-fastapi-crdb`; local Rattle toolchain (`bazel build //core:egressmap_core`, `bazel test //core:egressmap_core_test`).
@@ -251,3 +261,13 @@
 - **Checks:** API ruff, ty, pytest 123 (with and without the Rattle binary); ingestion 111; web biome, tsc, build; AnTT build and test with 24 theorems; differential parity 13,921/13,921; every route without console errors; a new site (eldiario.es) scanned end to end in 13.6 s.
 - **Fixed:** contradictory banner sentence when a consent manager loads without a banner (6 sites); unmeasured "home jurisdiction" claim; own tracking shown as 0 % tracking in the traffic split; quantum page restyled to the house style; top bar overflow at 390 px; production console errors from cancelled tiles.
 - **Found, not changed:** the bootstrap admin password in `.env` no longer matches the stored hash, so the admin cannot sign in locally.
+
+### 2026-12-20 — Repository ready for delivery: cleanup, README, demo fixes (Aleix + Claude Code)
+- **Tool & Model:** Claude Code (Claude Opus 5.5), in its Herdr pane; headless Chrome over CDP to record the app.
+- **Prompt Summary:** With every PR merged into `development`, remove temporary documents and dead code, write a README that explains the product at a glance with animations, diagrams and the real app, and fix what turned up while recording.
+- **Changes:**
+  - *Cleanup:* removed applied proposals and plans (`AFINACIOSUPERMEGATOP.md`, `docs/plans/`, `docs/proposals/`), the 10 Dec prototypes (`docs/vision_prototype.html`, `docs/architecture.html`), the duplicated load-test report (merged into `docs/benchmarks-n1-n2-e3.md`) and three unused web components; references updated in `AGENTS.md` files, the frontend skill and `CONTEXT.md`.
+  - *README:* animated hero generated from real measured arcs (Natural Earth outlines, CSS/SMIL animation), animated scan pipeline, WebP recordings of Orbit, a live scan and the ranking (GPU headless Chrome screencast, encoded with ffmpeg), screenshots, Mermaid diagrams, score tables checked against `scoring.py`, and a map of every assignment module to its code.
+  - *Fixes:* Bru's Sun/Moon toggle had been hidden whenever a site was traced (`f354947`); it now stays. Sites whose consent manager reloads the page after “Reject all” (ryanair.com) were stored as partial and shown as not measured; the probe now waits for that navigation.
+  - *This log:* added the team AI setup (Claude Code and Antigravity orchestrated through Herdr), dated the undated entries and removed a duplicated one.
+- **Evaluation:** the first README draft said QAOA puts sites that share infrastructure on opposite sides; it is the reverse (the two groups share as little as possible), corrected after checking the solver. Recording under software WebGL gave 4 frames/s; switching headless Chrome to Vulkan gave 60. Checks: ingestion ruff, ty, pytest 114; web biome, tsc; the rescanned site scores 50 (D) with 10 arcs.

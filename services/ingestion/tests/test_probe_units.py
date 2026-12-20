@@ -213,3 +213,43 @@ def test_collector_records_edge_pop_and_minimum_rtt_per_ip():
     stats = c.hosts["cdn.example"]
     assert stats.edge_pops["104.18.1.1"] == "MAD"
     assert stats.rtt_ms["104.18.1.1"] == 11.7
+
+
+class _SelfReloadingPage:
+    """A page whose consent manager reloads it after the choice, aborting our own reload."""
+
+    url = "https://www.example.com/"
+
+    def __init__(self, error: str) -> None:
+        self.error, self.waited = error, False
+
+    async def reload(self, **_: object) -> None:
+        from playwright.async_api import Error
+
+        raise Error(self.error)
+
+    async def wait_for_load_state(self, *_: object, **__: object) -> None:
+        self.waited = True
+
+
+async def test_reload_aborted_by_the_page_itself_waits_for_that_navigation():
+    from app.config import Settings
+    from app.probe.browser import ProbeRunner
+
+    runner = ProbeRunner(Settings())
+    page = _SelfReloadingPage("Page.reload: net::ERR_ABORTED; maybe frame was detached?")
+    await runner._load(page, page.url, reload=True)  # ty: ignore[invalid-argument-type]
+    assert page.waited
+
+
+async def test_a_real_reload_failure_still_fails_the_phase():
+    import pytest
+    from playwright.async_api import Error
+
+    from app.config import Settings
+    from app.probe.browser import ProbeRunner
+
+    page = _SelfReloadingPage("Page.reload: net::ERR_NAME_NOT_RESOLVED")
+    with pytest.raises(Error):
+        await ProbeRunner(Settings())._load(page, page.url, reload=True)  # ty: ignore[invalid-argument-type]
+    assert not page.waited

@@ -13,7 +13,7 @@ Always pair this skill with `vercel-react-best-practices`, `web-design-guideline
 
 ## 1. Visual Identity & Design Tokens (Editorial Intelligence — Light First)
 
-Reference the approved product prototype in `docs/vision_prototype.html`.
+The tokens below are implemented in `apps/web/src/app/globals.css` (`@theme`); that file is the source of truth.
 
 - **Surfaces:** Warm paper canvas `--bg: #F7F6F3`, crisp flat panels `--surface: #FFFFFF`, subtle inset `--subtle: #FBFBFA`, hairline borders `--border: #EAEAEA`, strong rules `--border-strong: #DCDAD5`.
 - **Typography (loaded via `next/font/google` in `src/app/layout.tsx`):**
