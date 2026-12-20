@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useState } from "react";
 import { useTheme } from "@/components/providers/theme-provider";
+import { Segmented } from "@/components/ui/segmented";
 import {
   refreshCurrentSession,
   softDeleteCurrentAccount,
@@ -84,217 +85,190 @@ export function AccountView() {
     }
   }
 
+  const field =
+    "mt-1.5 block w-full rounded-[8px] border border-border bg-subtle px-3 py-2.5 text-[13px] text-ink placeholder:text-muted focus:border-border-strong focus:outline-none";
+  const secondaryButton =
+    "cursor-pointer rounded-[8px] border border-border-strong px-3.5 py-2 text-xs font-medium text-ink transition-colors hover:bg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:opacity-40";
+
+  if (!session) {
+    return (
+      <main className="min-h-dvh bg-canvas">
+        <div className="mx-auto max-w-[560px] px-5 pt-32 pb-24 sm:px-8">
+          <h1 className="text-[22px] font-semibold tracking-[-0.03em] text-ink">
+            No one is signed in
+          </h1>
+          <p className="mt-2 text-[14px] text-muted">
+            Sign in to manage your email, password and session.
+          </p>
+          <Link
+            href="/login?next=/account"
+            className="mt-6 inline-flex rounded-[8px] bg-ink px-3.5 py-2 text-xs font-medium text-canvas hover:opacity-90"
+          >
+            Sign in
+          </Link>
+        </div>
+      </main>
+    );
+  }
+
   return (
-    <main className="min-h-[calc(100dvh-48px)] bg-canvas">
-      <div className="mx-auto max-w-[820px] px-6 pt-10 pb-24">
-        <Link href="/dashboard" className="text-xs text-muted transition-colors hover:text-ink">
-          Back to analytics
-        </Link>
-
-        {!session ? (
-          <section className="mt-8 space-y-4 border-y border-border py-12">
-            <h1 className="text-xl font-semibold tracking-[-0.03em] text-ink">No active session</h1>
-            <p className="text-sm text-muted">
-              Sign in to manage your profile, rotate JWT session tokens, or access role-protected
-              controls.
-            </p>
-            <div className="pt-1">
-              <Link
-                href="/login"
-                className="inline-flex rounded-[4px] bg-ink px-4 py-2 text-xs font-medium text-canvas transition-opacity hover:opacity-85"
-              >
-                Go to sign in
-              </Link>
-            </div>
-          </section>
-        ) : (
-          <div className="mt-6 space-y-10">
-            <header className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-6">
-              <div className="space-y-1">
-                <h1 className="text-2xl font-semibold tracking-[-0.03em] text-ink">Account</h1>
-                <p className="text-xs text-muted">
-                  <span className="font-mono text-ink">{session.email}</span> ·{" "}
-                  <span
-                    className={cn(
-                      "font-medium capitalize",
-                      session.role === "admin" ? "text-cobalt-ink" : "text-eu-ink",
-                    )}
-                  >
-                    {session.role}
-                  </span>{" "}
-                  · ID <span className="font-mono text-body">{session.userId}</span> · Expires{" "}
-                  <span className="font-mono text-body tabular-nums">
-                    {new Date(session.expiresAt).toLocaleTimeString()}
-                  </span>
-                </p>
-              </div>
-
-              <div className="flex items-center gap-2.5">
-                <button
-                  type="button"
-                  disabled={refreshing}
-                  onClick={handleRefreshToken}
-                  className="cursor-pointer rounded-[4px] border border-border-strong px-3 py-1.5 text-xs text-body transition-colors hover:border-ink hover:text-ink disabled:opacity-40"
-                >
-                  {refreshing ? "Rotating…" : "Rotate token"}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleSignOut}
-                  className="cursor-pointer rounded-[4px] border border-border-strong px-3 py-1.5 text-xs text-muted transition-colors hover:border-ink hover:text-ink"
-                >
-                  Sign out
-                </button>
-              </div>
-            </header>
-
-            {/* Appearance (Day / Night) */}
-            <section className="grid gap-8 border-b border-border pb-10 md:grid-cols-[240px_1fr]">
-              <div>
-                <h2 className="text-sm font-semibold text-ink">Appearance</h2>
-                <p className="mt-1 text-xs leading-relaxed text-muted">
-                  Switches both the interface theme and the orbital Earth between sunlit day and
-                  NASA night lights.
-                </p>
-              </div>
-
-              <div className="flex items-center gap-5 border-b border-border">
-                <button
-                  type="button"
-                  onClick={() => setTheme("light")}
-                  className={cn(
-                    "-mb-px cursor-pointer border-b-2 pb-2 text-xs font-medium transition-colors",
-                    theme === "light"
-                      ? "border-ink text-ink"
-                      : "border-transparent text-muted hover:text-ink",
-                  )}
-                >
-                  Day mode
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTheme("dark")}
-                  className={cn(
-                    "-mb-px cursor-pointer border-b-2 pb-2 text-xs font-medium transition-colors",
-                    theme === "dark"
-                      ? "border-ink text-ink"
-                      : "border-transparent text-muted hover:text-ink",
-                  )}
-                >
-                  Night mode
-                </button>
-              </div>
-            </section>
-
-            {/* Credentials */}
-            <section className="grid gap-8 border-b border-border pb-10 md:grid-cols-[240px_1fr]">
-              <div>
-                <h2 className="text-sm font-semibold text-ink">Profile &amp; credentials</h2>
-                <p className="mt-1 text-xs leading-relaxed text-muted">
-                  Update your email or change your password via{" "}
-                  <code className="font-mono text-[11px] text-ink">
-                    PUT /users/{session.userId}
-                  </code>
-                  .
-                </p>
-              </div>
-
-              <form onSubmit={handleUpdate} className="space-y-4">
-                <div className="space-y-1.5">
-                  <label htmlFor="profile-email" className="block text-xs font-medium text-ink">
-                    Email address
-                  </label>
-                  <input
-                    id="profile-email"
-                    type="email"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="w-full rounded-[4px] border border-border-strong bg-surface-solid px-3 py-2 text-xs text-ink focus:border-ink focus:outline-none"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <label htmlFor="profile-password" className="block text-xs font-medium text-ink">
-                    New password (optional)
-                  </label>
-                  <input
-                    id="profile-password"
-                    type="password"
-                    minLength={8}
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="Leave blank to keep current password"
-                    className="w-full rounded-[4px] border border-border-strong bg-surface-solid px-3 py-2 text-xs text-ink placeholder:text-muted/75 focus:border-ink focus:outline-none"
-                  />
-                </div>
-
-                {feedback ? (
-                  <p
-                    role={feedback.isError ? "alert" : "status"}
-                    className={cn("text-xs", feedback.isError ? "text-crimson-ink" : "text-eu-ink")}
-                  >
-                    {feedback.text}
-                  </p>
-                ) : null}
-
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="cursor-pointer rounded-[4px] bg-ink px-4 py-2 text-xs font-medium text-canvas transition-opacity hover:opacity-85 disabled:opacity-50"
-                >
-                  {saving ? "Saving…" : "Save changes"}
-                </button>
-              </form>
-            </section>
-
-            {/* Deactivate */}
-            <section className="grid gap-8 md:grid-cols-[240px_1fr]">
-              <div>
-                <h2 className="text-sm font-semibold text-ink">Deactivate account</h2>
-                <p className="mt-1 text-xs leading-relaxed text-muted">
-                  Soft-deletes your user record (
-                  <code className="font-mono text-[11px] text-ink">
-                    DELETE /users/{session.userId}
-                  </code>
-                  ) and revokes active sessions.
-                </p>
-              </div>
-
-              <div>
-                {confirmDelete ? (
-                  <div className="flex flex-wrap items-center gap-3 text-xs">
-                    <span className="text-crimson-ink">Confirm account deactivation?</span>
-                    <button
-                      type="button"
-                      disabled={deleting}
-                      onClick={handleDelete}
-                      className="cursor-pointer rounded-[4px] border border-crimson-ink px-3 py-1.5 font-medium text-crimson-ink transition-colors hover:bg-crimson-bg disabled:opacity-50"
-                    >
-                      {deleting ? "Deactivating…" : "Yes, deactivate"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setConfirmDelete(false)}
-                      className="cursor-pointer px-2 py-1.5 text-muted hover:text-ink"
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setConfirmDelete(true)}
-                    className="cursor-pointer rounded-[4px] border border-crimson-border px-3.5 py-1.5 text-xs font-medium text-crimson-ink transition-colors hover:border-crimson-ink"
-                  >
-                    Deactivate account
-                  </button>
-                )}
-              </div>
-            </section>
+    <main className="min-h-dvh bg-canvas pb-24">
+      <div className="mx-auto max-w-[880px] px-5 pt-20 sm:px-8">
+        <header className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4 pb-6">
+          <div className="min-w-0">
+            <h1 className="text-[22px] font-semibold tracking-[-0.03em] text-ink">Account</h1>
+            <p className="mt-1 truncate font-mono text-[13px] text-body">{session.email}</p>
           </div>
-        )}
+          <dl className="grid grid-cols-[auto_auto] gap-x-4 gap-y-1 text-[12px]">
+            <dt className="text-muted">Role</dt>
+            <dd
+              className={cn(
+                "capitalize",
+                session.role === "admin" ? "text-cobalt-ink" : "text-ink",
+              )}
+            >
+              {session.role}
+            </dd>
+            <dt className="text-muted">Token valid until</dt>
+            <dd className="font-mono text-ink tabular-nums">
+              {new Date(session.expiresAt).toLocaleTimeString([], {
+                hour: "2-digit",
+                minute: "2-digit",
+              })}
+            </dd>
+          </dl>
+        </header>
+
+        <Row title="Profile" text="The email you sign in with, and an optional new password.">
+          <form onSubmit={handleUpdate} className="max-w-[420px] space-y-4">
+            <label className="block">
+              <span className="text-xs font-medium text-body">Email</span>
+              <input
+                type="email"
+                required
+                autoComplete="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className={field}
+              />
+            </label>
+            <label className="block">
+              <span className="text-xs font-medium text-body">New password</span>
+              <input
+                type="password"
+                minLength={8}
+                autoComplete="new-password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="Leave blank to keep the current one"
+                className={field}
+              />
+            </label>
+            {feedback ? (
+              <p
+                role={feedback.isError ? "alert" : "status"}
+                className={cn("text-xs", feedback.isError ? "text-crimson-ink" : "text-eu-ink")}
+              >
+                {feedback.text}
+              </p>
+            ) : null}
+            <button
+              type="submit"
+              disabled={saving}
+              className="cursor-pointer rounded-[8px] bg-ink px-3.5 py-2 text-xs font-medium text-canvas transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:opacity-50"
+            >
+              {saving ? "Saving" : "Save changes"}
+            </button>
+          </form>
+        </Row>
+
+        <Row title="Appearance" text="Also switches the globe between daylight and city lights.">
+          <Segmented
+            label="Theme"
+            value={theme}
+            options={[
+              { value: "light", label: "Day" },
+              { value: "dark", label: "Night" },
+            ]}
+            onChange={setTheme}
+          />
+        </Row>
+
+        <Row title="Session" text="Rotate the refresh token now, or sign out of this browser.">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={refreshing}
+              onClick={handleRefreshToken}
+              className={secondaryButton}
+            >
+              {refreshing ? "Rotating" : "Rotate token"}
+            </button>
+            <button type="button" onClick={handleSignOut} className={secondaryButton}>
+              Sign out
+            </button>
+          </div>
+        </Row>
+
+        <Row
+          title="Close account"
+          text="Deactivates the account and revokes every session at once."
+          danger
+        >
+          {confirmDelete ? (
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="mr-2 text-crimson-ink">Close this account?</span>
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={handleDelete}
+                className="cursor-pointer rounded-[8px] bg-crimson-ink px-3.5 py-2 font-medium text-white hover:opacity-90 disabled:opacity-50"
+              >
+                {deleting ? "Closing" : "Yes, close it"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmDelete(false)}
+                className="cursor-pointer rounded-[8px] px-3 py-2 text-muted hover:text-ink"
+              >
+                Cancel
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setConfirmDelete(true)}
+              className="cursor-pointer rounded-[8px] border border-crimson-border px-3.5 py-2 text-xs font-medium text-crimson-ink transition-colors hover:border-crimson-ink"
+            >
+              Close account
+            </button>
+          )}
+        </Row>
       </div>
     </main>
+  );
+}
+
+function Row({
+  title,
+  text,
+  danger = false,
+  children,
+}: {
+  title: string;
+  text: string;
+  danger?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="grid gap-x-10 gap-y-4 border-t border-border py-7 md:grid-cols-[220px_minmax(0,1fr)]">
+      <div>
+        <h2 className={cn("text-sm font-semibold", danger ? "text-crimson-ink" : "text-ink")}>
+          {title}
+        </h2>
+        <p className="mt-1 text-xs leading-relaxed text-muted">{text}</p>
+      </div>
+      <div>{children}</div>
+    </section>
   );
 }

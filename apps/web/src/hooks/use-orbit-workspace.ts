@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiRequestError, fetchApiJson } from "@/lib/api/client";
 import { useAnalyticsDomains, useDomainDossier, useScanQuota } from "@/lib/api/hooks";
 import { followRun, startDomainScan } from "@/lib/api/stream";
@@ -18,6 +18,13 @@ export type ViewMode = "collapsed" | "sidebar" | "expanded";
 export type ConsentFilter = "all" | ScanPhase;
 export type RegionFilter = "all" | "pre" | "post" | "non_eu";
 export type ScanAccess = "member" | "free_trial" | "trial_used";
+
+export interface ScanState {
+  running: boolean;
+  message: string | null;
+  /** The latest stage messages of a live scan, oldest first. */
+  log: string[];
+}
 
 export interface JurisdictionSplit {
   euPct: number;
@@ -83,17 +90,30 @@ export function isEeaCountry(code: string | null | undefined): boolean {
   return Boolean(code && EEA_COUNTRIES.has(code.toUpperCase()));
 }
 
-export function normalizeDomain(raw: string): string | null {
+/** What the user typed, as a site key and as the URL to scan. The key drops a leading `www.`
+ * exactly like the ingestion service does when it stores a scan, so a site traced as
+ * `www.example.com` finds the dossier stored under `example.com`. */
+export function parseSiteInput(raw: string): { domain: string; url: string } | null {
   const trimmed = raw.trim();
   if (!trimmed) return null;
   try {
     const withProtocol = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
     const parsed = new URL(withProtocol);
-    if (!parsed.hostname?.includes(".")) return null;
-    return parsed.hostname.toLowerCase();
+    const host = parsed.hostname?.toLowerCase();
+    if (!host?.includes(".")) return null;
+    const domain = host.startsWith("www.") ? host.slice(4) : host;
+    if (!domain.includes(".")) return null;
+    return {
+      domain,
+      url: `${parsed.protocol}//${host}${parsed.pathname === "/" ? "" : parsed.pathname}`,
+    };
   } catch {
     return null;
   }
+}
+
+export function normalizeDomain(raw: string): string | null {
+  return parseSiteInput(raw)?.domain ?? null;
 }
 
 export interface UseOrbitWorkspaceOptions {
@@ -119,10 +139,7 @@ export function useOrbitWorkspace({
   const [regionFilter, setRegionFilter] = useState<RegionFilter>("all");
   const [selectedArcId, setSelectedArcId] = useState<string | null>(null);
   const [showAllOwnerLegs, setShowAllOwnerLegs] = useState(false);
-  const [scan, setScan] = useState<{ running: boolean; message: string | null }>({
-    running: false,
-    message: null,
-  });
+  const [scan, setScan] = useState<ScanState>({ running: false, message: null, log: [] });
 
   // Hydrate `?domain=...&mode=...` on initial client mount when landing on `/`
   useEffect(() => {
@@ -173,7 +190,7 @@ export function useOrbitWorkspace({
     setConsentFilter("all");
     setRegionFilter("all");
     setSelectedArcId(null);
-    setScan({ running: false, message: null });
+    setScan({ running: false, message: null, log: [] });
   }, [activeDomain]);
 
   const dossierQuery = useDomainDossier(activeDomain, { keepPrevious: true });
@@ -227,11 +244,6 @@ export function useOrbitWorkspace({
   const activeWatchlistRow = useMemo(
     () => (activeDomain ? (watchlist.find((r) => r.domain === activeDomain) ?? null) : null),
     [watchlist, activeDomain],
-  );
-
-  const activeWatchlistIndex = useMemo(
-    () => (activeDomain ? scannedWatchlist.findIndex((r) => r.domain === activeDomain) : -1),
-    [scannedWatchlist, activeDomain],
   );
 
   const allArcs = dossier?.arcs ?? [];
@@ -424,41 +436,16 @@ export function useOrbitWorkspace({
     setSelectedArcId(null);
   }, []);
 
-  const stepDomain = useCallback(
-    (delta: -1 | 1) => {
-      if (scannedWatchlist.length === 0) return;
-      const baseIndex = activeWatchlistIndex === -1 ? 0 : activeWatchlistIndex;
-      const nextIndex = (baseIndex + delta + scannedWatchlist.length) % scannedWatchlist.length;
-      const target = scannedWatchlist[nextIndex];
-      if (target) {
-        setActiveDomain(target.domain);
-        setSelectedArcId(null);
-      }
-    },
-    [scannedWatchlist, activeWatchlistIndex],
-  );
-
-  const selectRandomDomain = useCallback(() => {
-    if (scannedWatchlist.length === 0) return;
-    const candidates = scannedWatchlist.filter((row) => row.domain !== activeDomain);
-    const pool = candidates.length > 0 ? candidates : scannedWatchlist;
-    const chosen = pool[Math.floor(Math.random() * pool.length)];
-    if (chosen) {
-      setActiveDomain(chosen.domain);
-      setViewMode("sidebar");
-      setSelectedArcId(null);
-    }
-  }, [scannedWatchlist, activeDomain]);
-
   const runScan = useCallback(
-    async (domainOverride?: string) => {
+    async (domainOverride?: string, urlOverride?: string) => {
       const target = domainOverride ?? activeDomain;
       if (!target) return;
-      setScan({ running: true, message: "Queuing live browser scan…" });
-      try {
-        const { runId } = await startDomainScan(`https://${target}`);
+      const note = (message: string) =>
+        setScan((prev) => ({ running: true, message, log: [...prev.log, message].slice(-6) }));
+      const attempt = async (url: string) => {
+        const { runId } = await startDomainScan(url);
         await followRun(runId, (event) => {
-          setScan({ running: true, message: event.message });
+          note(event.message);
           if (
             event.stage.startsWith("stored:") ||
             event.stage.startsWith("gleif:") ||
@@ -467,10 +454,36 @@ export function useOrbitWorkspace({
             void queryClient.invalidateQueries({ queryKey: ["analytics"] });
           }
         });
+      };
+      const stored = () =>
+        fetchApiJson<DomainDossier>(`/analytics/domains/${encodeURIComponent(target)}/map`).then(
+          () => true,
+          () => false,
+        );
+
+      setScan({ running: true, message: "Queuing a live browser scan", log: [] });
+      try {
+        const first = urlOverride ?? `https://${target}`;
+        await attempt(first);
+        // Some sites only answer on www: retry there once before giving up.
+        if (!(await stored()) && !new URL(first).hostname.startsWith("www.")) {
+          note(`Nothing stored for ${target}, retrying on www.${target}`);
+          await attempt(`https://www.${target}`);
+        }
         await queryClient.invalidateQueries({ queryKey: ["analytics"] });
-        setScan({ running: false, message: null });
+        if (await stored()) {
+          setScan({ running: false, message: null, log: [] });
+        } else {
+          setScan((prev) => ({
+            ...prev,
+            running: false,
+            message:
+              "The scan finished but nothing could be measured. The site may block automated browsers or be unreachable.",
+          }));
+        }
       } catch (err) {
-        setScan({
+        setScan((prev) => ({
+          ...prev,
           running: false,
           message:
             err instanceof ApiRequestError
@@ -478,13 +491,46 @@ export function useOrbitWorkspace({
                 ? "Sign in to run a scan."
                 : err.message
               : "Could not reach the scan service.",
-        });
+        }));
       } finally {
         void queryClient.invalidateQueries({ queryKey: ["scan-quota"] });
       }
     },
     [activeDomain, queryClient],
   );
+
+  // A site typed into search that has never been measured is scanned straight away, so the
+  // globe can draw it as soon as the pipeline stores it.
+  const pendingScanRef = useRef<{ domain: string; url: string } | null>(null);
+  const traceSite = useCallback(
+    (site: { domain: string; url: string }, mode: ViewMode = "sidebar") => {
+      pendingScanRef.current = site;
+      setActiveDomain(site.domain);
+      setViewMode(mode);
+      setSelectedArcId(null);
+    },
+    [],
+  );
+  useEffect(() => {
+    const pending = pendingScanRef.current;
+    if (!pending || pending.domain !== activeDomain || dossierQuery.isLoading) return;
+    if (dossierQuery.error !== "not_found") {
+      if (dossierQuery.data?.domain === pending.domain || dossierQuery.error) {
+        pendingScanRef.current = null;
+      }
+      return;
+    }
+    pendingScanRef.current = null;
+    if (scanAccess !== "trial_used" && !scan.running) void runScan(pending.domain, pending.url);
+  }, [
+    activeDomain,
+    dossierQuery.isLoading,
+    dossierQuery.error,
+    dossierQuery.data,
+    scanAccess,
+    scan.running,
+    runScan,
+  ]);
 
   const exportJsonReport = useCallback(() => {
     if (!dossier) return;
@@ -503,11 +549,8 @@ export function useOrbitWorkspace({
     setViewMode,
     activeDomain,
     selectDomain,
+    traceSite,
     clearDomain,
-    stepDomain,
-    selectRandomDomain,
-    activeWatchlistIndex,
-    scannedWatchlistCount: scannedWatchlist.length,
     consentFilter,
     setConsentFilter: handleConsentChange,
     regionFilter,

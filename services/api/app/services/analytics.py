@@ -14,6 +14,7 @@ from app.domain.advice import advice_for
 from app.domain.analysis import (
     Connection,
     DomainAnalysis,
+    Phase,
     RejectOutcome,
     analyse,
     coherence_of,
@@ -25,19 +26,23 @@ from app.domain.analysis import (
     role_of,
 )
 from app.domain.labels import build_status, build_summary
-from app.domain.regions import country_centroid, hq_coords, jurisdiction_tier
+from app.domain.regions import country_centroid, hq_coords, is_eea, jurisdiction_tier
 from app.domain.scoring import grade
 from app.repositories import analytics as repo
 from app.schemas.analytics import (
     AnalyticsSummary,
     AnycastGap,
     AnycastGapPoint,
+    Concentration,
+    ConcentrationEntry,
     DataMeta,
     DataStatus,
     DomainDossier,
     DomainSummaryRow,
     DossierSummary,
     EgressArc,
+    FlowEdge,
+    Flows,
     ScoreBreakdown,
     TrendPoint,
     Trends,
@@ -272,6 +277,133 @@ class AnalyticsService:
                 )
             )  # fmt: skip
         return AnycastGap(**self._meta(analyses).model_dump(), points=points)
+
+    async def concentration(self, phase: Phase = "pre_consent", limit: int = 12) -> Concentration:
+        """Who receives the traffic: requests grouped by legal operator (GLEIF parent, falling back
+        to the RIPEstat ASN holder, flagged unconfirmed) and by the operator's jurisdiction."""
+        analyses, conns, _ = await self._load()
+        ops: dict[str, dict] = {}
+        countries: dict[str, dict] = {}
+        total = confirmed = eu = non_eu = 0
+        for domain, items in conns.items():
+            for c in items:
+                if c.phase != phase or c.country is None:
+                    continue
+                total += c.requests
+                if c.parent_known and c.parent_name:
+                    key, label, country = f"lei:{c.parent_name}", c.parent_name, c.parent_country
+                elif c.holder:
+                    key, label, country = f"asn:{c.holder}", c.holder, None
+                else:
+                    continue
+                op = ops.setdefault(
+                    key,
+                    {"label": label, "country": country, "confirmed": country is not None,
+                     "domains": set(), "requests": 0},
+                )  # fmt: skip
+                op["domains"].add(domain)
+                op["requests"] += c.requests
+                if country is None:
+                    continue
+                confirmed += c.requests
+                in_eu = is_eea(country)
+                eu, non_eu = eu + c.requests * in_eu, non_eu + c.requests * (not in_eu)
+                ct = countries.setdefault(country, {"domains": set(), "requests": 0})
+                ct["domains"].add(domain)
+                ct["requests"] += c.requests
+
+        def pct(n: int) -> float:
+            return round(100 * n / total, 1) if total else 0.0
+
+        operators = sorted(
+            (
+                ConcentrationEntry(
+                    key=k,
+                    label=v["label"],
+                    country=v["country"],
+                    eu=is_eea(v["country"]) if v["country"] else None,
+                    confirmed=v["confirmed"],
+                    domains=len(v["domains"]),
+                    requests=v["requests"],
+                    share_pct=pct(v["requests"]),
+                )
+                for k, v in ops.items()
+            ),
+            key=lambda e: (-e.domains, -e.requests, e.label),
+        )
+        by_country = sorted(
+            (
+                ConcentrationEntry(
+                    key=k,
+                    label=k,
+                    country=k,
+                    eu=is_eea(k),
+                    confirmed=True,
+                    domains=len(v["domains"]),
+                    requests=v["requests"],
+                    share_pct=pct(v["requests"]),
+                )
+                for k, v in countries.items()
+            ),
+            key=lambda e: (-e.requests, e.label),
+        )
+        top3 = sum(e.requests for e in sorted(operators, key=lambda e: -e.requests)[:3])
+        return Concentration(
+            **self._meta(analyses).model_dump(),
+            phase=phase,
+            scanned_domains=len(analyses),
+            total_requests=total,
+            confirmed_requests=confirmed,
+            top3_share_pct=pct(top3),
+            eu_share_pct=pct(eu),
+            non_eu_share_pct=pct(non_eu),
+            unconfirmed_share_pct=pct(total - confirmed),
+            operators=operators[:limit],
+            countries=by_country[:limit],
+        )
+
+    async def flows(self, phase: Phase = "pre_consent", limit: int = 400) -> Flows:
+        """Every city-resolved contact of every site, folded into origin-city to server-city edges
+        so the globe can show the whole watchlist at once without loading each dossier."""
+        analyses, conns, _ = await self._load()
+        edges: dict[tuple, dict] = {}
+        located = 0
+        for domain, items in conns.items():
+            src = origin_coords_of(origin_of(domain, items))
+            if src is None:
+                continue
+            for c in items:
+                category = c.category
+                if c.phase != phase or category is None or c.lon is None or c.lat is None:
+                    continue
+                located += 1
+                s = (round(src[0], 1), round(src[1], 1))
+                t = (round(c.lon, 1), round(c.lat, 1))
+                if s == t:
+                    continue
+                edge = edges.setdefault((s, t, category), {"requests": 0, "domains": set()})
+                edge["requests"] += c.requests
+                edge["domains"].add(domain)
+        ranked = sorted(
+            (
+                FlowEdge(
+                    source_coords=s,
+                    target_coords=t,
+                    category=cat,
+                    requests=v["requests"],
+                    domains=len(v["domains"]),
+                )
+                for (s, t, cat), v in edges.items()
+            ),
+            key=lambda e: (-e.domains, -e.requests, e.target_coords),
+        )
+        return Flows(
+            **self._meta(analyses).model_dump(),
+            phase=phase,
+            scanned_domains=len(analyses),
+            connections=located,
+            edges=ranked[:limit],
+        )
 
     async def trends(self, days: int = 30) -> Trends:
         analyses, _, _ = await self._load()

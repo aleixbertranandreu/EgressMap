@@ -166,8 +166,51 @@ class Trends(DataMeta):
     points: list[TrendPoint]
 
 
+class ConcentrationEntry(ApiModel):
+    """One legal operator (GLEIF parent, else the RIPEstat ASN holder) or one jurisdiction."""
+
+    key: str
+    label: str
+    country: str | None
+    eu: bool | None  # None: jurisdiction not confirmed by GLEIF
+    confirmed: bool  # True when GLEIF resolved the legal parent
+    domains: int  # monitored sites that contact it
+    requests: int
+    share_pct: float  # share of all located requests in the phase
+
+
+class Concentration(DataMeta):
+    phase: Phase
+    scanned_domains: int
+    total_requests: int
+    confirmed_requests: int
+    top3_share_pct: float
+    eu_share_pct: float
+    non_eu_share_pct: float
+    unconfirmed_share_pct: float
+    operators: list[ConcentrationEntry]
+    countries: list[ConcentrationEntry]
+
+
+class FlowEdge(ApiModel):
+    """Requests from one site-origin city to one server city, summed over every monitored site."""
+
+    source_coords: tuple[float, float]
+    target_coords: tuple[float, float]
+    category: Category
+    requests: int
+    domains: int  # monitored sites whose traffic follows this edge
+
+
+class Flows(DataMeta):
+    phase: Phase
+    scanned_domains: int
+    connections: int  # located (host, IP) contacts behind the edges
+    edges: list[FlowEdge]
+
+
 class ViewerLocation(ApiModel):
-    source: Literal["ip", "local"]
+    source: Literal["ip", "network", "local"]
     city: str | None
     country: str | None
     coords: tuple[float, float] | None

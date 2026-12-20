@@ -135,3 +135,15 @@ async def test_soft_delete_blocks_login_refresh_and_old_tokens(api):
 async def test_bootstrap_admin_exists_and_is_idempotent(api, admin_headers):
     r = await api.get("/users?role=admin", headers=admin_headers)
     assert [u["email"] for u in r.json()] == ["admin@egressmap.local"]
+
+
+async def test_admin_creates_user_and_users_cannot(api, admin_headers):
+    body = {"email": "carol@example.com", "password": "a-long-password", "role": "admin"}
+    created = await api.post("/users", headers=admin_headers, json=body)
+    assert created.status_code == 201 and created.json()["role"] == "admin"
+    assert (await api.post("/users", headers=admin_headers, json=body)).status_code == 409
+    tokens = (await _register(api)).json()
+    h = {"Authorization": f"Bearer {tokens['access_token']}"}
+    assert (
+        await api.post("/users", headers=h, json={**body, "email": "x@y.com"})
+    ).status_code == 403

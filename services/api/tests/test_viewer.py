@@ -21,8 +21,11 @@ class _MemCache(JsonCache):
         self._store[key] = value
 
 
-def _settings() -> Settings:
-    return Settings(jwt_secret_key="test-secret-test-secret-test-secret-123")
+def _settings(*, egress: bool = False) -> Settings:
+    return Settings(
+        jwt_secret_key="test-secret-test-secret-test-secret-123",
+        viewer_resolve_local_egress=egress,
+    )
 
 
 @pytest.mark.parametrize("ip", ["127.0.0.1", "172.18.0.1", "10.0.0.5", "192.168.1.42", "bad"])
@@ -103,3 +106,55 @@ async def test_public_ip_falls_back_to_country_centroid_and_degrades_on_error():
         down = await resolve_viewer_location("80.10.10.2", _MemCache(), _settings())
 
     assert down.source == "local" and down.coords is None
+
+
+async def test_private_caller_starts_from_the_deployments_egress_ip():
+    cache = _MemCache()
+    settings = _settings(egress=True)
+    with respx.mock(base_url="https://stat.ripe.net/data") as mock:
+        mine = mock.get("/whats-my-ip/data.json").mock(
+            return_value=httpx.Response(200, json={"data": {"ip": "83.40.10.1"}})
+        )
+        geo = mock.get("/maxmind-geo-lite/data.json").mock(
+            return_value=httpx.Response(
+                200,
+                json={
+                    "data": {
+                        "located_resources": [
+                            {
+                                "locations": [
+                                    {
+                                        "country": "ES",
+                                        "city": "Lleida",
+                                        "latitude": 41.617,
+                                        "longitude": 0.62,
+                                        "covered_percentage": 100,
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                },
+            )
+        )
+        first = await resolve_viewer_location("172.18.0.1", cache, settings)
+        second = await resolve_viewer_location("192.168.1.42", cache, settings)
+
+    assert mine.call_count == 1 and geo.call_count == 1
+    assert first == second
+    assert first.source == "network" and first.city == "Lleida"
+    assert first.approximate is True and first.coords == (0.62, 41.617)
+    assert all(
+        "83.40.10.1" not in str(v) or k == "analytics:viewer:egress"
+        for k, v in cache._store.items()
+    )
+
+
+async def test_egress_lookup_failure_degrades_to_local():
+    cache = _MemCache()
+    settings = _settings(egress=True)
+    with respx.mock(base_url="https://stat.ripe.net/data") as mock:
+        mock.get("/whats-my-ip/data.json").mock(return_value=httpx.Response(503))
+        loc = await resolve_viewer_location("10.0.0.5", cache, settings)
+    assert loc.source == "local" and loc.coords is None
+    assert cache._store == {}

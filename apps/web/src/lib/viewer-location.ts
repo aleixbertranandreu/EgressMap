@@ -51,9 +51,13 @@ function timezoneFallback(): { coords: [number, number]; label: string } {
  * 2. On localhost/Docker (private IP), uses browser geolocation silently if already granted,
  *    otherwise falls back to an honest time-zone approximation with an optional opt-in trigger.
  */
+const ASKED_KEY = "egressmap_location_asked";
+
 export function useDeviceLocation(): {
   viewer: ResolvedViewer | null;
   requestExactLocation: () => void;
+  /** Ask for the browser location the first time a site is traced, never again after that. */
+  askOnce: () => void;
 } {
   const apiViewer = useViewerLocation().data;
   const [browserCoords, setBrowserCoords] = useState<[number, number] | null>(null);
@@ -75,9 +79,19 @@ export function useDeviceLocation(): {
     );
   }, []);
 
-  // Only read browser geolocation automatically if permission was ALREADY granted (never pop up).
+  const askOnce = useCallback(() => {
+    if (browserCoords || permissionDenied) return;
+    try {
+      if (window.localStorage.getItem(ASKED_KEY)) return;
+      window.localStorage.setItem(ASKED_KEY, "1");
+    } catch {
+      return;
+    }
+    fetchBrowserCoords();
+  }, [browserCoords, permissionDenied, fetchBrowserCoords]);
+
+  // Read browser geolocation on load only if permission was already granted (never pop up here).
   useEffect(() => {
-    if (apiViewer?.coords) return;
     if (typeof navigator === "undefined" || !("permissions" in navigator)) return;
     let active = true;
     void navigator.permissions
@@ -96,17 +110,18 @@ export function useDeviceLocation(): {
     return () => {
       active = false;
     };
-  }, [apiViewer?.coords, fetchBrowserCoords]);
+  }, [fetchBrowserCoords]);
 
   if (browserCoords) {
     return {
       viewer: {
         coords: browserCoords,
-        label: "Your device (browser location)",
+        label: "Browser location",
         approximate: false,
         canRequestExact: false,
       },
       requestExactLocation: fetchBrowserCoords,
+      askOnce,
     };
   }
 
@@ -115,16 +130,19 @@ export function useDeviceLocation(): {
     return {
       viewer: {
         coords: apiViewer.coords,
-        label: place ? `${place}${apiViewer.approximate ? " (approx.)" : ""}` : "Your device",
+        label: place
+          ? `${place}${apiViewer.source === "network" ? ", your network" : apiViewer.approximate ? " (approx.)" : ""}`
+          : "Your device",
         approximate: apiViewer.approximate,
-        canRequestExact: false,
+        canRequestExact: !permissionDenied,
       },
       requestExactLocation: fetchBrowserCoords,
+      askOnce,
     };
   }
 
   if (!apiViewer) {
-    return { viewer: null, requestExactLocation: fetchBrowserCoords };
+    return { viewer: null, requestExactLocation: fetchBrowserCoords, askOnce };
   }
 
   const fb = timezoneFallback();
@@ -136,5 +154,6 @@ export function useDeviceLocation(): {
       canRequestExact: !permissionDenied,
     },
     requestExactLocation: fetchBrowserCoords,
+    askOnce,
   };
 }

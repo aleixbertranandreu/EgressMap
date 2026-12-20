@@ -182,6 +182,23 @@ export class ApiRequestError extends Error {
 }
 
 export async function fetchApiJson<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await requestApi(path, init);
+  if (res.status === 204) return undefined as T;
+  return (await res.json()) as T;
+}
+
+/** A paginated list plus the `X-Total-Count` header the API sends with it. */
+export async function fetchApiPage<T>(
+  path: string,
+  init?: RequestInit,
+): Promise<{ items: T[]; total: number }> {
+  const res = await requestApi(path, init);
+  const items = (await res.json()) as T[];
+  const header = res.headers.get("X-Total-Count");
+  return { items, total: header ? Number(header) : items.length };
+}
+
+async function requestApi(path: string, init?: RequestInit): Promise<Response> {
   const runRequest = async (token: string | null) => {
     const headers = new Headers(init?.headers);
     headers.set("Accept", "application/json");
@@ -218,5 +235,5 @@ export async function fetchApiJson<T>(path: string, init?: RequestInit): Promise
   if (!res.ok) {
     throw await ApiRequestError.from(res, path);
   }
-  return (await res.json()) as T;
+  return res;
 }

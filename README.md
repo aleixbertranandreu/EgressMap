@@ -61,7 +61,7 @@ Port clash with another project? `make setup` already picks free ports when it c
 ```mermaid
 flowchart TB
     subgraph Browser
-      W["Next.js 16<br/>MapLibre globe · deck.gl · Recharts"]
+      W["Next.js 16<br/>MapLibre globe · deck.gl · hand-built SVG Atlas"]
     end
 
     subgraph public_net["public network"]

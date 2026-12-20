@@ -126,7 +126,7 @@ export interface DataStatus {
 }
 
 export interface ViewerLocation {
-  source: "ip" | "local";
+  source: "ip" | "network" | "local";
   city: string | null;
   country: string | null;
   coords: [number, number] | null;
@@ -168,6 +168,32 @@ export interface AnycastGapPoint {
 
 export interface AnycastGap extends DataMeta {
   points: AnycastGapPoint[];
+}
+
+export interface ConcentrationEntry {
+  key: string;
+  label: string;
+  /** ISO-2 of the legal parent; null when GLEIF did not confirm the owner. */
+  country: string | null;
+  eu: boolean | null;
+  confirmed: boolean;
+  /** Monitored sites that contact this operator. */
+  domains: number;
+  requests: number;
+  sharePct: number;
+}
+
+export interface Concentration extends DataMeta {
+  phase: ScanPhase;
+  scannedDomains: number;
+  totalRequests: number;
+  confirmedRequests: number;
+  top3SharePct: number;
+  euSharePct: number;
+  nonEuSharePct: number;
+  unconfirmedSharePct: number;
+  operators: ConcentrationEntry[];
+  countries: ConcentrationEntry[];
 }
 
 export interface TrendPoint {
@@ -230,6 +256,28 @@ export interface UserRecord {
   active: boolean;
 }
 
+/** One stored probe observation with its RIPEstat and GLEIF joins (admin raw-data view). */
+export interface RawObservation {
+  domain: string;
+  scanDate: string;
+  phase: ScanPhase;
+  host: string;
+  ip: string;
+  asn: number | null;
+  asnHolder: string | null;
+  physicalCountry: string | null;
+  physicalCity: string | null;
+  geoSource: string | null;
+  rttMs: number | null;
+  requests: number;
+  cookiesSet: number;
+  lei: string | null;
+  legalParent: string | null;
+  parentCountry: string | null;
+  gleifMatch: string | null;
+  scannedAt: string;
+}
+
 export interface QuantumJobResult {
   jobId: string;
   status: "queued" | "running" | "done" | "failed";
@@ -258,4 +306,20 @@ export interface ScanQuota {
   limit: number | null;
   remaining: number | null;
   resetsInSeconds: number | null;
+}
+
+/** Requests from one site-origin city to one server city, summed over every monitored site. */
+export interface FlowEdge {
+  sourceCoords: [number, number];
+  targetCoords: [number, number];
+  category: SovereigntyCategory;
+  requests: number;
+  domains: number;
+}
+
+export interface Flows extends DataMeta {
+  phase: ScanPhase;
+  scannedDomains: number;
+  connections: number;
+  edges: FlowEdge[];
 }
