@@ -397,23 +397,19 @@ export function OrbitWorkspace({
         )}
       </div>
 
-      {/* Bottom-right on the landing view: what the faint flows are, and where the camera is. */}
+      {/* Bottom-right on the landing view: ambient flow summary. */}
       <div
         className={cn(
-          "pointer-events-none fixed right-6 bottom-4 z-20 hidden flex-col items-end gap-1 font-mono text-[11px] tabular-nums transition-opacity duration-300 sm:flex",
+          "pointer-events-none fixed right-6 bottom-4 z-20 hidden font-mono text-[11px] tabular-nums transition-opacity duration-300 sm:flex",
           isDay ? "text-[#4f545e]" : "text-white/55",
           panelMode === "collapsed" && !ws.activeDomain ? "opacity-100" : "opacity-0",
         )}
       >
         {flows.data ? (
           <span>
-            {flows.data.connections} connections before consent, from {flows.data.scannedDomains}{" "}
-            sites
+            {flows.data.scannedDomains} sites · {flows.data.connections} flows
           </span>
         ) : null}
-        <span ref={coordsElRef} aria-hidden="true">
-          {formatCoord(LANDING_CENTER[1], "N", "S")} {formatCoord(LANDING_CENTER[0], "E", "W")}
-        </span>
       </div>
 
       {/* Landing search. Once a site is traced only the search stays, so the trace is visible. */}
@@ -431,12 +427,9 @@ export function OrbitWorkspace({
               showSuggestions ? "opacity-0" : "opacity-100",
             )}
           >
-            <p className={cn("text-xs font-medium", isDay ? "text-[#4c515c]" : "text-white/60")}>
-              European web data observatory
-            </p>
             <h1
               className={cn(
-                "mt-2 font-sans text-[clamp(1.85rem,3.8vw,2.75rem)] leading-[1.08] font-medium tracking-[-0.035em]",
+                "font-sans text-[clamp(1.85rem,3.8vw,2.75rem)] leading-[1.08] font-medium tracking-[-0.035em]",
                 isDay ? "text-[#141413]" : "text-white",
               )}
             >
@@ -444,12 +437,11 @@ export function OrbitWorkspace({
             </h1>
             <p
               className={cn(
-                "mt-2.5 max-w-[490px] text-[13px] leading-relaxed",
+                "mt-2 max-w-[440px] text-[13px] leading-relaxed",
                 isDay ? "text-[#383c44]" : "text-white/70",
               )}
             >
-              Physical server location via RIPEstat and edge PoP headers. Corporate parent via
-              GLEIF. Measured before consent and after Reject all.
+              Where every server sits, who owns it, and what stays after Reject all.
             </p>
           </div>
         )}

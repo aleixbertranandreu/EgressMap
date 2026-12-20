@@ -13,7 +13,7 @@ from app.grpc.errors import status_of
 from app.logging import configure_logging, get_logger
 from app.middleware import RequestContextMiddleware
 from app.repositories import users as users_repo
-from app.routers import admin, analytics, auth, etl, health, users
+from app.routers import admin, analytics, auth, etl, health, quantum, users
 from app.security import hash_password
 from app.usage import UsageSink
 
@@ -125,6 +125,7 @@ def create_app() -> FastAPI:
     app.include_router(analytics.router)
     app.include_router(etl.router)
     app.include_router(admin.router)
+    app.include_router(quantum.router)
     return app
 
 

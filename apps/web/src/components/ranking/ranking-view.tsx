@@ -151,9 +151,8 @@ export function RankingView() {
         <div>
           <h1 className="text-[22px] font-semibold tracking-[-0.03em] text-ink">Ranking</h1>
           <p className="mt-1 text-[13px] text-muted">
-            <span className="font-mono text-ink tabular-nums">{ranked.length}</span> European sites,
-            scored by where their visitors&rsquo; data goes. Open a site to see where, and who
-            receives it.
+            <span className="font-mono text-ink tabular-nums">{ranked.length}</span> European sites
+            scored by where your data goes.
           </p>
         </div>
         <div className="flex flex-col gap-1 text-[11.5px] text-muted sm:items-end">
@@ -211,14 +210,14 @@ export function RankingView() {
       </div>
 
       <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1 text-[11px] text-muted">
-        <span className="font-medium text-body">Share in the EU:</span>
+        <span className="font-medium text-body">In the EU:</span>
         <span className="inline-flex items-center gap-1.5">
           <span aria-hidden="true" className="h-[3px] w-3 rounded-[1px] bg-cobalt-ink/60" />
-          servers, where they physically are (RIPEstat)
+          servers
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span aria-hidden="true" className="h-[3px] w-3 rounded-[1px] bg-eu-ink" />
-          owners, the companies behind them (GLEIF)
+          owners
         </span>
       </div>
 

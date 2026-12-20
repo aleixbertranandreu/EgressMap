@@ -24,6 +24,7 @@ export function TopNav() {
   const links = [
     { href: "/", label: "Orbit", active: onOrbit },
     { href: "/ranking", label: "Ranking", active: pathname.startsWith("/ranking") },
+    { href: "/quantum", label: "Quantum", active: pathname.startsWith("/quantum") },
     ...(session?.role === "admin"
       ? [{ href: "/admin", label: "Admin", active: pathname.startsWith("/admin") }]
       : []),

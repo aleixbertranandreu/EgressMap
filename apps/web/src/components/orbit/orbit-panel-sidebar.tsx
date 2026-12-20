@@ -180,9 +180,8 @@ export function OrbitPanelSidebar({
               <div>
                 <h3 className="text-sm font-semibold text-ink">Not measured yet</h3>
                 <p className="mt-1 leading-relaxed text-muted">
-                  A live scan opens the site in an isolated browser, records every connection before
-                  the cookie banner is answered and after Reject all, then locates and identifies
-                  each server. The globe draws them as they are stored.
+                  Run a live scan to see every server and company this site contacts before and
+                  after Reject all.
                 </p>
               </div>
               {scan.running || scan.log.length > 0 ? <ScanLog scan={scan} /> : null}
