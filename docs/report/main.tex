@@ -1,0 +1,700 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\usepackage{subcaption}
+\usepackage{textcomp}
+\usepackage{needspace}
+\usepackage[hidelinks]{hyperref}
+
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,shapes.multipart,fit,calc,backgrounds,decorations.pathreplacing}
+\pgfplotsset{compat=1.18}
+
+% Colours used only inside diagrams and listings
+\definecolor{udl}{HTML}{7A003C}
+\definecolor{slate}{HTML}{1E293B}
+\definecolor{sky}{HTML}{0284C7}
+\definecolor{violet}{HTML}{7C3AED}
+\definecolor{teal}{HTML}{0D9488}
+\definecolor{emerald}{HTML}{059669}
+\definecolor{amber}{HTML}{D97706}
+\definecolor{rose}{HTML}{E11D48}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{codeborder}{HTML}{CBD5E1}
+
+\setlist[itemize]{leftmargin=1.5em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+\setlength{\parskip}{5pt}
+\setlength{\parindent}{0pt}
+
+\lstset{
+  basicstyle=\ttfamily\scriptsize,
+  backgroundcolor=\color{codebg},
+  frame=single,
+  rulecolor=\color{codeborder},
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  xleftmargin=4pt,
+  xrightmargin=4pt,
+  aboveskip=6pt,
+  belowskip=6pt
+}
+
+\newcommand{\shot}[3]{%
+\begin{figure}[H]\centering\includegraphics[width=#1\textwidth]{img/#2}\caption{#3}\end{figure}}
+
+\begin{document}
+
+% ======================== COVER PAGE (UdL template) ========================
+\begin{titlepage}
+\thispagestyle{empty}
+\centering
+\vspace*{1.6cm}
+\includegraphics[width=0.40\textwidth]{img/udl_logo.png}\\[1.4cm]
+
+{\LARGE EgressMap: Where Europe's Web Data Travels \par}
+\vspace{0.9cm}
+{\Large Project 02 Report: Web Services \par}
+\vspace{0.9cm}
+{\large Subject: \textit{Distributed Computing} \par}
+\vspace{0.9cm}
+{\large Aleix Bertran Andreu \\ Bru Pall\`as Vargues \par}
+\vspace{0.8cm}
+{\large December 2026 \par}
+\vspace{1.2cm}
+{\small\ttfamily github.com/aleixbertranandreu/EgressMap \par}
+\vspace{0.2cm}
+{\small\ttfamily egressmap.aleixbertran.work \par}
+\vfill
+\end{titlepage}
+
+% ======================== ABSTRACT ========================
+\thispagestyle{empty}
+\section*{Abstract}
+
+EgressMap answers a question that a privacy policy never does: when you open a European website, \emph{where does your data physically go, which company legally receives it, and what keeps flowing after you click ``Reject all''?}
+
+The platform opens each site in a real, sandboxed Chromium twice: once without consent and once after refusing it through the site's own cookie banner. It records every server the page talks to, places each one with the \textbf{RIPEstat} Data API (network, operator, city, round-trip time) and resolves the company that legally controls it with the \textbf{GLEIF} Legal Entity Identifier API. Crossing the two sources gives the platform's central finding, which neither source can give alone: across the 60 sites we scanned, \textbf{94\,\% of a site's servers sit in the EU, but only 14\,\% belong to European companies}, and 28 of the 30 sites whose banner could be refused keep sending data to third parties after ``Reject all''.
+
+Main functionalities:
+\begin{itemize}
+  \item \textbf{Orbit}: a 3D globe where tracing a site draws every connection as an arc, from the visitor's own location to the servers and, on demand, to the owner's headquarters.
+  \item \textbf{Live scan} of any public URL, streamed stage by stage, with a 0--100 score and an S--F grade built from three pillars: own infrastructure, third parties and consent.
+  \item \textbf{Ranking} of all monitored sites with search, filters and a location-versus-ownership comparison.
+  \item \textbf{Secured REST API} with JWT access and single-use refresh tokens, roles, more than five cross-source analytics endpoints, OpenAPI documentation and one error format.
+  \item \textbf{Admin dashboard}: health of every dependency, ETL runs with live progress, raw stored data, user management and usage statistics.
+  \item \textbf{Resilience}: retries, circuit breakers and stale-data serving around the public APIs; the platform keeps answering when its ingestion service is down.
+  \item \textbf{Optional modules}: an internal gRPC ingestion service (Module E) and a QAOA Max-Cut job service (Module F).
+  \item \textbf{A formally verified core}: the anti-SSRF guard and the scoring functions are also written in Rattle and proved with 24 machine-checked theorems.
+\end{itemize}
+
+The system runs from a clean clone with \texttt{make up} and is deployed at \textbf{\url{https://egressmap.aleixbertran.work}}.
+
+\newpage
+\thispagestyle{empty}
+\tableofcontents
+\newpage
+\setcounter{page}{1}
+\pagestyle{plain}
+
+% ======================== 1 ========================
+\section{Introduction}
+
+The statement of Project 2 asks for a platform that combines at least two public APIs, stores and analyses their data in a distributed database, exposes it through a secured REST API and a user interface, keeps working when its sources fail, and is measured under load. We wanted the combination of sources to produce something that neither source says on its own, and that a visitor understands in a few seconds.
+
+Web privacy gave us that. A server's IP address tells RIPEstat \emph{where} the machine is; the company behind the network tells GLEIF \emph{who} legally owns it. Content delivery networks put servers inside the EU, so ``hosted in Europe'' is true for almost every site; but the company that receives the data is often subject to US law (the CLOUD Act) no matter where the server is. We call this gap the \textbf{anycast illusion}, and measuring it requires exactly the cross-source join the project asks for. A third source, a real browser, adds what users actually experience: which companies receive data before consent, and which keep receiving it after refusal.
+
+We designed EgressMap as if it were a real product from the first day: a monorepo with three services, typed contracts between them, continuous integration, and one rule book (\texttt{AGENTS.md}) followed both by us and by the AI agents we used. The work was shared across the whole stack. Aleix built the first backend (ingestion, API, gRPC and the data model), resilience and load tests, the verified core, the quantum service and the deployment, and the final Orbit trace and Ranking pages. Bru built the visual identity and most of the interface (the globe, the day and night themes, the site report, the admin dashboard and the account pages), and rebuilt the scoring and geolocation engine: the three-pillar score, GDPR adequacy tiers, CDN point-of-presence detection, the speed-of-light RTT check and GLEIF headquarters. Work went through feature branches and pull requests into \texttt{development}, each reviewed by the other member, and \texttt{main} only receives verified releases.
+
+% ======================== 2 ========================
+\section{System architecture}
+
+\input{figs/fig_architecture}
+
+Figure~\ref{fig:architecture} shows the services. They all run from one \texttt{docker-compose.yml}:
+
+\begin{table}[H]
+\centering
+\footnotesize
+\renewcommand{\arraystretch}{1.18}
+\begin{tabularx}{\textwidth}{@{}p{2.3cm}p{3.6cm}X@{}}
+\toprule
+\textbf{Service} & \textbf{Technology} & \textbf{Role} \\
+\midrule
+\texttt{web} & Next.js 16.5, React 19, MapLibre GL 6 globe, deck.gl 9, Tailwind 4 & Orbit globe, live scan, ranking, report, quantum page, admin dashboard. Server-side rendering for public pages. \\
+\texttt{api} & FastAPI 0.165, Python 3.14, Pydantic 2, SQLAlchemy 2.1 async, structlog & Public REST gateway: authentication and roles, analytics, ETL proxy over gRPC with SSE, quantum jobs, health, usage metrics. \\
+\texttt{ingestion} & gRPC 1.86, Playwright 1.65, \texttt{@duckduckgo/autoconsent}, httpx & Internal service: the browser probe, the RIPEstat and GLEIF ETLs, the scheduler and the retry and breaker logic. No published port. \\
+\texttt{crdb-1..3} & CockroachDB 26.2, 3 nodes & Distributed SQL; every range is replicated three times with Raft. \\
+\texttt{valkey} & Valkey 9.2 & Cache for upstream lookups and analytics, refresh-token store, rate limits. \\
+\bottomrule
+\end{tabularx}
+\caption{Services and their roles.}
+\end{table}
+
+\subsection{Design decisions and discarded alternatives}
+
+\begin{table}[H]
+\centering
+\footnotesize
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{@{}p{3.0cm}XX@{}}
+\toprule
+\textbf{Decision} & \textbf{Why} & \textbf{Discarded alternative} \\
+\midrule
+Measure with a real browser & Only a browser executes the page's scripts and consent manager; static crawling misses most trackers. & Reading HTML or third-party tracker lists: misses dynamic requests, and lists such as Tracker Radar are non-commercial. \\
+Split ingestion into a gRPC service & Chromium and rate-limited ETLs are heavy and fail differently from the API; the split isolates them and gives a typed contract and streaming. & One FastAPI process: simpler, but one browser crash or slow upstream would hit every user request. \\
+CockroachDB, three nodes & Distributed SQL with automatic replication; PostgreSQL wire protocol, so SQLAlchemy and Alembic work unchanged. & PostgreSQL with a replica (manual failover) or a document store (we need joins across sources). \\
+Valkey & Open-source, Redis-compatible; holds the cache, single-use refresh tokens and rate limits. & Redis under its current licence; an in-process cache (lost on restart, not shared by services). \\
+Score on read, cache the result & Changing the formula never requires rescanning; the cache brings reads from 3.4\,s to 56\,ms at p95 (Section~\ref{sec:load}). & Storing scores at scan time: faster misses but stale scores whenever the formula changes. \\
+One Next.js app & Public pages need server rendering; the globe and the admin need rich client state. & Separate static site and admin SPA: two builds, two deployments. \\
+Single-use refresh tokens in Valkey & Rotation detects reuse; deleting a user revokes every session at once. & Long-lived access tokens: simpler, but no revocation. \\
+\bottomrule
+\end{tabularx}
+\caption{Main design decisions.}
+\end{table}
+
+% ======================== 3 ========================
+\section{Public APIs and ingestion}
+
+\subsection{The sources}
+
+\begin{table}[H]
+\centering
+\footnotesize
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{@{}p{2.1cm}XXX@{}}
+\toprule
+ & \textbf{RIPEstat Data API} (RIPE NCC) & \textbf{GLEIF LEI API} & \textbf{Scanned websites} \\
+\midrule
+What we use & \texttt{network-info}, \texttt{as-overview}, \texttt{maxmind-geo-lite}, \texttt{rir-geo}: ASN, holder, country and city of each IP. & LEI records and Level 2 relationships: legal entity, direct and ultimate parent, their country and city. & Every request, IP, cookie and initiator, before consent and after ``Reject all''. \\
+Key & None; we identify ourselves with \texttt{sourceapp=egressmap-udl}. & None. & -- \\
+Limits & Fewer than 6 concurrent requests per client. We use at most 5. & 60 requests per minute. We use at most 50. & Our own: 2 pages at a time, 25\,s navigation timeout. \\
+Terms & RIPE NCC terms of use; we store only derived per-IP facts, not bulk data. & CC0: storing and redistributing is allowed. & We store hosts, IPs and counts, never page content. \\
+\bottomrule
+\end{tabularx}
+\caption{Data sources, their limits and how we respect them.}
+\end{table}
+
+These limits set the ingestion frequency. A watchlist run scans 65 sites and resolves a few thousand IP observations; with five concurrent RIPEstat calls and a 24-hour IP cache (7 days for ASNs) a full run takes minutes, so we rescan every \textbf{6 hours}. GLEIF only needs to resolve owners that are new since the last run; with a 30-day cache (7 days for misses) and 50 calls per minute, one run every \textbf{12 hours} is enough. Both intervals are environment variables, and on first start the platform runs both ETLs once so a fresh clone fills itself.
+
+\subsection{The ingestion pipeline}
+
+\input{figs/fig_scan}
+
+Each step of Figure~\ref{fig:scan} meets the A2 requirements:
+
+\begin{itemize}
+  \item \textbf{Normalised and cleaned.} Hosts are lower-cased and grouped per site, phase and IP; holder names are normalised into a key that joins RIPEstat networks to GLEIF entities.
+  \item \textbf{Idempotent.} A scan is keyed by \emph{(site, day)}, and an ETL run by a request key; running the same ETL twice on the same day updates the same rows. \texttt{StartRun} with a known key returns the existing run.
+  \item \textbf{Rate limits respected} with a semaphore for RIPEstat and a token bucket for GLEIF, plus Valkey caches.
+  \item \textbf{Only the relevant data is stored:} per IP, its ASN, location, round-trip time, requests and cookies; per owner, its LEI, parent and country.
+  \item \textbf{Every run is logged} in \texttt{etl\_runs} (start, end, fetched, stored, errors) and streamed live to the admin.
+  \item \textbf{Asynchronous}: the scheduler runs inside the ingestion service, never in the API's request path.
+\end{itemize}
+
+\textbf{Making the browser safe and honest.} A scanned page is hostile input. Chromium runs unprivileged, and every URL and sub-request is checked by an anti-SSRF guard so a page can never make us reach loopback, private ranges, CGNAT or cloud metadata (also through IPv4-mapped IPv6). The consent banner is refused with DuckDuckGo's open-source \texttt{autoconsent} engine (MPL-2.0, used unmodified). If the site reloads itself after the refusal, the probe waits for that navigation instead of failing. Geolocation of anycast addresses is checked against physics: an IP that answers in under 50\,ms from Europe cannot be in the United States, so such contradictions are flagged instead of trusted.
+
+% ======================== 4 ========================
+\section{Data model, aggregation and formulas}
+
+\input{figs/fig_er}
+
+\subsection{Classification}
+
+Each located connection is classified by crossing its two facts:
+
+\begin{table}[H]
+\centering
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}lp{3.2cm}X@{}}
+\toprule
+\textbf{Category} & \textbf{Server (RIPEstat)} & \textbf{Legal owner (GLEIF)} \\
+\midrule
+\texttt{EU\_SOVEREIGN} & in the EEA & confirmed in the EEA \\
+\texttt{EU\_EDGE\_US\_PARENT} (anycast illusion) & in the EEA & confirmed outside the EEA \\
+\texttt{EU\_EDGE\_UNCONFIRMED} & in the EEA & not resolved: no claim is made \\
+\texttt{NON\_EU\_DIRECT} & outside the EEA & any \\
+\bottomrule
+\end{tabularx}
+\caption{Location $\times$ ownership categories.}
+\end{table}
+
+\subsection{The score}
+
+\input{figs/fig_score}
+
+\begin{table}[H]
+\centering
+\footnotesize
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+\textbf{Server in} & \textbf{EEA owner} & \textbf{Adequate owner} & \textbf{CDN} & \textbf{Tracker} & \textbf{Other} \\
+\midrule
+EEA & 1.00 & 0.88 & 0.62 & 0.35 & 0.50 \\
+GDPR-adequate country & 0.85 & 0.85 & 0.65 & 0.40 & 0.55 \\
+United States & \multicolumn{2}{c}{first party: 0.55 if coherent, 0.20 if not} & 0.42 & 0.10 & 0.25 \\
+Other third country & \multicolumn{2}{c}{first party: 0.40 if coherent, 0.10 if not} & 0.25 & 0.00 & 0.12 \\
+\bottomrule
+\end{tabular}
+\caption{Endpoint score $e$ (main cases). An EEA server whose owner is unknown scores 0.78: we do not punish what we cannot prove.}
+\label{tab:endpoint}
+\end{table}
+
+Third parties are folded per legal operator $o$, so a company with fifty hosts counts once, and weighted by the riskiest role it plays ($w$ = 1.6 for trackers, 1.0 for generic and first-party services, 0.7 for CDNs and public bodies):
+\[
+T = \frac{\sum_o w_o\,\bar e_o}{\sum_o w_o}, \qquad
+\text{score} = \operatorname{round}\big(100\,(0.35\,I + 0.40\,T + 0.25\,C)\big)
+\]
+where $I$ is the same mean over the site's own servers and $C$ is the consent pillar:
+\[
+C = \operatorname{clamp}_{[0,1]}\big(1 - 0.12\,n_{\text{pre}} - 0.05\,n_{\text{cdn}} - 0.18\,n_{\text{generic}} - 0.28\,n_{\text{trackers}}\big)
+\]
+with $n_{\text{pre}}$ the third parties that set cookies (and the site's own tracking hosts) before consent, and the other three counts the services that still receive data after a successful ``Reject all''. A failed banner, or none, while trackers are active costs 0.15. When a site has no located third parties, $I$ takes 75\,\% of the weight. Grades: S\,$\ge$\,95, A\,$\ge$\,85, B\,$\ge$\,70, C\,$\ge$\,55, D\,$\ge$\,35, otherwise F.
+
+\textbf{Aggregates.} The cross-source endpoints compute, over located endpoints, the share physically in the EU, the share legally owned in the EU, and the four category shares, per site, per sector and per day. The anycast gap is the difference between the first two. Every response carries its data age, a \texttt{stale} flag and the list of sources that were incomplete, so the interface never hides a gap.
+
+% ======================== 5 ========================
+\section{REST API}
+
+All endpoints are documented with OpenAPI at \texttt{/docs}, with example requests and responses. Errors share one shape, with a stable code and the request identifier that also appears in the logs:
+
+\begin{lstlisting}
+{"error": {"code": "NOT_SCANNED", "message": "nope.invalid has not been scanned yet.",
+           "request_id": "req_d071b347fe5844f69b27", "details": null}}
+\end{lstlisting}
+
+{\footnotesize
+\begin{longtable}{@{}p{2.0cm}p{5.4cm}p{1.5cm}p{6.0cm}@{}}
+\toprule
+\textbf{Method} & \textbf{Path} & \textbf{Access} & \textbf{Purpose} \\
+\midrule
+\endhead
+GET & \texttt{/health} & public & Database, cache, ingestion and each source with its circuit state \\
+POST & \texttt{/auth/register}, \texttt{/auth/login} & public & Create an account (role \texttt{user}); sign in \\
+POST & \texttt{/auth/refresh}, \texttt{/auth/logout} & token & Rotate the single-use refresh token; revoke it \\
+GET, PUT,\newline DELETE & \texttt{/users/\{id\}} & owner, admin & Read, update e-mail or password, soft delete \\
+GET/POST & \texttt{/users} & admin & List (paginated, filter by role), create \\
+PUT & \texttt{/users/\{id\}/role} & admin & Change role; revokes the user's sessions \\
+GET & \texttt{/analytics/summary} & public & \textbf{Cross-source}: global sovereignty figures and freshness \\
+GET & \texttt{/analytics/domains} & public & \textbf{Cross-source}: ranking, filter by sector, score, dates \\
+GET & \texttt{/analytics/domains/\{d\}/map} & public & \textbf{Cross-source}: one site's score breakdown and every located connection \\
+GET & \texttt{/analytics/correlation/} \texttt{anycast-gap} & public & \textbf{Cross-source}: physical vs legal EU share per sector \\
+GET & \texttt{/analytics/concentration} & public & \textbf{Cross-source}: traffic by legal operator and jurisdiction \\
+GET & \texttt{/analytics/flows}, \texttt{/trends}, \texttt{/viewer} & public & Globe overview edges, daily averages, visitor's approximate location \\
+POST & \texttt{/analytics/scan} & guest, user & Scan one URL now (one free scan per IP and day for guests) \\
+POST & \texttt{/etl/\{source\}/run} & admin & Start an ETL through gRPC \\
+GET & \texttt{/etl/runs/\{id\}}, \texttt{/stream} & admin & Run state; live progress as server-sent events \\
+GET & \texttt{/admin/usage}, \texttt{/admin/raw/} \texttt{observations} & admin & Usage per endpoint and user; raw stored data \\
+POST/GET & \texttt{/quantum/jobs}, \texttt{/quantum/jobs/\{id\}} & admin / public & Submit a QAOA job (202); read its result \\
+\bottomrule
+\caption{Endpoints (30 operations). Five analytics endpoints cross RIPEstat and GLEIF.}
+\end{longtable}
+}
+
+\subsection{Authentication flow}
+
+\input{figs/fig_auth}
+
+Passwords are hashed with Argon2id (\texttt{pwdlib}); a failed login returns the same 401 whether the e-mail exists or not. Access tokens last 15 minutes and carry the role; refresh tokens last 7 days and can be used once.
+
+\subsection{Sample requests}
+
+\begin{lstlisting}
+$ curl -s https://egressmap-api.tail25f9c5.ts.net/analytics/summary
+{"stale": false, "dataAgeSeconds": 5404, "incompleteSources": ["gleif", "ripestat"],
+ "sources": ["probe", "ripestat", "gleif"], "totalDomains": 65, "scannedDomains": 64,
+ "avgScore": 58, "euSovereignPct": 14, "anycastIllusionPct": 78,
+ "euEdgeUnconfirmedPct": 2, "nonEuDirectPct": 6}
+
+$ curl -s ".../analytics/domains?sector=Media&limit=1"
+[{"domain": "heise.de", "sector": "Media", "score": 75, "grade": "B",
+  "preConsentThirdParties": 3, "postRejectPersisting": 3, "physicalEuPct": 67,
+  "legalEuPct": 33, "cloudActExposed": true, "cmpName": "sourcepoint-top",
+  "rejectOutcome": "clicked", "lastScannedAt": "2026-12-20T10:19:04.862485Z"}]
+
+$ curl -s -X POST .../auth/login -H 'content-type: application/json' \
+       -d '{"email": "x@y.z", "password": "wrongpass1"}'          # HTTP 401
+{"error": {"code": "INVALID_CREDENTIALS", "message": "Invalid email or password.", ...}}
+\end{lstlisting}
+
+% ======================== 6 ========================
+\section{Module E: internal gRPC service}
+
+\input{figs/fig_grpc}
+
+\texttt{proto/ingestion.proto} is the only contract between the two services; the stubs are generated (\texttt{make proto}) and never edited, and Buf lints the file in CI. Every call carries the shared secret from an environment variable and a 5-second deadline. Errors are translated in one module (\texttt{services/api/app/grpc/errors.py}):
+
+\begin{table}[H]
+\centering
+\footnotesize
+\begin{tabular}{@{}llll@{}}
+\toprule
+\textbf{gRPC status} & \textbf{HTTP} & \textbf{Error code} & \textbf{When} \\
+\midrule
+\texttt{INVALID\_ARGUMENT} & 400 & \texttt{INVALID\_INGESTION\_REQUEST} & Unknown source, bad or SSRF-blocked URL \\
+\texttt{NOT\_FOUND} & 404 & \texttt{RUN\_NOT\_FOUND} & Unknown run \\
+\texttt{ALREADY\_EXISTS} & 409 & \texttt{RUN\_CONFLICT} & Conflicting state \\
+\texttt{RESOURCE\_EXHAUSTED} & 429 & \texttt{UPSTREAM\_RATE\_LIMITED} & Rate or concurrency limit \\
+\texttt{UNAUTHENTICATED} & 502 & \texttt{INTERNAL\_RPC\_AUTH\_ERROR} & Wrong secret (never shown to users) \\
+\texttt{UNAVAILABLE} & 503 & \texttt{INGESTION\_UNAVAILABLE} & Service down (the N1 scenario) \\
+\texttt{DEADLINE\_EXCEEDED} & 504 & \texttt{INGESTION\_TIMEOUT} & Deadline reached \\
+\bottomrule
+\end{tabular}
+\caption{The single gRPC-to-HTTP mapping.}
+\end{table}
+
+\subsection{Evaluation}
+
+\textbf{What the split gives us.} The browser and the ETLs live in their own process with their own resources and restarts, so a Chromium crash or a slow upstream never blocks a user request. The protobuf contract is typed and versioned; \texttt{WatchRun} gives a native server stream that we relay as SSE; and ingestion can be scaled or deployed separately.
+
+\textbf{What it costs.} One more process, one more network hop, and one more failure mode, which N1 exercises. We measured the hop by comparing a cached read that never calls ingestion with \texttt{/health}, which calls \texttt{HealthCheck} over gRPC:
+
+\begin{table}[H]
+\centering
+\footnotesize
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+\textbf{Path} & \textbf{Concurrency} & \textbf{Requests} & \textbf{p50 (ms)} & \textbf{p95 (ms)} \\
+\midrule
+\texttt{GET /analytics/summary} (no gRPC) & 1 & 100 & 9.5 & 43.6 \\
+\texttt{GET /health} (+ gRPC \texttt{HealthCheck}) & 1 & 100 & 26.8 & 53.4 \\
+\texttt{GET /analytics/summary} (no gRPC) & 20 & 200 & 91.3 & 215.6 \\
+\texttt{GET /health} (+ gRPC \texttt{HealthCheck}) & 20 & 200 & 150.4 & 213.0 \\
+\bottomrule
+\end{tabular}
+\caption{Cost of the internal hop. It adds about 13 to 17 ms at the median, part of which is the database and cache checks that \texttt{/health} also runs, and stays at 213 ms p95 with 20 concurrent callers.}
+\end{table}
+
+% ======================== 7 ========================
+\section{Resilience}
+
+\input{figs/fig_breaker}
+
+The strategy has three layers. \textbf{Around each source}: explicit timeouts, retries only for timeouts, 5xx and 429 (honouring \texttt{Retry-After}), and a circuit breaker. \textbf{Around the data}: every read is served from CockroachDB, so a source outage only delays fresh data; responses carry \texttt{dataAgeSeconds}, \texttt{stale} and \texttt{incompleteSources}. \textbf{Around the services}: the API treats ingestion as optional for reads, every gRPC call has a deadline, and \texttt{/health} reports each dependency separately.
+
+\textbf{Failure scenario.} We stopped the ingestion container under live traffic (Figure~\ref{fig:n1}):
+
+\input{figs/fig_n1}
+
+Reads continued with \texttt{200}; \texttt{/health} reported \texttt{degraded} with ingestion \texttt{down} and the database and cache healthy; starting an ETL returned a structured \texttt{503 INGESTION\_UNAVAILABLE} within the deadline, never a hanging request or a 500. After \texttt{docker compose start ingestion}, health returned to \texttt{healthy} in 4.95\,s without restarting the API or the web.
+
+% ======================== 8 ========================
+\section{Load test}
+\label{sec:load}
+
+\textbf{Method.} k6 v2.4 (\texttt{loadtests/k6\_suite.js}), only against our own API, never against RIPEstat, GLEIF or third-party sites. Two levels, 10 and 50 constant virtual users for 60\,s each, with 0.2\,s of think time, over the three heaviest analytics endpoints (\texttt{summary}, \texttt{anycast-gap} and the per-site map for five sites), with 59 measured sites in the database. The API ran as shipped: one uvicorn worker. Raw k6 summaries are in \texttt{loadtests/results/}.
+
+\textbf{Improvement.} Without cache, every request re-scores every site from CockroachDB in Python. We added a Valkey read-through cache for analytics (60\,s TTL, invalidated when a run followed from the UI finishes).
+
+\input{figs/fig_loadtest}
+
+\begin{table}[H]
+\centering
+\footnotesize
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+\textbf{Scenario} & \textbf{Users} & \textbf{Requests} & \textbf{req/s} & \textbf{p50 (ms)} & \textbf{p95 (ms)} & \textbf{Errors} \\
+\midrule
+Cache off & 10 & 1,449 & 23.9 & 387.3 & 562.9 & 0\,\% \\
+Valkey cache & 10 & 8,556 & 140.8 & 2.5 & 6.0 & 0\,\% \\
+Cache off & 50 & 1,542 & 24.1 & 2,028.7 & 3,353.3 & 0\,\% \\
+Valkey cache & 50 & 30,909 & 483.7 & 26.5 & 56.1 & 0\,\% \\
+\bottomrule
+\end{tabular}
+\caption{N2 results: 20$\times$ the throughput and 60$\times$ lower p95 at 50 users.}
+\end{table}
+
+Going from 10 to 50 users without cache adds only queueing (p50 from 0.4 to 2\,s): the work is CPU-bound Python in a single worker. The cost of the cache is that analytics can be up to 60\,s older than the database, which the response states. The limits of the test: k6 shared the 20-core workstation with the stack, and cached runs start warm. If load grew, the next steps are several API workers and storing each site's analysis when its scan finishes.
+
+% ======================== 9 ========================
+\section{Logging and observability}
+
+Every request is logged as one JSON line by \texttt{structlog}, with a \texttt{request\_id} that is also returned to the client in errors, the endpoint template, status, duration and user. Passwords and tokens are never logged. The same middleware records each request in \texttt{usage\_events}, which feeds the admin usage tab.
+
+\begin{lstlisting}
+{"method": "GET", "path": "/analytics/summary", "endpoint": "/analytics/summary",
+ "status_code": 200, "duration_ms": 62.41, "user_id": null, "event": "request",
+ "request_id": "req_fe007bc4f27f44bfbe60", "level": "info",
+ "timestamp": "2026-12-20T12:35:58.809712Z"}
+\end{lstlisting}
+
+\texttt{GET /health} answers per dependency, with latency and circuit state:
+
+\begin{lstlisting}
+{"status": "healthy", "services": [
+  {"name": "cockroachdb", "status": "healthy", "detail": "SELECT 1 ok", "latencyMs": 1.8},
+  {"name": "valkey", "status": "healthy", "detail": "PING ok", "latencyMs": 0.3},
+  {"name": "ingestion", "status": "healthy", "detail": "ok"},
+  {"name": "ripestat", "status": "healthy", "circuitState": "closed"},
+  {"name": "gleif", "status": "healthy", "circuitState": "closed"}]}
+\end{lstlisting}
+
+% ======================== 10 ========================
+\section{User and admin interfaces}
+
+\subsection{User interface (C1)}
+
+The home page is \textbf{Orbit}: a globe with the flows of every monitored site. Typing a site traces it: the camera flies to the origin, the first leg is drawn from the visitor's own location, and each connection appears as an arc coloured by category, with those that persist after ``Reject all'' as a second wave. The side panel holds the score, the pillars, the jurisdiction split and every connection, and a connection can be followed to its owner's headquarters.
+
+\shot{0.95}{orbit-trace-live.png}{Orbit tracing \texttt{elpais.com}, as served by the live deployment: 43/100 (D). The first leg starts at the visitor's location; red arcs leave the EU.}
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}{0.49\textwidth}\includegraphics[width=\textwidth]{img/live-scan.png}\caption{Live scan of a new URL, stage by stage.}\end{subfigure}
+\hfill
+\begin{subfigure}{0.49\textwidth}\includegraphics[width=\textwidth]{img/day-night.png}\caption{Night and day: clicking the Moon or the Sun switches theme.}\end{subfigure}
+\caption{Live scan and themes.}
+\end{figure}
+
+\shot{0.95}{ranking.png}{Ranking: summary, grade distribution that doubles as a filter, search, sector filter and, per site, EU location versus EU ownership.}
+
+\shot{0.95}{report.png}{Full report of one site: score, pillars, jurisdiction split, traffic by company and every connection by phase.}
+
+\shot{0.85}{mobile.png}{The same views at 390\,px: ranking, report as a bottom sheet, quantum, Orbit.}
+
+\subsection{Admin dashboard (C2)}
+
+The admin page shows the health of every dependency with live latency and circuit state, and four tabs.
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}{0.49\textwidth}\includegraphics[width=\textwidth]{img/admin-pipelines.png}\caption{Pipelines: run an ETL and watch \texttt{WatchRun} live.}\end{subfigure}
+\hfill
+\begin{subfigure}{0.49\textwidth}\includegraphics[width=\textwidth]{img/admin-raw.png}\caption{Raw data: stored observations joined to RIPEstat and GLEIF.}\end{subfigure}
+\\[6pt]
+\begin{subfigure}{0.49\textwidth}\includegraphics[width=\textwidth]{img/admin-users.png}\caption{Users: create, promote, demote, remove.}\end{subfigure}
+\hfill
+\begin{subfigure}{0.49\textwidth}\includegraphics[width=\textwidth]{img/admin-usage.png}\caption{Usage: requests, error rate and p95 per endpoint.}\end{subfigure}
+\caption{Admin dashboard.}
+\end{figure}
+
+% ======================== 11 ========================
+\section{A formally verified core}
+
+Two pieces of logic decide whether the platform is safe and fair: the anti-SSRF guard (a hostile page could otherwise make the probe reach our internal network or a cloud metadata service) and the scoring (it decides every public grade). Tests can only try examples; we wanted guarantees for \emph{every} input. We therefore rewrote both, plus the speed-of-light check, in \textbf{Rattle}, Anthropic's research language for verified systems code, and proved properties about them with its prover \textbf{AnTT}. The I/O-heavy parts (FastAPI, Playwright, gRPC, SQLAlchemy, Qiskit) stay in Python: only the pure, decisive logic moved.
+
+\input{figs/fig_rattle}
+
+\subsection{What was migrated}
+
+\begin{table}[H]
+\centering
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}p{4.6cm}p{3.7cm}X@{}}
+\toprule
+\textbf{Rattle function} & \textbf{Python original} & \textbf{Why it matters} \\
+\midrule
+\texttt{is\_public\_ipv4}, \texttt{is\_public\_ipv6}, \texttt{is\_allowed\_port} & \texttt{ingestion/app/}\newline\texttt{net/ssrf.py} & One wrong CIDR edge exposes loopback, RFC\,1918 or \texttt{169.254.169.254}, also through IPv4-mapped IPv6. \\
+\texttt{jurisdiction\_tier}, \texttt{endpoint\_score\_bp}, \texttt{consent\_pillar\_bp}, \texttt{combine\_pillars}, \texttt{grade\_code} & \texttt{api/app/domain/}\newline\texttt{regions.py}, \texttt{scoring.py} & Every public score and ranking; must stay in range and never reward trackers or pre-consent cookies. \\
+\texttt{is\_rtt\_contradicting\_country} & \texttt{ingestion/app/}\newline\texttt{probe/geo\_hints.py} & Flags the anycast illusion when a server answers too fast to be where it claims. \\
+\bottomrule
+\end{tabularx}
+\caption{The verified core (\texttt{libs/verified-core}).}
+\end{table}
+
+Every exported function is \texttt{\#[total]}: the compiler proves that it terminates, never panics and never overflows. Each one carries a contract: \texttt{ensures} states that the result equals a mathematical specification written in AnTT (\texttt{core/specs/Lib.antt}), and \texttt{requires} states what the caller must guarantee. Rattle's verified subset has no floating point, so scores are integer basis points (0 to 10{,}000) and round-trip times are hundredths of a millisecond; this also removes any rounding drift between runs. The score combination, exactly as compiled:
+
+\needspace{13\baselineskip}
+\begin{lstlisting}[literate={≤}{{$\le$}}1 {≡}{{$\equiv$}}1 {×}{{$\wedge$}}1 {ℕ}{{$\mathbb{N}$}}1 {→}{{$\to$}}1]
+pub fn combine_pillars(has_fp: bool, fp_bp: u32, has_tp: bool, tp_bp: u32,
+                       consent_bp: u32) -> u32
+    requires { (fp_bp ≤ 10000) × (tp_bp ≤ 10000) × (consent_bp ≤ 10000) }
+    ensures bound { result ≤ 100 }
+    ensures exact { result ≡ specs.combine_pillars has_fp fp_bp has_tp tp_bp consent_bp }
+{
+    if has_fp && has_tp { (35 * fp_bp + 40 * tp_bp + 25 * consent_bp + 5000) / 10000 }
+    else if has_fp      { (75 * fp_bp + 25 * consent_bp + 5000) / 10000 }
+    else if has_tp      { (75 * tp_bp + 25 * consent_bp + 5000) / 10000 }
+    else { 0 }
+}
+\end{lstlisting}
+
+On top of the contracts, 24 standalone theorems (\texttt{core/proofs/Lib.antt}) state the properties we care about as a product. AnTT discharges them automatically with \texttt{refl} or \texttt{grind}; for example, ``more pre-consent cookies never raise the consent pillar'', for any values of the other inputs:
+
+\begin{lstlisting}[literate={≤}{{$\le$}}1 {≡}{{$\equiv$}}1 {ℕ}{{$\mathbb{N}$}}1 {→}{{$\to$}}1]
+pub theorem_consent_more_cookies_never_helps :
+    (c1 c2 out pt tr cdn : ℕ) (ht : Bool) → c1 ≤ c2 →
+    consent_pillar_bp c2 out pt tr cdn ht ≤ consent_pillar_bp c1 out pt tr cdn ht
+theorem_consent_more_cookies_never_helps c1 c2 out pt tr cdn ht h = grind
+\end{lstlisting}
+
+\begin{table}[H]
+\centering
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}p{3.2cm}cX@{}}
+\toprule
+\textbf{Group} & \textbf{Theorems} & \textbf{What is guaranteed for every input} \\
+\midrule
+Anti-SSRF, IPv4 & 7 & \texttt{0/8}, loopback, the three RFC\,1918 ranges, link-local and cloud metadata, CGNAT, multicast and reserved space are never public. \\
+Anti-SSRF, IPv6 & 6 & \texttt{::1}, IPv4-mapped metadata and loopback, ULA, link-local and multicast are never public. \\
+Scoring & 10 & EU-sovereign is the maximum; a tracker never outscores a CDN; a clean site gets the maximum consent; more pre-consent cookies, persisting trackers or own tracking hosts never raise the consent pillar; CDNs are penalised less than generic services; the total stays within 0--100. \\
+Physics & 1 & Any RTT under 50\,ms that claims the US is always flagged. \\
+\bottomrule
+\end{tabularx}
+\caption{The 24 machine-checked theorems.}
+\end{table}
+
+\subsection{How Python calls it}
+
+Rattle builds standalone binaries and has no Python FFI, so the project has two Bazel targets: \texttt{//core:egressmap\_core}, the verified library, and \texttt{//cli:egressmap\_verified}, a thin Rust-dialect program that parses a line protocol on stdin and stdout (\texttt{V4}, \texttt{V6}, \texttt{PORT}, \texttt{TIER}, \texttt{RTT}, \texttt{EP}, \texttt{CONSENT}, \texttt{COMBINE}). The result is a 204\,KB static x86-64 binary built with \texttt{-O3}. On the Python side, \texttt{VerifiedCoreClient} keeps one warm worker process behind a lock, restarts it if it dies, closes it at exit and sends whole batches in one round trip.
+
+The services call it through the same functions they always used (\texttt{ssrf.py}, \texttt{regions.py}, \texttt{scoring.py}, \texttt{geo\_hints.py}). With \texttt{EGRESSMAP\_USE\_RATTLE=auto}, the default, they use the binary when it exists and is executable and otherwise run the identical Python code. This was a deliberate trade-off: building Rattle needs a one-time bootstrap of 4 to 6 hours on 12 cores and about 32\,GiB of RAM, and it only targets x86-64 Linux with AVX2. Making the binary optional keeps CI fast and lets the Docker images, macOS and ARM run unchanged.
+
+\subsection{Evidence}
+
+Proofs show that the Rattle code meets its specification; a differential test (\texttt{tests/test\_differential.py}) shows that the specification matches the Python we had. With \texttt{EGRESSMAP\_USE\_RATTLE=0} the test runs the pure Python code, and it compares every output with the binary:
+
+\begin{table}[H]
+\centering
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}lrX@{}}
+\toprule
+\textbf{Area} & \textbf{Cases} & \textbf{How they were chosen} \\
+\midrule
+Anti-SSRF & 6{,}080 & 42 curated IPv4 boundaries, 5{,}000 seeded random IPv4, 38 curated IPv6 edges (mapped, ULA, NAT64, documentation), 1{,}000 seeded random IPv6. \\
+Tiers and RTT & 4{,}732 & All 676 two-letter codes, and each of them at six RTTs around the 50\,ms threshold. \\
+Scoring & 3{,}109 & Every combination of the endpoint inputs (320), of the consent inputs (2{,}688) and every score from 0 to 100 with its grade (101). \\
+\midrule
+\textbf{Total} & \textbf{13{,}921} & \textbf{All identical.} \\
+\bottomrule
+\end{tabularx}
+\caption{Differential parity between the Rattle binary and the Python reference.}
+\end{table}
+
+Speed was a bonus rather than the goal: on 20{,}000 random IPv4 checks, Python's \texttt{ipaddress} takes about 250\,ms and the Rattle worker 14 to 17\,ms including the pipe round trip, a typical \textbf{14.7$\times$} speed-up with identical answers.
+
+\subsection{Limitations found and contributions upstream}
+
+Rattle is a research preview, and using it on a real project surfaced two compiler problems that we reported to \texttt{anthropics/rattle}:
+\begin{itemize}
+  \item \textbf{Issue \#262.} Calling a proved library function that has a \texttt{requires} clause (such as \texttt{combine\_pillars}) from the Rust dialect fails to compile unless the caller adds a boilerplate proofs file that re-exports the default tactic. We used that workaround in \texttt{cli/proofs/Lib.antt}.
+  \item \textbf{Issue \#265 and pull request \#342.} The lexer rejects valid Rust raw identifiers (\texttt{r\#ensures}) and raw lifetimes, so Rust code cannot escape Rattle's reserved words. We implemented the fix across the syntax, expansion, resolution and type-checking passes, proved it in AnTT, and opened \#342 with all 10 Bazel targets passing.
+\end{itemize}
+Both issues and the pull request were still open, awaiting review, at the time of writing.
+
+% ======================== 12 ========================
+\section{Module F: quantum job service}
+
+\subsection{Formulation}
+
+The question in our domain is: \emph{which sites would fail together if one provider went down?} We take 4 to 10 measured sites; for each site $i$, $S_i$ is the set of networks (ASNs) and legal owners its third parties use. The weight between two sites is their Jaccard dissimilarity $w_{ij} = 1 - |S_i\cap S_j|/|S_i\cup S_j|$. A maximum cut splits the sites into two groups that share as little infrastructure as possible: the split you would want so that one provider outage cannot take down both groups.
+
+\input{figs/fig_quantum}
+
+The circuit uses one qubit per site (4 to 10 qubits) and the QAOA ansatz of depth 1 or 2 built from the cost Hamiltonian. Parameters are optimised with COBYLA on an exact statevector estimator (60 iterations at depth 1, 90 at depth 2); the final distribution is sampled with 1,024 to 4,000 shots and the best bitstring becomes the partition. The exact optimum is computed by brute force over at most $2^{10}$ cuts, and every response reports the approximation ratio.
+
+\subsection{Behaviour}
+
+\texttt{POST /quantum/jobs} validates the request and answers \texttt{202} with a job identifier; the job runs as a background task, and its state and result are stored in \texttt{quantum\_jobs}, so a restart does not lose finished results. \texttt{GET /quantum/jobs/\{id\}} returns the status, the groups, the cut, the exact optimum and the backend. Submitting is restricted to admins. IBM credentials would come only from environment variables.
+
+\subsection{Results}
+
+\begin{table}[H]
+\centering
+\footnotesize
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+\textbf{Sites} & \textbf{Qubits} & \textbf{Depth} & \textbf{Shots} & \textbf{QAOA cut} & \textbf{Exact} & \textbf{Ratio} & \textbf{Time} \\
+\midrule
+6 EU and public sites & 6 & 1 & 2,048 & 9.0000 & 9.0000 & 100\,\% & 0.32\,s \\
+same & 6 & 2 & 2,048 & 9.0000 & 9.0000 & 100\,\% & 0.65\,s \\
+8 Spanish and EU sites & 8 & 1 & 2,048 & 15.3833 & 15.3833 & 100\,\% & 0.47\,s \\
+same & 8 & 2 & 2,048 & 15.3833 & 15.3833 & 100\,\% & 1.33\,s \\
+\bottomrule
+\end{tabular}
+\caption{QAOA on the local Qiskit 2.6 simulator against the exact optimum. Queue time is zero on the simulator.}
+\end{table}
+
+\shot{0.9}{quantum.png}{The quantum page: pick sites, depth and shots; the graph shows the two groups and the cut edges.}
+
+In the 8-site run, 9 of the 28 pairs share infrastructure (for example \texttt{elpais.com} and \texttt{renfe.com} both use Fastly, weight 0.86 instead of 1), and QAOA separated them exactly as brute force did.
+
+\textbf{Hardware.} All results above come from the simulator. Real hardware is behind \texttt{ENABLE\_IBM\_QUANTUM}, off by default as the statement requires. In the current code, turning it on does not yet submit the final sampling job to IBM: the job completes on the local simulator and the response says so with \texttt{degraded\_to\_simulator}. We therefore have no hardware row for the table. Submitting to IBM Runtime, storing the IBM job identifier and polling it are the missing part of F2.
+
+\textbf{Discussion.} At this size a laptop finds the exact answer instantly: $2^{10}$ cuts take milliseconds, and the simulator reaches 100\,\% of the optimum. A quantum computer would only matter for graphs far beyond brute force (hundreds of sites), on hardware with enough qubits and low enough noise for QAOA to beat classical heuristics, which is not the case today. Integrating the platform taught us what it shares with any remote job service: submit and return 202, persist state, poll, put a time limit on everything, and degrade to a local path that tells the user where the answer came from.
+
+% ======================== 13 ========================
+\section{Deployment guide}
+
+\subsection{Run it locally}
+
+Docker is the only requirement:
+
+\begin{lstlisting}
+git clone https://github.com/aleixbertranandreu/EgressMap && cd EgressMap
+make up      # writes .env with fresh secrets, builds and starts everything
+make smoke   # health, admin login and analytics check
+\end{lstlisting}
+
+The web app is on port 3000, the API and its documentation on 8000. The admin account is created from \texttt{.env} on every start, and within 5 to 10 minutes the ingestion service has scanned the watchlist and resolved the owners, so the ranking fills itself.
+
+\subsection{The live deployment}
+
+\input{figs/fig_deploy}
+
+\textbf{Why this shape.} We had no budget and no payment card to register. Azure for Students, the natural free option for a UdL student, answered \emph{``You're not eligible for an Azure free account''}; AWS, Oracle Cloud and Google Cloud ask for a card; and free PaaS backends give about 512\,MB and sleep when idle, while our backend needs about 3\,GB that are always on (Chromium, the gRPC server, the scheduler and three database nodes). What remained free was Vercel for the frontend and our own machine for the backend. To publish it we chose Tailscale Funnel over a Cloudflare quick tunnel: the quick tunnel's address changes on every restart and it does not carry server-sent events, which the live scan and the ETL progress use.
+
+\textbf{What keeps it safe.} Only the API is published; ingestion, the database and the cache stay on private networks. Both ends have valid certificates. CORS allows only the web origins. Funnel adds \texttt{X-Forwarded-For}, and with \texttt{TRUSTED\_PROXY\_HOPS=1} the API reads the visitor's real address, which the free-scan limit and the visitor location depend on. Secrets never leave the machine: Vercel only stores the public API URL, and \texttt{.vercelignore} uploads nothing but the web app.
+
+\textbf{Limits.} The service is available while our machine is on; the three database nodes survive losing a node, not losing the host. For a budget, \texttt{deploy/bootstrap.sh} turns any Ubuntu VM into the same deployment with one command (Caddy with automatic HTTPS as the only public service, memory capped to fit 4\,GB), and \texttt{docs/deployment.md} describes a managed AWS layout (Amplify, ECS Fargate, ElastiCache, CockroachDB Cloud).
+
+% ======================== 14 ========================
+\section{AI usage report}
+
+We used AI throughout the project, always under our direction and review. The tools were \textbf{Claude Code} (Claude Opus 5.5) and the \textbf{Antigravity CLI} (Gemini), run side by side in the \textbf{Herdr} terminal multiplexer, so one agent could read another's output and hand it work. Every agent followed the same \texttt{AGENTS.md} and package rules, and every change went through a pull request reviewed by the other member.
+
+The statement asks us to declare the tools and prompts used. That record is \texttt{docs/ai-usage-log.md}: one entry per significant session, with the tool and model, the prompt, what changed and how we checked it.
+
+% ======================== 15 ========================
+\needspace{16\baselineskip}
+\section{Time spent}
+
+Active hands-on hours per member and module, estimated from the commit history and AI session logs (3--20 December 2026). The figures reflect human direction, design, debugging and verification time working with AI coding agents; reviewing and merging each other's pull requests is counted as its own row.
+
+\begin{table}[H]
+\centering
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}p{4.2cm}rrX@{}}
+\toprule
+\textbf{Module} & \textbf{Aleix} & \textbf{Bru} & \textbf{Main work} \\
+\midrule
+A. Sources and ingestion & 4 & 3 & Playwright probe, RIPEstat/GLEIF ETLs and startup scheduling (Aleix); geolocation fusion, CDN PoP headers, TCP RTT check and GLEIF HQ extraction (Bru) \\
+B. REST API and analytics & 4 & 3 & FastAPI gateway, JWT auth/RBAC, free-trial quota, viewer hop and own-tracking (Aleix); three-pillar scoring engine, GDPR adequacy tiers and role coherence (Bru) \\
+C. User and admin interfaces & 5 & 10 & 3D orbital globe, Day/Night Sun/Moon themes, persistent 3-mode Orbit panel, Clear search, dossier, admin, account and brand identity (Bru); animated Orbit trace, Ranking page and UI alignment (Aleix) \\
+D. Deployment & 2 & 1 & Docker Compose, Vercel, Tailscale Funnel and VM scripts (Aleix); \texttt{.dockerignore} and local Podman/Compose stack fixes (Bru) \\
+E. gRPC service & 2 & 1 & Protobuf contract, streaming, error mapping and tests (Aleix); integration review and local stack verification (Bru) \\
+F. Quantum & 2 & 0 & Qiskit QAOA Max-Cut solver, admin-only job endpoints and \texttt{/quantum} page (Aleix) \\
+N1--N3. Resilience, load, tests & 3 & 1 & Circuit breakers, k6 N2 benchmarks and backend test suites (Aleix); CI on \texttt{development}, frontend lint/build and Playwright UI checks (Bru) \\
+Verified core (Rattle) & 2 & 0 & AnTT formal proofs, Rattle binary integration, parity harness and upstream issues (Aleix) \\
+Code review and integration & 2 & 2 & Feature-branch PR reviews, merges into \texttt{development} and conflict resolution (both) \\
+Report and documentation & 2 & 1 & \texttt{AGENTS.md}, README, benchmarks and LaTeX report (Aleix); visual assets, geo/scoring analysis, AI usage log and report review (Bru) \\
+\midrule
+\textbf{Total} & \textbf{28} & \textbf{22} & \\
+\bottomrule
+\end{tabularx}
+\caption{Time spent per member and module (hours).}
+\end{table}
+
+% ======================== 16 ========================
+\section{Conclusions}
+
+EgressMap meets the mandatory modules and both optional ones with measured evidence: it crosses two public APIs and a real browser into findings neither gives alone, serves them through a secured and documented API and a usable interface, keeps answering when its ingestion service or a source fails, and goes from 24 to 484 requests per second with a cache. Its most security-sensitive and grade-deciding functions are proved correct, and it runs live with no budget.
+
+What we would do next: submit QAOA sampling to IBM hardware and poll it, move the backend to a VM or a managed cloud when there is a budget, store each site's analysis when its scan finishes so cache misses are cheap, and extend the watchlist to more sectors and countries.
+
+\end{document}

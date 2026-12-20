@@ -1,0 +1,126 @@
+-- Proofs and standalone security/mathematical theorems for EgressMap's verified Rattle core.
+
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.egressmap_core.specs use
+    combine_pillars, consent_pillar_bp, endpoint_score_bp, grade_code, is_public_ipv4,
+    is_public_ipv6, is_rtt_contradicting_country
+from RattleGenerated.Prelude use
+    Bool, false, refl, true, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌≡◌, ◌≤◌
+
+pub ruleset default_tactic = (auto)
+
+-- ---- Standalone Security Theorems (Anti-SSRF) ---------------------------------------------
+
+pub theorem_loopback_ipv4_blocked : (b c d : ℕ) → is_public_ipv4 127 b c d ≡ false
+theorem_loopback_ipv4_blocked b c d = refl
+
+pub theorem_rfc1918_10_blocked : (b c d : ℕ) → is_public_ipv4 10 b c d ≡ false
+theorem_rfc1918_10_blocked b c d = refl
+
+pub theorem_rfc1918_172_blocked :
+    (b c d : ℕ) → 16 ≤ b → b ≤ 31 → is_public_ipv4 172 b c d ≡ false
+theorem_rfc1918_172_blocked b c d lo hi = grind
+
+pub theorem_rfc1918_192_blocked : (c d : ℕ) → is_public_ipv4 192 168 c d ≡ false
+theorem_rfc1918_192_blocked c d = refl
+
+pub theorem_cloud_metadata_blocked : (c d : ℕ) → is_public_ipv4 169 254 c d ≡ false
+theorem_cloud_metadata_blocked c d = refl
+
+pub theorem_cgnat_blocked :
+    (b c d : ℕ) → 64 ≤ b → b ≤ 127 → is_public_ipv4 100 b c d ≡ false
+theorem_cgnat_blocked b c d lo hi = grind
+
+pub theorem_multicast_and_reserved_blocked :
+    (a b c d : ℕ) → 224 ≤ a → is_public_ipv4 a b c d ≡ false
+theorem_multicast_and_reserved_blocked a b c d hi = grind
+
+pub theorem_ipv6_loopback_blocked : is_public_ipv6 0 0 0 0 0 0 0 1 ≡ false
+theorem_ipv6_loopback_blocked = refl
+
+pub theorem_ipv6_mapped_metadata_blocked :
+    (c d : ℕ) → c < 256 → d < 256 →
+    is_public_ipv6 0 0 0 0 0 65535 (169 * 256 + 254) (c * 256 + d) ≡ false
+theorem_ipv6_mapped_metadata_blocked c d hc hd = grind
+
+pub theorem_ipv6_mapped_loopback_blocked :
+    (b c d : ℕ) → b < 256 → c < 256 → d < 256 →
+    is_public_ipv6 0 0 0 0 0 65535 (127 * 256 + b) (c * 256 + d) ≡ false
+theorem_ipv6_mapped_loopback_blocked b c d hb hc hd = grind
+
+pub theorem_ipv6_ula_blocked :
+    (s0 s1 s2 s3 s4 s5 s6 s7 : ℕ) → 64512 ≤ s0 → s0 ≤ 65023 →
+    is_public_ipv6 s0 s1 s2 s3 s4 s5 s6 s7 ≡ false
+theorem_ipv6_ula_blocked s0 s1 s2 s3 s4 s5 s6 s7 h1 h2 = grind
+
+pub theorem_ipv6_link_local_blocked :
+    (s0 s1 s2 s3 s4 s5 s6 s7 : ℕ) → 65152 ≤ s0 → s0 ≤ 65215 →
+    is_public_ipv6 s0 s1 s2 s3 s4 s5 s6 s7 ≡ false
+theorem_ipv6_link_local_blocked s0 s1 s2 s3 s4 s5 s6 s7 h1 h2 = grind
+
+pub theorem_ipv6_multicast_blocked :
+    (s0 s1 s2 s3 s4 s5 s6 s7 : ℕ) → 65280 ≤ s0 →
+    is_public_ipv6 s0 s1 s2 s3 s4 s5 s6 s7 ≡ false
+theorem_ipv6_multicast_blocked s0 s1 s2 s3 s4 s5 s6 s7 h = grind
+
+-- ---- Standalone Scoring & Physics Theorems ------------------------------------------------
+
+pub theorem_eu_sovereign_is_maximum :
+    (role : ℕ) (coherent : Bool) → endpoint_score_bp 0 true 0 role coherent ≡ 10000
+theorem_eu_sovereign_is_maximum role coherent = refl
+
+pub theorem_tracker_never_beats_cdn :
+    (pt prt : ℕ) (pk coh : Bool) →
+    endpoint_score_bp pt pk prt 4 coh ≤ endpoint_score_bp pt pk prt 2 coh
+theorem_tracker_never_beats_cdn pt prt pk coh = grind
+
+pub theorem_consent_clean_is_maximum : consent_pillar_bp 0 1 0 0 0 false ≡ 10000
+theorem_consent_clean_is_maximum = refl
+
+pub theorem_consent_more_cookies_never_helps :
+    (c1 c2 out pt tr cdn : ℕ) (ht : Bool) → c1 ≤ c2 →
+    consent_pillar_bp c2 out pt tr cdn ht ≤ consent_pillar_bp c1 out pt tr cdn ht
+theorem_consent_more_cookies_never_helps c1 c2 out pt tr cdn ht h = grind
+
+pub theorem_consent_persisting_trackers_never_helps :
+    (pre pt tr1 tr2 cdn : ℕ) (ht : Bool) → tr1 ≤ tr2 → tr2 ≤ pt →
+    consent_pillar_bp pre 0 pt tr2 cdn ht ≤ consent_pillar_bp pre 0 pt tr1 cdn ht
+theorem_consent_persisting_trackers_never_helps pre pt tr1 tr2 cdn ht h1 h2 = grind
+
+-- A site's own tracking hosts (adtk-eu.temu.com) enter the pillar as pre-consent trackers:
+-- however many there are, they can only lower the score.
+pub theorem_consent_own_trackers_never_help :
+    (pre own out pt tr cdn : ℕ) (ht : Bool) →
+    consent_pillar_bp (pre + own) out pt tr cdn ht ≤ consent_pillar_bp pre out pt tr cdn ht
+theorem_consent_own_trackers_never_help pre own out pt tr cdn ht = grind
+
+-- An own tracking host still contacted after Reject all is a persisting tracker: it never helps.
+pub theorem_consent_persisting_own_trackers_never_help :
+    (pre pt tr own cdn : ℕ) (ht : Bool) → tr ≤ pt →
+    consent_pillar_bp pre 0 (pt + own) (tr + own) cdn ht ≤ consent_pillar_bp pre 0 pt tr cdn ht
+theorem_consent_persisting_own_trackers_never_help pre pt tr own cdn ht h = grind
+
+-- Cookieless CDN/font hosts persisting after Reject are penalized more softly than generic 3P.
+pub theorem_consent_cdn_softer_than_generic :
+    (pre pt tr cdn1 cdn2 : ℕ) (ht : Bool) → cdn1 ≤ cdn2 →
+    consent_pillar_bp pre 0 pt tr cdn1 ht ≤ consent_pillar_bp pre 0 pt tr cdn2 ht
+theorem_consent_cdn_softer_than_generic pre pt tr cdn1 cdn2 ht h = grind
+
+-- Adding another persisting cookieless CDN host still never improves the consent pillar.
+pub theorem_consent_persisting_cdn_never_helps :
+    (pre pt tr cdn extra : ℕ) (ht : Bool) → tr ≤ pt → cdn ≤ pt - tr →
+    consent_pillar_bp pre 0 (pt + extra) tr (cdn + extra) ht ≤ consent_pillar_bp pre 0 pt tr cdn ht
+theorem_consent_persisting_cdn_never_helps pre pt tr cdn extra ht h1 h2 = grind
+
+pub theorem_combine_pillars_bounded :
+    (hfp : Bool) (fp : ℕ) (htp : Bool) (tp con : ℕ) →
+    fp ≤ 10000 → tp ≤ 10000 → con ≤ 10000 →
+    combine_pillars hfp fp htp tp con ≤ 100
+theorem_combine_pillars_bounded hfp fp htp tp con h1 h2 h3 = grind
+
+pub theorem_rtt_guard_blocks_us_under_50ms :
+    (rtt : ℕ) → 0 < rtt → rtt < 5000 → is_rtt_contradicting_country rtt 85 83 ≡ true
+theorem_rtt_guard_blocks_us_under_50ms rtt h1 h2 = grind

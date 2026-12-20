@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 210" width="1280" height="210" role="img" aria-labelledby="t">
+<title id="t">How a scan works: real browser, before consent, reject all, RIPEstat location, GLEIF owner, score</title>
+<style>
+  .node { animation: lit 7.2s linear infinite both; }
+  .halo { animation: halo 7.2s ease-out infinite both; transform-box: fill-box; transform-origin: center; }
+  .label { animation: txt 7.2s linear infinite both; }
+  @media (prefers-reduced-motion: reduce) { .node, .halo, .label, .pulse { animation: none; } }
+
+  @keyframes lit0 { 0%, 0.0% { fill: #0d1117; stroke: #30363d } 0.0%, 96% { fill: var(--c); stroke: var(--c) } 100% { fill: #0d1117; stroke: #30363d } }
+  @keyframes halo0 { 0%, 0.0% { opacity: 0; transform: scale(.6) } 0.0% { opacity: .55; transform: scale(1) } 9.0%, 100% { opacity: 0; transform: scale(2.6) } }
+  @keyframes txt0 { 0%, 0.0% { opacity: .45 } 0.0%, 96% { opacity: 1 } 100% { opacity: .45 } }
+  @keyframes lit1 { 0%, 14.9% { fill: #0d1117; stroke: #30363d } 15.0%, 96% { fill: var(--c); stroke: var(--c) } 100% { fill: #0d1117; stroke: #30363d } }
+  @keyframes halo1 { 0%, 14.9% { opacity: 0; transform: scale(.6) } 15.0% { opacity: .55; transform: scale(1) } 24.0%, 100% { opacity: 0; transform: scale(2.6) } }
+  @keyframes txt1 { 0%, 14.9% { opacity: .45 } 15.0%, 96% { opacity: 1 } 100% { opacity: .45 } }
+  @keyframes lit2 { 0%, 29.9% { fill: #0d1117; stroke: #30363d } 30.0%, 96% { fill: var(--c); stroke: var(--c) } 100% { fill: #0d1117; stroke: #30363d } }
+  @keyframes halo2 { 0%, 29.9% { opacity: 0; transform: scale(.6) } 30.0% { opacity: .55; transform: scale(1) } 39.0%, 100% { opacity: 0; transform: scale(2.6) } }
+  @keyframes txt2 { 0%, 29.9% { opacity: .45 } 30.0%, 96% { opacity: 1 } 100% { opacity: .45 } }
+  @keyframes lit3 { 0%, 44.9% { fill: #0d1117; stroke: #30363d } 45.0%, 96% { fill: var(--c); stroke: var(--c) } 100% { fill: #0d1117; stroke: #30363d } }
+  @keyframes halo3 { 0%, 44.9% { opacity: 0; transform: scale(.6) } 45.0% { opacity: .55; transform: scale(1) } 54.0%, 100% { opacity: 0; transform: scale(2.6) } }
+  @keyframes txt3 { 0%, 44.9% { opacity: .45 } 45.0%, 96% { opacity: 1 } 100% { opacity: .45 } }
+  @keyframes lit4 { 0%, 59.9% { fill: #0d1117; stroke: #30363d } 60.0%, 96% { fill: var(--c); stroke: var(--c) } 100% { fill: #0d1117; stroke: #30363d } }
+  @keyframes halo4 { 0%, 59.9% { opacity: 0; transform: scale(.6) } 60.0% { opacity: .55; transform: scale(1) } 69.0%, 100% { opacity: 0; transform: scale(2.6) } }
+  @keyframes txt4 { 0%, 59.9% { opacity: .45 } 60.0%, 96% { opacity: 1 } 100% { opacity: .45 } }
+  @keyframes lit5 { 0%, 74.9% { fill: #0d1117; stroke: #30363d } 75.0%, 96% { fill: var(--c); stroke: var(--c) } 100% { fill: #0d1117; stroke: #30363d } }
+  @keyframes halo5 { 0%, 74.9% { opacity: 0; transform: scale(.6) } 75.0% { opacity: .55; transform: scale(1) } 84.0%, 100% { opacity: 0; transform: scale(2.6) } }
+  @keyframes txt5 { 0%, 74.9% { opacity: .45 } 75.0%, 96% { opacity: 1 } 100% { opacity: .45 } }
+</style>
+<rect width="1280" height="210" rx="14" fill="#050811"/>
+<line x1="90" y1="78" x2="1190" y2="78" stroke="#21262d" stroke-width="2"/>
+<line x1="90" y1="78" x2="1190" y2="78" stroke="#38bdf8" stroke-opacity=".55" stroke-width="2" stroke-dasharray="1100" stroke-dashoffset="1100"><animate attributeName="stroke-dashoffset" values="1100;0;0;1100" keyTimes="0;0.75;0.96;1" dur="7.2s" repeatCount="indefinite"/></line>
+<circle class="halo" cx="90.0" cy="78" r="14" fill="#c9d1d9" style="animation-name:halo0"/>
+<circle class="node" cx="90.0" cy="78" r="7" stroke-width="2" style="--c:#c9d1d9;animation-name:lit0"/>
+<g class="label" style="animation-name:txt0" text-anchor="middle"><text x="90.0" y="52" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="#6e7681">01</text><text x="90.0" y="118" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="600" fill="#f0f6fc">Real browser</text><text x="90.0" y="142" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" fill="#8b949e">Playwright opens the site</text></g>
+<circle class="halo" cx="310.0" cy="78" r="14" fill="#c9d1d9" style="animation-name:halo1"/>
+<circle class="node" cx="310.0" cy="78" r="7" stroke-width="2" style="--c:#c9d1d9;animation-name:lit1"/>
+<g class="label" style="animation-name:txt1" text-anchor="middle"><text x="310.0" y="52" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="#6e7681">02</text><text x="310.0" y="118" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="600" fill="#f0f6fc">Before consent</text><text x="310.0" y="142" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" fill="#8b949e">every host and IP it calls</text></g>
+<circle class="halo" cx="530.0" cy="78" r="14" fill="#f59e0b" style="animation-name:halo2"/>
+<circle class="node" cx="530.0" cy="78" r="7" stroke-width="2" style="--c:#f59e0b;animation-name:lit2"/>
+<g class="label" style="animation-name:txt2" text-anchor="middle"><text x="530.0" y="52" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="#6e7681">03</text><text x="530.0" y="118" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="600" fill="#f0f6fc">Reject all</text><text x="530.0" y="142" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" fill="#8b949e">clicked, reloaded, recorded again</text></g>
+<circle class="halo" cx="750.0" cy="78" r="14" fill="#38bdf8" style="animation-name:halo3"/>
+<circle class="node" cx="750.0" cy="78" r="7" stroke-width="2" style="--c:#38bdf8;animation-name:lit3"/>
+<g class="label" style="animation-name:txt3" text-anchor="middle"><text x="750.0" y="52" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="#6e7681">04</text><text x="750.0" y="118" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="600" fill="#f0f6fc">Where</text><text x="750.0" y="142" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" fill="#8b949e">RIPEstat: IP, network, city</text></g>
+<circle class="halo" cx="970.0" cy="78" r="14" fill="#10b981" style="animation-name:halo4"/>
+<circle class="node" cx="970.0" cy="78" r="7" stroke-width="2" style="--c:#10b981;animation-name:lit4"/>
+<g class="label" style="animation-name:txt4" text-anchor="middle"><text x="970.0" y="52" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="#6e7681">05</text><text x="970.0" y="118" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="600" fill="#f0f6fc">Who owns it</text><text x="970.0" y="142" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" fill="#8b949e">GLEIF: legal parent, country</text></g>
+<circle class="halo" cx="1190.0" cy="78" r="14" fill="#f0f6fc" style="animation-name:halo5"/>
+<circle class="node" cx="1190.0" cy="78" r="7" stroke-width="2" style="--c:#f0f6fc;animation-name:lit5"/>
+<g class="label" style="animation-name:txt5" text-anchor="middle"><text x="1190.0" y="52" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="#6e7681">06</text><text x="1190.0" y="118" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="600" fill="#f0f6fc">Score</text><text x="1190.0" y="142" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" fill="#8b949e">0 to 100, graded S to F</text></g>
+<circle class="pulse" r="5" fill="#f0f6fc"><animateMotion dur="7.2s" repeatCount="indefinite" keyPoints="0;1;1" keyTimes="0;0.75;1" calcMode="linear" path="M90,78 L1190,78"/><animate attributeName="opacity" values="1;1;0;0" keyTimes="0;0.75;0.77;1" dur="7.2s" repeatCount="indefinite"/></circle>
+<text x="640.0" y="188" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="#6e7681">about 15 s per site · progress streamed live to the browser over gRPC and Server-Sent Events</text>
+</svg>

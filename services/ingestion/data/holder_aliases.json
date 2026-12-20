@@ -1,0 +1,11 @@
+{
+  "_comment": "ASN-holder organisation (normalised) -> legal name to search in GLEIF. Only entries verified against api.gleif.org (exact legal-name record, ACTIVE + ISSUED) belong here; unknown operators stay unresolved on purpose.",
+  "ovh sas": "OVH",
+  "facebook inc": "Meta Platforms, Inc.",
+  "akamai international b v": "Akamai Technologies International AG",
+  "telefonica de espana s a u": "TELEFONICA SA",
+  "criteo technology sas": "CRITEO",
+  "el corte ingles s a": "EL CORTE INGLES SA",
+  "xfera moviles s a": "XFERA MOVILES SA",
+  "adif": "E.P.E. ADMINISTRADOR DE INFRAESTRUCTURAS FERROVIARIAS"
+}

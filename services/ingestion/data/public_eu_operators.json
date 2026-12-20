@@ -1,0 +1,27 @@
+{
+  "_comment": "Verified EEA public-sector and academic ASN operators that do not hold a commercial LEI in GLEIF. Never add private/commercial companies here.",
+  "consorci de serveis universitaris de catalunya": {
+    "name": "Consorci de Serveis Universitaris de Catalunya (CSUC)",
+    "country": "ES"
+  },
+  "centre de telecomunicacions i tecnologies de la informacio de la generalitat de catalunya": {
+    "name": "CTTI — Generalitat de Catalunya",
+    "country": "ES"
+  },
+  "institut municipal barcelona innovacio i tecnologia o a": {
+    "name": "Institut Municipal d'Informàtica de Barcelona (IMI)",
+    "country": "ES"
+  },
+  "boletin oficial del estado": {
+    "name": "Agencia Estatal Boletín Oficial del Estado (BOE)",
+    "country": "ES"
+  },
+  "ministerio de transformacion digital y de la funcion publica": {
+    "name": "Ministerio para la Transformación Digital y de la Función Pública",
+    "country": "ES"
+  },
+  "surf b v": {
+    "name": "SURF B.V. (Dutch National Research & Education Network)",
+    "country": "NL"
+  }
+}

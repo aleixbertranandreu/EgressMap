@@ -1,0 +1,25 @@
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  font=\sffamily\scriptsize,
+  box/.style={draw=slate, rounded corners=2pt, align=center, fill=white, inner sep=4pt},
+  arr/.style={-{Stealth[length=2mm]}, semithick, draw=slate}
+]
+\node[box, text width=3.1cm] (ep) at (0,0) {\textbf{Each located connection}\\server country (RIPEstat)\\owner country (GLEIF)\\role, coherence};
+\node[box, text width=2.5cm] (es) at (4.1,0) {\textbf{Endpoint score}\\$e \in [0,1]$\\(Table~\ref{tab:endpoint})};
+\node[box, text width=2.9cm] (prov) at (8.1,0) {\textbf{Per legal operator}\\mean of its $e$, weighted by its riskiest role $w$};
+\node[box, draw=sky, thick, text width=2.2cm] (I) at (12.0,1.0) {\textbf{I}\ own servers};
+\node[box, draw=violet, thick, text width=2.2cm] (T) at (12.0,-0.1) {\textbf{T}\ third parties};
+\node[box, draw=rose, thick, text width=6.2cm] (C) at (3.6,-2.1) {\textbf{C}\ consent\\$1 - 0.12\,n_{\text{pre}} - 0.05\,n_{\text{cdn}} - 0.18\,n_{\text{gen}} - 0.28\,n_{\text{trk}}$};
+\node[box, draw=udl, thick, text width=4.8cm] (S) at (10.6,-2.1) {\textbf{Score} $= 100\,(0.35\,I + 0.40\,T + 0.25\,C)$\\grade S\,$\ge$95, A\,$\ge$85, B\,$\ge$70, C\,$\ge$55, D\,$\ge$35, F};
+\draw[arr] (ep) -- (es);
+\draw[arr] (es) -- (prov);
+\draw[arr] (prov) -- (I.west);
+\draw[arr] (prov) -- (T.west);
+\draw[arr] (C) -- (S);
+\draw[arr] (I.east) to[out=0, in=40] (S.north east);
+\draw[arr] (T.south) -- (T.south |- S.north);
+\end{tikzpicture}
+\caption{How the score is built. Connections are scored one by one, folded per legal operator so a company with fifty hosts counts once, and combined with a consent pillar measured directly by the probe.}
+\label{fig:score}
+\end{figure}

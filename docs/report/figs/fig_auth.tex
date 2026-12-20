@@ -1,0 +1,30 @@
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  font=\sffamily\scriptsize,
+  arr/.style={-{Stealth[length=2mm]}, semithick, draw=slate},
+  ret/.style={-{Stealth[length=2mm]}, semithick, draw=slate!60, dashed},
+  note/.style={font=\sffamily\tiny, text=slate!80, align=left}
+]
+\foreach \x/\n/\c in {0/Browser/sky, 4.6/api/udl, 8.6/CockroachDB/emerald, 12.0/Valkey/amber} {
+  \node[draw=\c, thick, rounded corners=2pt, fill=white, minimum width=2.1cm, minimum height=0.6cm] at (\x,0) {\textbf{\n}};
+  \draw[slate!35] (\x,-0.35) -- (\x,-9.4);
+}
+\draw[arr] (0,-0.9) -- node[above] {POST /auth/login \{email, password\}} (4.6,-0.9);
+\draw[arr] (4.6,-1.5) -- node[above] {user by email} (8.6,-1.5);
+\node[note, anchor=west] at (4.75,-1.95) {argon2id verify; same 401 for unknown user or wrong password};
+\draw[arr] (4.6,-2.75) -- node[above] {SET refresh:\{user\}:\{jti\} EX 7 d} (12.0,-2.75);
+\draw[ret] (4.6,-3.35) -- node[above] {access JWT (15 min) + refresh JWT (7 d)} (0,-3.35);
+\draw[arr] (0,-4.15) -- node[above] {GET /users/\{id\} \quad Authorization: Bearer access} (4.6,-4.15);
+\node[note, anchor=west] at (4.75,-4.6) {signature, expiry and role checked on every call};
+\draw[arr] (0,-5.45) -- node[above] {POST /auth/refresh \{refresh\}} (4.6,-5.45);
+\draw[arr] (4.6,-6.0) -- node[above] {GETDEL refresh:\{user\}:\{jti\}} (12.0,-6.0);
+\node[note, anchor=west] at (4.75,-6.45) {missing key: reused or revoked token, 401};
+\draw[arr] (4.6,-7.1) -- node[above] {SET new jti} (12.0,-7.1);
+\draw[ret] (4.6,-7.7) -- node[above] {new access + new refresh} (0,-7.7);
+\draw[arr] (0,-8.5) -- node[above] {POST /auth/logout, delete user, change role} (4.6,-8.5);
+\draw[arr] (4.6,-9.1) -- node[above] {DEL keys} (12.0,-9.1);
+\end{tikzpicture}
+\caption{Authentication flow. Refresh tokens are single use: each one lives as a key in Valkey and \texttt{GETDEL} consumes it, so a stolen token that has already been used is worthless. Deleting a user or changing their role revokes every session at once.}
+\label{fig:auth}
+\end{figure}

@@ -1,0 +1,28 @@
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  font=\sffamily\scriptsize,
+  box/.style={draw=slate, rounded corners=2pt, align=left, fill=white, inner sep=5pt},
+  arr/.style={-{Stealth[length=2mm]}, semithick, draw=slate},
+  lab/.style={font=\sffamily\tiny, fill=white, inner sep=1pt, text=slate!80}
+]
+\node[box, draw=sky, thick, text width=2.0cm, align=center] (br) at (-0.3,0) {\textbf{Admin UI}\\EventSource};
+\node[box, draw=udl, thick, text width=4.0cm] (api) at (5.3,0) {\textbf{api} (gRPC client)\\[2pt]
+\textbullet\ metadata \texttt{x-internal-secret}\\
+\textbullet\ deadline on every call (5 s)\\
+\textbullet\ one status$\rightarrow$HTTP map\\
+\textbullet\ \texttt{WatchRun} relayed as SSE};
+\node[box, draw=violet, thick, text width=5.2cm] (ing) at (11.9,0) {\textbf{ingestion} (gRPC server :50051)\\[2pt]
+\texttt{StartRun}\quad idempotent on request key\\
+\texttt{GetRun}\quad state and counters\\
+\texttt{WatchRun}\quad server stream of events\\
+\texttt{ScanDomain}\quad scan one URL now\\
+\texttt{HealthCheck}\quad sources and breakers};
+\draw[arr] ([yshift=4pt]br.east) -- node[lab, above] {POST /etl/\{src\}/run} ([yshift=4pt]api.west);
+\draw[arr] ([yshift=-4pt]api.west) -- node[lab, below] {text/event-stream} ([yshift=-4pt]br.east);
+\draw[arr] ([yshift=6pt]api.east) -- node[lab, above] {HTTP/2, Protobuf} ([yshift=6pt]ing.west);
+\draw[arr] ([yshift=-6pt]ing.west) -- node[lab, below] {stream RunEvent} ([yshift=-6pt]api.east);
+\end{tikzpicture}
+\caption{Module E. The browser never reaches the ingestion service: the API calls it over gRPC with a shared secret and a deadline, and turns the \texttt{WatchRun} stream into server-sent events for the admin dashboard.}
+\label{fig:grpc}
+\end{figure}

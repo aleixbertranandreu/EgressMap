@@ -1,62 +1,207 @@
 @import "tailwindcss";
-
-/*
- * EgressMap Editorial Intelligence Design Tokens (Light-First)
- * Source of truth synced with docs/vision_prototype.html
- */
-:root {
-  --bg: #f7f6f3;
-  --surface: #ffffff;
-  --subtle: #fbfbfa;
-  --ink: #111111;
-  --body: #2f3437;
-  --muted: #787774;
-  --border: #eaeaea;
-  --border-strong: #dcdad5;
-
-  /* Semantic Sovereignty & Telemetry Tokens */
-  --sovereign-eu-bg: #edf3ec;
-  --sovereign-eu-ink: #346538;
-  --anycast-gap-bg: #fbf3db;
-  --anycast-gap-ink: #956400;
-  --non-eu-bg: #fdebeb;
-  --non-eu-ink: #9f2f2d;
-  --quantum-info-bg: #e1f3fe;
-  --quantum-info-ink: #1f6c9f;
-}
+@import "maplibre-gl/dist/maplibre-gl.css";
 
 @theme inline {
   --color-canvas: var(--bg);
   --color-surface: var(--surface);
+  --color-surface-solid: var(--surface-solid);
   --color-subtle: var(--subtle);
-  --color-ink: var(--ink);
-  --color-body: var(--body);
-  --color-muted: var(--muted);
   --color-border: var(--border);
   --color-border-strong: var(--border-strong);
 
-  --color-eu-bg: var(--sovereign-eu-bg);
-  --color-eu-ink: var(--sovereign-eu-ink);
-  --color-amber-bg: var(--anycast-gap-bg);
-  --color-amber-ink: var(--anycast-gap-ink);
-  --color-crimson-bg: var(--non-eu-bg);
-  --color-crimson-ink: var(--non-eu-ink);
-  --color-cobalt-bg: var(--quantum-info-bg);
-  --color-cobalt-ink: var(--quantum-info-ink);
+  --color-ink: var(--ink);
+  --color-body: var(--body);
+  --color-muted: var(--muted);
 
-  --font-serif: var(--font-instrument-serif), Georgia, serif;
-  --font-sans: var(--font-plus-jakarta-sans), "Helvetica Neue", sans-serif;
-  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+  --color-eu-ink: var(--eu-ink);
+  --color-eu-bg: var(--eu-bg);
+  --color-eu-border: var(--eu-border);
+
+  --color-amber-ink: var(--amber-ink);
+  --color-amber-bg: var(--amber-bg);
+  --color-amber-border: var(--amber-border);
+
+  --color-crimson-ink: var(--crimson-ink);
+  --color-crimson-bg: var(--crimson-bg);
+  --color-crimson-border: var(--crimson-border);
+
+  --color-cobalt-ink: var(--cobalt-ink);
+  --color-cobalt-bg: var(--cobalt-bg);
+  --color-cobalt-border: var(--cobalt-border);
+
+  --color-slate-ink: var(--slate-ink);
+
+  --color-grade-s: var(--grade-s);
+  --color-grade-a: var(--grade-a);
+  --color-grade-b: var(--grade-b);
+  --color-grade-c: var(--grade-c);
+  --color-grade-d: var(--grade-d);
+  --color-grade-f: var(--grade-f);
+
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
+  --font-grade: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
 }
 
-@layer base {
-  html {
-    background-color: var(--bg);
-    color: var(--body);
-    -webkit-font-smoothing: antialiased;
-  }
+/* Night Mode (Default) — Matte Engineering Canvas (#0D1117, 1px #21262D hairlines) */
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0d1117;
+  --surface: #11161e;
+  --surface-solid: #0d1117;
+  --subtle: #161b22;
+  --border: #21262d;
+  --border-strong: #30363d;
 
-  .tabular-nums {
-    font-variant-numeric: tabular-nums;
+  --ink: #f0f6fc;
+  --body: #c9d1d9;
+  --muted: #8b949e;
+
+  --eu-ink: #10b981;
+  --eu-bg: rgba(16, 185, 129, 0.12);
+  --eu-border: rgba(16, 185, 129, 0.28);
+
+  --amber-ink: #f59e0b;
+  --amber-bg: rgba(245, 158, 11, 0.12);
+  --amber-border: rgba(245, 158, 11, 0.28);
+
+  --crimson-ink: #ef4444;
+  --crimson-bg: rgba(239, 68, 68, 0.12);
+  --crimson-border: rgba(239, 68, 68, 0.28);
+
+  --cobalt-ink: #38bdf8;
+  --cobalt-bg: rgba(56, 189, 248, 0.12);
+  --cobalt-border: rgba(56, 189, 248, 0.28);
+
+  --slate-ink: #64748b;
+
+  --grade-s: #10b981;
+  --grade-a: #34d399;
+  --grade-b: #38bdf8;
+  --grade-c: #f59e0b;
+  --grade-d: #fb923c;
+  --grade-f: #ef4444;
+
+  --chart-grid: #21262d;
+  --chart-axis: #8b949e;
+  --chart-tooltip-bg: #161b22;
+  --chart-tooltip-border: #30363d;
+}
+
+/* Day Mode — Clean Matte Light Engineering Surface */
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f6f8fa;
+  --surface: #ffffff;
+  --surface-solid: #ffffff;
+  --subtle: #eef2f6;
+  --border: #d0d7de;
+  --border-strong: #afb8c1;
+
+  --ink: #1f2328;
+  --body: #424a53;
+  --muted: #656d76;
+
+  --eu-ink: #059669;
+  --eu-bg: #ecfdf5;
+  --eu-border: #a7f3d0;
+
+  --amber-ink: #d97706;
+  --amber-bg: #fffbeb;
+  --amber-border: #fde68a;
+
+  --crimson-ink: #dc2626;
+  --crimson-bg: #fef2f2;
+  --crimson-border: #fecaca;
+
+  --cobalt-ink: #0284c7;
+  --cobalt-bg: #f0f9ff;
+  --cobalt-border: #bae6fd;
+
+  --slate-ink: #64748b;
+
+  --grade-s: #059669;
+  --grade-a: #10b981;
+  --grade-b: #0284c7;
+  --grade-c: #d97706;
+  --grade-d: #ea580c;
+  --grade-f: #dc2626;
+
+  --chart-grid: #e2e8f0;
+  --chart-axis: #656d76;
+  --chart-tooltip-bg: #ffffff;
+  --chart-tooltip-border: #d0d7de;
+}
+
+html {
+  background-color: var(--bg);
+  color: var(--body);
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  background-color: var(--bg);
+  transition:
+    background-color 180ms ease,
+    color 180ms ease;
+}
+
+/* Keep MapLibre canvas transparent so Day/Night orbital sky renders seamlessly behind Earth */
+.maplibregl-map,
+.maplibregl-canvas-container,
+.maplibregl-canvas {
+  background: transparent;
+}
+
+.maplibregl-ctrl-attrib.maplibregl-compact {
+  background: rgba(13, 17, 23, 0.85);
+  color: rgba(201, 209, 217, 0.7);
+  border: 1px solid #21262d;
+}
+
+.maplibregl-ctrl-attrib a {
+  color: rgba(201, 209, 217, 0.85);
+}
+
+/* Indeterminate progress line for live scans. */
+@keyframes scan-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
+
+@keyframes rank-open {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Theme switch: the new theme opens as a circle from where it was clicked (see theme-provider). */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-new(root) {
+  animation: theme-reveal 700ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@keyframes theme-reveal {
+  from {
+    clip-path: circle(0 at var(--theme-x, 100%) var(--theme-y, 0));
+  }
+  to {
+    clip-path: circle(var(--theme-r, 150vmax) at var(--theme-x, 100%) var(--theme-y, 0));
   }
 }

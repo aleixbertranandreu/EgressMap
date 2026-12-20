@@ -37,7 +37,7 @@ k6 run loadtests/k6_suite.js
 | **Public REST API** | **FastAPI** `0.165+`, **Pydantic v2** (`2.14+`), **SQLAlchemy** `2.1+` async, **Alembic**, `psycopg` v3 async, **structlog** `26+` | Sync SQLAlchemy, Pydantic v1, `print()` logging |
 | **Auth & Crypto** | **PyJWT** `2.15+` (access + refresh rotation), **pwdlib[argon2]** `0.4+` | `python-jose`, `passlib` (unmaintained) |
 | **Internal RPC (Module E)** | **gRPC** (`grpcio` `1.86+`), Protobuf v3 (`proto/ingestion.proto`), **Buf** lint | Hand-edited stubs, exposing ingestion port publicly |
-| **Browser Probe** | **Playwright** `1.65+` async + **`@duckduckgo/autoconsent`** `18+` (Apache 2.0) | Puppeteer, Selenium, any `-NC` tracker dataset |
+| **Browser Probe** | **Playwright** `1.65+` async + **`@duckduckgo/autoconsent`** `18+` (MPL-2.0) | Puppeteer, Selenium, any `-NC` tracker dataset |
 | **Database & Cache** | **CockroachDB** `v26.2 LTS` (3-node Raft) + **Valkey** `9.2` (`valkey-py` `6.2+`) | SQLite, single-node-only hacks, proprietary Redis modules |
 | **Quantum (Module F)** | **Qiskit** `2.6+` + **`qiskit-ibm-runtime`** `0.52+` (local simulator default) | Qiskit `0.x`/`1.x` legacy `execute()`/`BackendV1` APIs |
 | **Frontend** | **Next.js** `16.5+` (App Router, Turbopack, `'use cache'`), **React** `19.3+` + React Compiler, **TypeScript** `7+` strict, **pnpm** | Pages Router, `forwardRef`, `npm`/`yarn`, `eslint`+`prettier` |
@@ -74,7 +74,8 @@ Read the nearest scoped `AGENTS.md` before editing files in a package:
 - Respect external API rate limits (`RIPEstat`: <6 concurrent; `GLEIF`: ≤60 req/min) with explicit timeouts, exponential backoff (timeouts/5xx/429 only, never other 4xx), circuit breakers, and Valkey caching.
 - Log every backend request as structured JSON (`structlog`) containing `request_id`; degrade gracefully with `data_age_seconds` and `stale: true` when upstream fails.
 - Append a concise entry to `docs/ai-usage-log.md` whenever generating non-trivial UI components or architecture changes (mandatory for the UdL report).
-- Use Conventional Commits (`feat:`, `fix:`, `chore:`, `docs:`, `test:`) on feature branches (`feat/aleix-...` or `feat/bru-...`).
+- Use Conventional Commits (`feat:`, `fix:`, `chore:`, `docs:`, `test:`) on feature branches (`feat/...`, `fix/...`) branched from `development`.
+- **Branching model:** Open all feature PRs against `development` (integration branch). Reserve `main` strictly for verified, stable releases merged from `development`.
 
 ### ASK FIRST
 - Adding new top-level dependencies, Docker services, or database schema breaking changes.
@@ -83,7 +84,7 @@ Read the nearest scoped `AGENTS.md` before editing files in a package:
 
 ### NEVER
 - Commit secrets, `.env` files, API keys, or log passwords/JWT tokens.
-- Use any Non-Commercial (`-NC`) dataset (e.g., DuckDuckGo Tracker Radar data or Ghostery TrackerDB). Code library `@duckduckgo/autoconsent` (Apache 2.0) is allowed.
+- Use any Non-Commercial (`-NC`) dataset (e.g., DuckDuckGo Tracker Radar data or Ghostery TrackerDB). Code library `@duckduckgo/autoconsent` (MPL-2.0, used unmodified, fetched at build time and not redistributed in-repo) is allowed; its bundled `data/` crawl statistics are not used.
 - Hand-edit generated protobuf files (`*_pb2.py`, `*_pb2_grpc.py`, `*_pb2.pyi`).
 - Expose `services/ingestion` (gRPC) on a public Docker host port.
 - Run `k6` load tests against RIPEstat, GLEIF, or third-party websites — target only local/staging EgressMap endpoints.

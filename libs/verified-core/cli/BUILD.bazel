@@ -1,0 +1,12 @@
+load("@rattle//bazel:rules.bzl", "rattle_binary")
+
+package(default_visibility = ["//visibility:public"])
+
+rattle_binary(
+    name = "egressmap_verified",
+    o3 = True,
+    deps = [
+        "//core:egressmap_core",
+        "@rattle//library/std",
+    ],
+)

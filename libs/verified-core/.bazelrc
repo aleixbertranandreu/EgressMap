@@ -1,0 +1,3 @@
+# Shared Bazel options for EgressMap verified Rattle core.
+# Local Rattle checkout path is passed via --override_module=rattle=... or user.bazelrc.
+try-import %workspace%/user.bazelrc

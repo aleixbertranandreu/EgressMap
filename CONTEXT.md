@@ -1,3 +1,7 @@
+<p align="left">
+  <img src="./docs/assets/logo.svg" alt="EgressMap logo" width="40" height="40" />
+</p>
+
 # CONTEXT.md — EgressMap
 
 > Document mestre de context tècnic, de producte i d'arquitectura per a **EgressMap** (equip: **Aleix** i **Bru**).  
@@ -13,7 +17,7 @@
 
 Quan s'escaneja una web (programadament via ETL o sota demanda):
 1. Un worker **Playwright** aïllat carrega la URL amb perfil net (**Fase 1: `pre_consent`**, 0 clics) i intercepta peticions de tercers, IPs reals, cookies i iniciadors JS.
-2. Executa **`@duckduckgo/autoconsent`** (Apache 2.0) per clicar **«Rebutjar tot»** (**Fase 2: `post_reject`**) i detectar fugues que persisteixen malgrat el rebuig.
+2. Executa **`@duckduckgo/autoconsent`** (MPL-2.0) per clicar **«Rebutjar tot»** (**Fase 2: `post_reject`**) i detectar fugues que persisteixen malgrat el rebuig.
 3. Creua cada connexió amb **2 APIs públiques oficials gratuïtes i comercials** (**RIPEstat** + **GLEIF LEI**) per separar:
    - **Ubicació física del servidor (Anycast Edge IP)** — ex. Frankfurt (`DE`).
    - **Jurisdicció legal real de la matriu última (*Ultimate Parent*)** — ex. EUA (`US` → **US CLOUD Act**).
@@ -61,7 +65,7 @@ Totes dues APIs són de dominis i estructures diferents, gratuïtes, sense clau 
 
 ### Restriccions de llicència (PROHIBITS)
 - No usar datasets amb clàusula Non-Commercial (`-NC`) com DuckDuckGo Tracker Radar data o Ghostery TrackerDB.
-- Sí permesos: Playwright (Apache 2.0), `@duckduckgo/autoconsent` (codi Apache 2.0), MapLibre GL (BSD-3), Deck.gl (MIT), Qiskit 2.x (Apache 2.0).
+- Sí permesos: Playwright (Apache 2.0), `@duckduckgo/autoconsent` (codi MPL-2.0, sense modificar), MapLibre GL (BSD-3), Deck.gl (MIT), Qiskit 2.x (Apache 2.0).
 
 ---
 
@@ -86,7 +90,7 @@ flowchart TB
 2. **`valkey`:** **Valkey 9.2** (successor open-source Linux Foundation 100% compatible amb protocol Redis) per a caché d'alta velocitat de RIPEstat/GLEIF/analítiques (clau per a la millora abans/després del test de càrrega **N2**) i estat de tokens/rate-limit.
 3. **`ingestion` (Mòdul E — xarxa interna Docker, NO exposat a l'exterior):** Servidor **gRPC Python 3.14** (`proto/ingestion.proto`, `grpcio 1.86+` + **Buf**) amb `StartRun` (idempotent via `request_key`), `GetRun`, `WatchRun` (server-streaming), `ScanDomain` i `HealthCheck`, APScheduler per als ETLs programats, Playwright 1.65 + `@duckduckgo/autoconsent` 18+, *circuit breaker* i *exponential backoff*.
 4. **`api` (FastAPI 0.165+ / Python 3.14, gestionat amb `uv` + `Ruff` + `ty`):** Gateway REST públic amb JWT (`pyjwt` `access` + `refresh`), hashing Argon2id (`pwdlib`), RBAC (`admin`/`user`), 5+ endpoints analítics, streaming SSE connectat a gRPC `WatchRun`, middleware de logs JSON estructurats (`structlog`) amb `request_id`, registre de mètriques d'ús, `GET /health` i worker asíncron del **Mòdul F (Quantum QAOA amb Qiskit 2.6+)**.
-5. **`web` (Next.js 16.5 + React 19.3 + TypeScript 7 + Tailwind CSS v4.3 + Base UI shadcn/ui + Biome 2.6 + `openapi-fetch`):** Estètica **Editorial Intelligence Light-First** (`docs/vision_prototype.html`), interfície pública + d'usuari (**C1**: mapa 3D Globe d'arcs MapLibre GL JS v6 + Deck.gl v9.4 `interleaved: true` + gràfics Recharts v3 + escàner live) i panell d'administració (**C2**: CRUD d'usuaris, dades crues, disparador d'ETLs amb progrés en viu, estadístiques d'ús i salut de fonts).
+5. **`web` (Next.js 16.5 + React 19.3 + TypeScript 7 + Tailwind CSS v4.3 + Base UI shadcn/ui + Biome 2.6 + `openapi-fetch`):** Estètica **Editorial Intelligence Light-First** (tokens a `apps/web/src/app/globals.css`), interfície pública + d'usuari (**C1**: mapa 3D Globe d'arcs MapLibre GL JS v6 + Deck.gl v9.4 `interleaved: true` + gràfics Recharts v3 + escàner live) i panell d'administració (**C2**: CRUD d'usuaris, dades crues, disparador d'ETLs amb progrés en viu, estadístiques d'ús i salut de fonts).
 
 ---
 
@@ -182,10 +186,12 @@ egressmap/
 ├── loadtests/
 │   └── k6_suite.js                 # Proves de càrrega N2 (10 & 50 VUs x 60s) + benchmark gRPC E3
 ├── docs/
-│   ├── architecture.md             # Diagrama d'arquitectura per a l'entrega del 10 des.
+│   ├── architecture.md             # Arquitectura i decisions de disseny
+│   ├── benchmarks-n1-n2-e3.md      # Proves N1 (fallada), N2 (càrrega), E3 (gRPC) i mòdul F
+│   ├── demo-runbook.md             # Guió de la demo de 10 minuts
+│   ├── deployment.md               # Desplegament en viu i pla AWS (Mòdul D)
 │   ├── mcp-setup.md                # Guia d'MCPs obligatoris i opcionals per a l'equip
-│   ├── ai-usage-log.md             # Registre de declaració d'IA per a l'informe UdL
-│   └── vision_prototype.html       # Prototip visual Editorial Intelligence
+│   └── ai-usage-log.md             # Registre de declaració d'IA per a l'informe UdL
 ├── CONTEXT.md
 └── README.md
 ```

@@ -1,0 +1,137 @@
+-- Mathematical specifications for EgressMap's verified Rattle core.
+-- Every `abbrev pub` definition here is visible to Rattle contracts and AnTT tactics.
+
+from RattleGenerated.Prelude use
+    Bool, cond, eqb, false, leb, ltb, not, true, ℕ, ◌%◌, ◌&&◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌||◌
+
+-- ---- 1. Anti-SSRF specifications ----------------------------------------------------------
+
+abbrev pub is_allowed_port : ℕ → Bool
+is_allowed_port port = eqb port 80 || eqb port 443
+
+abbrev pub is_public_ipv4 : ℕ → ℕ → ℕ → ℕ → Bool
+is_public_ipv4 a b c d =
+    cond (eqb a 0) false (
+    cond (eqb a 10) false (
+    cond (eqb a 100 && leb 64 b && leb b 127) false (
+    cond (eqb a 127) false (
+    cond (eqb a 169 && eqb b 254) false (
+    cond (eqb a 172 && leb 16 b && leb b 31) false (
+    cond (eqb a 192 && eqb b 0 && eqb c 0) (eqb d 9 || eqb d 10) (
+    cond (eqb a 192 && eqb b 0 && eqb c 2) false (
+    cond (eqb a 192 && eqb b 168) false (
+    cond (eqb a 198 && (eqb b 18 || eqb b 19)) false (
+    cond (eqb a 198 && eqb b 51 && eqb c 100) false (
+    cond (eqb a 203 && eqb b 0 && eqb c 113) false (
+    cond (leb 224 a) false true))))))))))))
+
+abbrev pub is_public_ipv6 : ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Bool
+is_public_ipv6 s0 s1 s2 s3 s4 s5 s6 s7 =
+    cond (eqb s0 0 && eqb s1 0 && eqb s2 0 && eqb s3 0 && eqb s4 0 && eqb s5 65535)
+        (is_public_ipv4 (s6 / 256) (s6 % 256) (s7 / 256) (s7 % 256)) (
+    cond (eqb s0 0 && eqb s1 0 && eqb s2 0 && eqb s3 0 && eqb s4 0 && eqb s5 0 && eqb s6 0 && leb s7 1) false (
+    cond (eqb s0 100 && eqb s1 65435 && eqb s2 1) false (
+    cond (eqb s0 256 && eqb s1 0 && eqb s2 0 && eqb s3 0) false (
+    cond (eqb s0 8193 && eqb s1 3512) false (
+    cond (eqb s0 8193 && ltb s1 512) (
+        cond (eqb s1 1 && eqb s2 0 && eqb s3 0 && eqb s4 0 && eqb s5 0 && eqb s6 0 && (eqb s7 1 || eqb s7 2)) true (
+        cond (eqb s1 3) true (
+        cond (eqb s1 4 && eqb s2 274) true (
+        cond (leb 32 s1 && leb s1 47) true (
+        cond (leb 48 s1 && leb s1 63) true false))))) (
+    cond (eqb s0 8194) false (
+    cond (eqb s0 16383 && ltb s1 4096) false (
+    cond (leb 64512 s0 && leb s0 65023) false (
+    cond (leb 65152 s0 && leb s0 65215) false (
+    cond (leb 65280 s0) false true))))))))))
+
+-- ---- 2. Jurisdiction tier & RTT speed-of-light specifications -----------------------------
+
+abbrev pub is_eea_cc : ℕ → Bool
+is_eea_cc cc =
+    eqb cc 16724 || eqb cc 16965 || eqb cc 16967 || eqb cc 17241 || eqb cc 17242 ||
+    eqb cc 17477 || eqb cc 17483 || eqb cc 17733 || eqb cc 17747 || eqb cc 17993 ||
+    eqb cc 18002 || eqb cc 18258 || eqb cc 18514 || eqb cc 18517 || eqb cc 18757 ||
+    eqb cc 18771 || eqb cc 18772 || eqb cc 19529 || eqb cc 19540 || eqb cc 19541 ||
+    eqb cc 19542 || eqb cc 19796 || eqb cc 20044 || eqb cc 20047 || eqb cc 20556 ||
+    eqb cc 20564 || eqb cc 21071 || eqb cc 21317 || eqb cc 21321 || eqb cc 21323
+
+abbrev pub is_gdpr_adequate_cc : ℕ → Bool
+is_gdpr_adequate_cc cc =
+    eqb cc 16708 || eqb cc 16722 || eqb cc 17217 || eqb cc 17224 || eqb cc 17999 ||
+    eqb cc 18242 || eqb cc 18247 || eqb cc 18764 || eqb cc 18765 || eqb cc 19013 ||
+    eqb cc 19024 || eqb cc 19282 || eqb cc 20058 || eqb cc 21849
+
+abbrev pub jurisdiction_tier : ℕ → ℕ → ℕ
+jurisdiction_tier c0 c1 =
+    let cc = c0 * 256 + c1 in
+    cond (is_eea_cc cc) 0 (
+    cond (is_gdpr_adequate_cc cc) 1 (
+    cond (eqb cc 21843) 2 3))
+
+abbrev pub is_intercontinental_cc : ℕ → Bool
+is_intercontinental_cc cc =
+    eqb cc 16722 || eqb cc 16725 || eqb cc 16978 || eqb cc 17217 || eqb cc 17228 ||
+    eqb cc 17230 || eqb cc 17231 || eqb cc 18507 || eqb cc 18756 || eqb cc 18766 ||
+    eqb cc 19024 || eqb cc 19282 || eqb cc 19800 || eqb cc 19801 || eqb cc 20058 ||
+    eqb cc 20549 || eqb cc 20552 || eqb cc 21319 || eqb cc 21576 || eqb cc 21591 ||
+    eqb cc 21843 || eqb cc 22094 || eqb cc 23105
+
+abbrev pub is_rtt_contradicting_country : ℕ → ℕ → ℕ → Bool
+is_rtt_contradicting_country rtt_x100 c0 c1 =
+    cond (eqb rtt_x100 0 || leb 5000 rtt_x100) false (is_intercontinental_cc (c0 * 256 + c1))
+
+-- ---- 3. 3-Pillar Sovereignty & Privacy Scoring specifications -----------------------------
+
+abbrev pub endpoint_score_bp : ℕ → Bool → ℕ → ℕ → Bool → ℕ
+endpoint_score_bp phys_tier parent_known parent_tier role coherent =
+    cond (eqb phys_tier 0) (
+        cond (not parent_known) 7800 (
+        cond (eqb parent_tier 0) 10000 (
+        cond (eqb parent_tier 1) 8800 (
+        cond (eqb role 1) 8000 (
+        cond (eqb role 2) 6200 (
+        cond (eqb role 4) 3500 5000)))))) (
+    cond (eqb phys_tier 1) (
+        cond (not parent_known) 7500 (
+        cond (eqb parent_tier 0 || eqb parent_tier 1) 8500 (
+        cond (eqb role 4) 4000 (
+        cond (eqb role 0 || eqb role 2 || eqb role 1) 6500 5500)))) (
+    cond (eqb phys_tier 2) (
+        cond (eqb role 0) (cond coherent 5500 2000) (
+        cond (eqb role 1) 6500 (
+        cond (eqb role 2) 4200 (
+        cond (eqb role 4) 1000 2500)))) (
+    cond (eqb role 0) (cond coherent 4000 1000) (
+    cond (eqb role 1) 5500 (
+    cond (eqb role 2) 2500 (
+    cond (eqb role 4) 0 1200))))))
+
+abbrev pub consent_pillar_bp : ℕ → ℕ → ℕ → ℕ → ℕ → Bool → ℕ
+consent_pillar_bp pre_cookies reject_outcome persisting_total persisting_trackers persisting_cdn has_trackers =
+    let pre_pen = cond (leb 9 pre_cookies) 10000 (pre_cookies * 1200) in
+    let base = 10000 - pre_pen in
+    cond (eqb reject_outcome 0) (
+        let nt = persisting_total - persisting_trackers in
+        let cdn = cond (leb persisting_cdn nt) persisting_cdn nt in
+        let gen = nt - cdn in
+        let cdn_pen = cond (leb 20 cdn) 10000 (cdn * 500) in
+        let nt_pen = cond (leb 6 gen) 10000 (gen * 1800) in
+        let tr_pen = cond (leb 4 persisting_trackers) 10000 (persisting_trackers * 2800) in
+        ((base - cdn_pen) - nt_pen) - tr_pen) (
+    cond (eqb reject_outcome 2 && has_trackers) (base - 1500) (
+    cond (eqb reject_outcome 1 && ltb 0 pre_cookies) (base - 1500) base))
+
+abbrev pub combine_pillars : Bool → ℕ → Bool → ℕ → ℕ → ℕ
+combine_pillars has_fp fp_bp has_tp tp_bp consent_bp =
+    cond (has_fp && has_tp) ((35 * fp_bp + 40 * tp_bp + 25 * consent_bp + 5000) / 10000) (
+    cond has_fp ((75 * fp_bp + 25 * consent_bp + 5000) / 10000) (
+    cond has_tp ((75 * tp_bp + 25 * consent_bp + 5000) / 10000) 0))
+
+abbrev pub grade_code : ℕ → ℕ
+grade_code score =
+    cond (leb 95 score) 83 (
+    cond (leb 85 score) 65 (
+    cond (leb 70 score) 66 (
+    cond (leb 55 score) 67 (
+    cond (leb 35 score) 68 70))))

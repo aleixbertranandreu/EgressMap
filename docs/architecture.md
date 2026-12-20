@@ -1,3 +1,7 @@
+<p align="left">
+  <img src="./assets/logo.svg" alt="EgressMap logo" width="40" height="40" />
+</p>
+
 # System Architecture Draft — EgressMap
 
 > **Milestone Target:** Thursday, 10 December 2026 (UdL Distributed Computing — Project 2).
@@ -11,7 +15,7 @@
 ```mermaid
 flowchart TB
     Browser["Browser (Public Scanner / C1 User / C2 Admin)"]
-    Web["apps/web — Next.js 16.5 + MapLibre GL v6 Globe + deck.gl v9 + Recharts v3"]
+    Web["apps/web — Next.js 16.5 + MapLibre GL v6 Orbit globe + deck.gl v9 arcs + Ranking"]
     API["services/api — FastAPI 0.165 (Python 3.14) Public REST Gateway + SSE + Quantum Worker"]
     ING["services/ingestion — Internal gRPC Service (Module E, internal_net only)\nPlaywright 1.65 + @duckduckgo/autoconsent + APScheduler"]
     CRDB[("CockroachDB v26.2 LTS\n3-Node Raft Cluster")]
