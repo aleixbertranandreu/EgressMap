@@ -188,8 +188,13 @@ class ProbeRunner:
                 with contextlib.suppress(PlaywrightError, KeyError, TypeError):
                     timing = response.request.timing
                     c_start = timing.get("connectStart", -1)
+                    s_start = timing.get("secureConnectionStart", -1)
                     c_end = timing.get("connectEnd", -1)
-                    if c_start >= 0 and c_end > c_start:
+                    # Prefer pure TCP 1-RTT (connectStart -> secureConnectionStart) on HTTPS so
+                    # TLS handshake overhead does not inflate the speed-of-light RTT guard.
+                    if c_start >= 0 and s_start > c_start:
+                        rtt_ms = float(s_start - c_start)
+                    elif c_start >= 0 and c_end > c_start:
                         rtt_ms = float(c_end - c_start)
                 collector.response(
                     response.url,

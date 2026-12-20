@@ -358,3 +358,67 @@ def test_own_tracking_still_contacted_after_reject_counts_as_persisting():
     )  # fmt: skip
     assert stopped.score is not None and persists.score is not None
     assert persists.score < stopped.score
+
+
+def test_cmp_hosts_exempt_and_cookieless_cdn_penalized_softly_after_reject():
+    # A clean university site using OneTrust + cookieless Google Fonts should keep a high consent
+    # score after clicking "Reject all" instead of collapsing to 0 like an adtech-heavy site.
+    base_pre = [
+        conn("udl.cat", "ES", "ES", asn=766, parent_name="Red.es"),
+        conn("cdn.cookielaw.org", "ES", "US", asn=13335, parent_name="Cloudflare, Inc."),
+        conn("fonts.gstatic.com", "IT", "US", asn=15169, parent_name="Alphabet Inc."),
+    ]
+    base_post = [
+        conn("udl.cat", "ES", "ES", asn=766, parent_name="Red.es", phase="post_reject"),
+        conn(
+            "cdn.cookielaw.org",
+            "ES",
+            "US",
+            asn=13335,
+            parent_name="Cloudflare, Inc.",
+            phase="post_reject",
+        ),
+        conn(
+            "fonts.gstatic.com",
+            "IT",
+            "US",
+            asn=15169,
+            parent_name="Alphabet Inc.",
+            phase="post_reject",
+        ),
+    ]
+    clean_uni = analyse(
+        "udl.cat",
+        "Education",
+        [*base_pre, *base_post],
+        cmp_name="onetrust",
+        reject_outcome="clicked",
+    )
+    assert clean_uni.consent_score == 95  # CMP exempt (0), cookieless CDN soft (-5)
+    assert clean_uni.score is not None and clean_uni.score >= 80
+
+    # Compare against an adtech tracker persisting after Reject all -> heavy consent drop
+    leaky_media = analyse(
+        "news.es",
+        "Media",
+        [
+            conn("news.es", "ES", "ES", asn=1),
+            conn("doubleclick.net", "DE", "US", asn=15169, parent_name="Alphabet Inc.", cookies=2),
+            conn("criteo.com", "FR", "US", asn=2, parent_name="Criteo", cookies=1),
+            conn("news.es", "ES", "ES", asn=1, phase="post_reject"),
+            conn(
+                "doubleclick.net",
+                "DE",
+                "US",
+                asn=15169,
+                parent_name="Alphabet Inc.",
+                phase="post_reject",
+            ),
+            conn("criteo.com", "FR", "US", asn=2, parent_name="Criteo", phase="post_reject"),
+        ],
+        cmp_name="onetrust",
+        reject_outcome="clicked",
+    )
+    assert leaky_media.consent_score is not None and clean_uni.consent_score is not None
+    assert leaky_media.consent_score < 30
+    assert clean_uni.score > (leaky_media.score or 0) + 25

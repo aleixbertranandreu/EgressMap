@@ -145,8 +145,16 @@ def consent_pillar_score(
     persisting_third_parties: int,
     persisting_trackers: int,
     has_third_party_trackers: bool,
+    persisting_cdn_infra: int = 0,
 ) -> float:
-    """0.0-1.0 score measuring real consent & cookie compliance."""
+    """0.0-1.0 score measuring real consent & cookie compliance.
+
+    - Pre-consent trackers (cookie-setting third parties + first-party tracking subdomains)
+      deduct 0.12 each.
+    - After 'Reject all' (`clicked`), CMP hosts are exempted by the caller; cookieless CDN/font
+      hosts deduct 0.05, generic third parties deduct 0.18, and persisting trackers deduct 0.28.
+    - Failed or undetected banners with active trackers deduct 0.15.
+    """
     if (client := verified_client()) is not None:
         return float(
             client.consent_pillar_score(
@@ -155,19 +163,23 @@ def consent_pillar_score(
                 persisting_third_parties=persisting_third_parties,
                 persisting_trackers=persisting_trackers,
                 has_third_party_trackers=has_third_party_trackers,
+                persisting_cdn_infra=persisting_cdn_infra,
             )
         )
     score = 1.0
     score -= 0.12 * pre_cookie_third_parties
 
     if reject_outcome == "clicked":
-        non_tracker_persisting = max(0, persisting_third_parties - persisting_trackers)
-        score -= 0.18 * non_tracker_persisting
+        non_tracker = max(0, persisting_third_parties - persisting_trackers)
+        cdn_count = min(max(0, persisting_cdn_infra), non_tracker)
+        generic_other = non_tracker - cdn_count
+        score -= 0.05 * cdn_count
+        score -= 0.18 * generic_other
         score -= 0.28 * persisting_trackers
     elif reject_outcome == "failed" and has_third_party_trackers:
         score -= 0.15
     elif reject_outcome == "no_banner" and pre_cookie_third_parties > 0:
-        # Setting third-party cookies with no consent banner at all
+        # Setting third-party cookies / own trackers with no consent banner at all
         score -= 0.15
 
     return max(0.0, min(1.0, score))

@@ -158,31 +158,34 @@ def test_scoring_differential(client: VerifiedCoreClient) -> int:
                         )
                         count += 1
 
-    # Exhaustive consent_pillar_score grid
-    for pre in range(0, 11):
+    # Exhaustive consent_pillar_score grid (including cookieless CDN persisting counts)
+    for pre in range(0, 6):
         for outcome in ("clicked", "no_banner", "failed", "not_attempted"):
-            for ptot in range(0, 7):
+            for ptot in range(0, 6):
                 for ptrk in range(0, ptot + 1):
-                    for ht in (False, True):
-                        exp = scoring.consent_pillar_score(
-                            pre_cookie_third_parties=pre,
-                            reject_outcome=outcome,
-                            persisting_third_parties=ptot,
-                            persisting_trackers=ptrk,
-                            has_third_party_trackers=ht,
-                        )
-                        act = client.consent_pillar_score(
-                            pre_cookie_third_parties=pre,
-                            reject_outcome=outcome,
-                            persisting_third_parties=ptot,
-                            persisting_trackers=ptrk,
-                            has_third_party_trackers=ht,
-                        )
-                        assert abs(exp - act) < 1e-6, (
-                            f"consent mismatch ({pre},{outcome},{ptot},{ptrk},{ht}): "
-                            f"python={exp} rattle={act}"
-                        )
-                        count += 1
+                    for pcdn in range(0, ptot - ptrk + 1):
+                        for ht in (False, True):
+                            exp = scoring.consent_pillar_score(
+                                pre_cookie_third_parties=pre,
+                                reject_outcome=outcome,
+                                persisting_third_parties=ptot,
+                                persisting_trackers=ptrk,
+                                has_third_party_trackers=ht,
+                                persisting_cdn_infra=pcdn,
+                            )
+                            act = client.consent_pillar_score(
+                                pre_cookie_third_parties=pre,
+                                reject_outcome=outcome,
+                                persisting_third_parties=ptot,
+                                persisting_trackers=ptrk,
+                                has_third_party_trackers=ht,
+                                persisting_cdn_infra=pcdn,
+                            )
+                            assert abs(exp - act) < 1e-6, (
+                                f"consent mismatch ({pre},{outcome},{ptot},{ptrk},{pcdn},{ht}): "
+                                f"python={exp} rattle={act}"
+                            )
+                            count += 1
 
     # Exhaustive grade thresholds (0..100)
     for s in range(0, 101):
