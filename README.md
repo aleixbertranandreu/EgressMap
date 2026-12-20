@@ -48,7 +48,7 @@ make smoke     # (other terminal) health + login + analytics check
 | CockroachDB console | http://localhost:8081 (all host ports are picked free by `make setup` and printed there) |
 | Admin login | `admin@egressmap.local`, password in `.env` (`BOOTSTRAP_ADMIN_PASSWORD`) |
 
-The database starts empty on purpose. Sign in as admin → **Admin → Scan watchlist** to scan the 28 monitored sites (about 6 minutes), then **Resolve legal owners**. Any signed-in user can also scan a single URL on demand from its report page.
+The database fills itself: on first start the ingestion service scans the 58 watchlist sites with RIPEstat and then resolves their legal owners with GLEIF (`ETL_RUN_ON_START`, about 5 to 10 minutes), and repeats both on their schedule. Admins can also run them by hand from **Admin**, and any signed-in user can scan a single URL from Orbit.
 
 **Try it without an account:** every visitor gets one free scan per IP (the report page offers it when a site hasn't been scanned). After that, sign in to keep scanning. The limit lives in Valkey, stores only a keyed hash of the IP, and is configurable (`GUEST_SCAN_LIMIT`, `GUEST_SCANS_PER_DAY_GLOBAL`, `TRUSTED_PROXY_HOPS`; see `.env.example`).
 
