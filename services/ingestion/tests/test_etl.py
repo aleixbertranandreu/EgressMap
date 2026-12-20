@@ -359,3 +359,29 @@ async def test_gleif_etl_tries_candidates_until_one_matches(sessions):
     async with sessions() as db:
         row = (await db.execute(select(GleifEntity))).scalar_one()
     assert (row.match, row.parent_country) == ("exact", "DE")
+
+
+async def test_last_full_run_ignores_single_site_scans_and_failures(sessions):
+    from app.service import is_stale
+
+    now = datetime(2026, 12, 20, 12, tzinfo=UTC)
+    async with sessions.begin() as db:
+        for key, trigger, status, hours_ago in (
+            ("full-old", "scheduled", "completed", 30),
+            ("one-site", "on-demand", "completed", 1),
+            ("broken", "manual", "failed", 2),
+        ):
+            run, _ = await repo.get_or_create_run(
+                db, request_key=key, source="ripestat", trigger=trigger
+            )
+            await repo.update_run(
+                db, run.run_id, status=status, finished_at=now - timedelta(hours=hours_ago)
+            )
+    async with sessions() as db:
+        last = await repo.last_full_run_finished(db, "ripestat")
+        assert last == now - timedelta(hours=30)
+        assert await repo.last_full_run_finished(db, "gleif") is None
+    # Older than the 6 h interval, or never run: the start-up run is due.
+    assert is_stale(last, 360, now) and is_stale(None, 720, now)
+    assert not is_stale(now - timedelta(hours=1), 360, now)
+    assert not is_stale(None, 0, now)  # schedule disabled

@@ -4,7 +4,7 @@ import uuid
 from datetime import UTC, date, datetime, timedelta
 
 from egressmap_db.models import Asn, Domain, EtlRun, GleifEntity, Scan, ScanObservation
-from sqlalchemy import and_, delete, or_, select, update
+from sqlalchemy import and_, delete, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -63,6 +63,20 @@ async def get_run_by_key(db: AsyncSession, request_key: str) -> EtlRun | None:
 
 async def get_run(db: AsyncSession, run_id: uuid.UUID) -> EtlRun | None:
     return (await db.execute(select(EtlRun).where(EtlRun.run_id == run_id))).scalar_one_or_none()
+
+
+async def last_full_run_finished(db: AsyncSession, source: str) -> datetime | None:
+    """When the last watchlist-wide run of `source` that stored data finished.
+
+    Single-site scans from the UI also run as `ripestat` (trigger `on-demand`): they refresh
+    one site, not the watchlist, so they do not count.
+    """
+    stmt = select(func.max(EtlRun.finished_at)).where(
+        EtlRun.source == source,
+        EtlRun.trigger != "on-demand",
+        EtlRun.status.in_(("completed", "partial")),
+    )
+    return (await db.execute(stmt)).scalar_one_or_none()
 
 
 async def update_run(db: AsyncSession, run_id: uuid.UUID, **values: object) -> None:

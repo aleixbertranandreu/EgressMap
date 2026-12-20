@@ -43,6 +43,9 @@ class Settings(BaseSettings):
     # Scheduler (APScheduler); 0 disables the schedule
     etl_ripestat_interval_minutes: int = 360
     etl_gleif_interval_minutes: int = 720
+    # On start, run RIPEstat then GLEIF when no full run finished within its interval, so a fresh
+    # clone fills the ranking without waiting for the first scheduled run (6 h).
+    etl_run_on_start: bool = True
 
 
 @lru_cache
