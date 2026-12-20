@@ -1,0 +1,13 @@
+# Public entry point: HTTPS certificates are issued and renewed automatically (Let's Encrypt).
+# Only Caddy publishes ports; the API, web, database, cache and ingestion stay on Docker networks.
+{$WEB_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy web:3000
+}
+
+# No compression here: it would buffer the server-sent events of live scans and ETL runs.
+{$API_DOMAIN} {
+	reverse_proxy api:8000 {
+		flush_interval -1
+	}
+}
