@@ -422,3 +422,12 @@ def test_cmp_hosts_exempt_and_cookieless_cdn_penalized_softly_after_reject():
     assert leaky_media.consent_score is not None and clean_uni.consent_score is not None
     assert leaky_media.consent_score < 30
     assert clean_uni.score > (leaky_media.score or 0) + 25
+
+
+def test_a_loaded_consent_manager_without_a_banner_is_named():
+    from app.domain.labels import build_summary
+
+    cons = [conn("news.es", "ES", "ES"), conn("ads.net", "US", "US", asn=2, cookies=1)]
+    a = analyse("news.es", "Media", cons, cmp_name="didomi", reject_outcome="no_banner")
+    s = build_summary(a, cons, "ES")
+    assert "didomi consent manager" in s.after_reject and "could not be tested" in s.after_reject

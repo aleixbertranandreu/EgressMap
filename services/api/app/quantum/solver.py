@@ -190,12 +190,15 @@ def solve_qaoa_max_cut(
 
     exact_a = [domains[i] for i in exact_a_idx]
     exact_b = [domains[i] for i in exact_b_idx]
+    verdict = (
+        "the same split as the exact optimum"
+        if ratio >= 0.9999
+        else f"{ratio * 100:.1f}% of the exact optimum ({exact_opt:.2f})"
+    )
     interpretation = (
-        f"QAOA (p={depth}, {shots} shots) partitioned {n} domains into Group A "
-        f"({', '.join(best_a)}) and Group B ({', '.join(best_b)}), achieving a cross-group "
-        f"infrastructure dissimilarity cut of {best_qaoa_cut:.2f} vs. classical exact optimum "
-        f"{exact_opt:.2f} (approximation ratio {ratio * 100:.1f}%). Domains in opposite groups "
-        f"share minimal third-party ASNs and corporate parents."
+        f"QAOA split the {n} sites into two groups of {len(best_a)} and {len(best_b)} with a cut "
+        f"of {best_qaoa_cut:.2f}, {verdict}. Sites in different groups share as few networks "
+        f"and owning companies as possible."
     )
 
     return QaoaResult(

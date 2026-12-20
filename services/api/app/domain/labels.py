@@ -51,7 +51,13 @@ def _third_party(connections: list[Connection], domain: str, phase: str) -> list
     return [c for c in connections if c.phase == phase and not is_first_party(c.host, domain)]
 
 
-def _after_reject(outcome: RejectOutcome, persisting: list[str]) -> str:
+def _after_reject(outcome: RejectOutcome, persisting: list[str], cmp: str | None = None) -> str:
+    if outcome == "no_banner" and cmp:
+        # The consent manager's script loaded, but no banner appeared to the automated browser.
+        return (
+            f"The site loads the {cmp} consent manager, but no banner appeared to the automated "
+            "browser, so rejecting cookies could not be tested."
+        )
     if outcome == "no_banner":
         return (
             "The automated browser did not detect a consent banner, "
@@ -143,7 +149,7 @@ def build_summary(
         unlocated=a.unlocated,
         persisting_count=len(persisting) if a.reject_outcome == "clicked" else None,
         persisting_hosts=persisting,
-        after_reject=_after_reject(a.reject_outcome, persisting),
+        after_reject=_after_reject(a.reject_outcome, persisting, a.cmp_name),
         first_party_tracking=own_tracking,
     )
 
