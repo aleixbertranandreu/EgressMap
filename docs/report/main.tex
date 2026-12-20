@@ -664,7 +664,7 @@ The statement asks us to declare the tools and prompts used. That record is \tex
 \needspace{16\baselineskip}
 \section{Time spent}
 
-Hours per member and module, estimated by each of us with the help of the commit history (3--20 December 2026). Reviewing each other's pull requests is counted as its own row.
+Active hands-on hours per member and module, estimated from the commit history and AI session logs (3--20 December 2026). The figures reflect human direction, design, debugging and verification time working with AI coding agents; reviewing and merging each other's pull requests is counted as its own row.
 
 \begin{table}[H]
 \centering
@@ -673,18 +673,18 @@ Hours per member and module, estimated by each of us with the help of the commit
 \toprule
 \textbf{Module} & \textbf{Aleix} & \textbf{Bru} & \textbf{Main work} \\
 \midrule
-A. Sources and ingestion & 12 & 8 & Probe and ETLs (Aleix); geolocation fusion, CDN PoP, RTT check, GLEIF headquarters (Bru) \\
-B. REST API and analytics & 12 & 8 & Endpoints, auth and roles (Aleix); three-pillar scoring and adequacy tiers (Bru) \\
-C. User and admin interfaces & 12 & 30 & Globe, themes, report, admin and account (Bru); Orbit trace and Ranking (Aleix) \\
-D. Deployment & 4 & 1 & Compose, Vercel, Funnel \\
-E. gRPC service & 6 & 1 & Contract, errors, streaming \\
-F. Quantum & 4 & 0 & QAOA service and page \\
-N1--N3. Resilience, load, tests & 7 & 2 & Breakers, k6, CI \\
-Verified core (Rattle) & 6 & 0 & Migration, proofs, upstream issues \\
-Code review and integration & 4 & 5 & Pull request reviews, merges \\
-Report and documentation & 5 & 4 & README, docs, this report \\
+A. Sources and ingestion & 4 & 3 & Playwright probe, RIPEstat/GLEIF ETLs and startup scheduling (Aleix); geolocation fusion, CDN PoP headers, TCP RTT check and GLEIF HQ extraction (Bru) \\
+B. REST API and analytics & 4 & 3 & FastAPI gateway, JWT auth/RBAC, free-trial quota, viewer hop and own-tracking (Aleix); three-pillar scoring engine, GDPR adequacy tiers and role coherence (Bru) \\
+C. User and admin interfaces & 5 & 10 & 3D orbital globe, Day/Night Sun/Moon themes, persistent 3-mode Orbit panel, Clear search, dossier, admin, account and brand identity (Bru); animated Orbit trace, Ranking page and UI alignment (Aleix) \\
+D. Deployment & 2 & 1 & Docker Compose, Vercel, Tailscale Funnel and VM scripts (Aleix); \texttt{.dockerignore} and local Podman/Compose stack fixes (Bru) \\
+E. gRPC service & 2 & 1 & Protobuf contract, streaming, error mapping and tests (Aleix); integration review and local stack verification (Bru) \\
+F. Quantum & 2 & 0 & Qiskit QAOA Max-Cut solver, admin-only job endpoints and \texttt{/quantum} page (Aleix) \\
+N1--N3. Resilience, load, tests & 3 & 1 & Circuit breakers, k6 N2 benchmarks and backend test suites (Aleix); CI on \texttt{development}, frontend lint/build and Playwright UI checks (Bru) \\
+Verified core (Rattle) & 2 & 0 & AnTT formal proofs, Rattle binary integration, parity harness and upstream issues (Aleix) \\
+Code review and integration & 2 & 2 & Feature-branch PR reviews, merges into \texttt{development} and conflict resolution (both) \\
+Report and documentation & 2 & 1 & \texttt{AGENTS.md}, README, benchmarks and LaTeX report (Aleix); visual assets, geo/scoring analysis, AI usage log and report review (Bru) \\
 \midrule
-\textbf{Total} & \textbf{72} & \textbf{59} & \\
+\textbf{Total} & \textbf{28} & \textbf{22} & \\
 \bottomrule
 \end{tabularx}
 \caption{Time spent per member and module (hours).}
