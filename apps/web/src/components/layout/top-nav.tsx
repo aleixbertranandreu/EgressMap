@@ -37,7 +37,7 @@ export function TopNav() {
         floating ? "fixed inset-x-0 top-0 bg-canvas/80 backdrop-blur-sm" : "sticky top-0 bg-canvas",
       )}
     >
-      <div className="mx-auto flex h-12 max-w-[1440px] items-center gap-3 px-4 sm:px-6">
+      <div className="mx-auto flex h-12 max-w-[1440px] items-center gap-2 px-3 sm:gap-3 sm:px-6">
         <Link
           href="/"
           aria-label="EgressMap home"
@@ -59,7 +59,7 @@ export function TopNav() {
               href={link.href}
               aria-current={link.active ? "page" : undefined}
               className={cn(
-                "rounded-[6px] px-2.5 py-1 text-[13px] transition-colors",
+                "rounded-[6px] px-2 py-1 text-[13px] whitespace-nowrap transition-colors sm:px-2.5",
                 link.active
                   ? "bg-subtle font-medium text-ink"
                   : "text-muted hover:bg-subtle/60 hover:text-ink",
@@ -71,7 +71,7 @@ export function TopNav() {
           ))}
         </nav>
 
-        <div className="ml-auto flex items-center gap-1.5">
+        <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-1.5">
           {session ? (
             <AccountMenu email={session.email} role={session.role} />
           ) : (
@@ -81,7 +81,7 @@ export function TopNav() {
                 onClick={toggleTheme}
                 aria-label={theme === "dark" ? "Switch to day mode" : "Switch to night mode"}
                 className={cn(
-                  "cursor-pointer rounded-[6px] px-2.5 py-1 text-[13px] text-muted transition-colors hover:bg-subtle/60 hover:text-ink",
+                  "cursor-pointer rounded-[6px] px-2 py-1 text-[13px] whitespace-nowrap text-muted transition-colors hover:bg-subtle/60 hover:text-ink sm:px-2.5",
                   focusRing,
                 )}
               >
@@ -91,7 +91,7 @@ export function TopNav() {
                 <Link
                   href="/login"
                   className={cn(
-                    "rounded-[6px] border border-border-strong px-2.5 py-1 text-[13px] font-medium text-ink transition-colors hover:bg-subtle",
+                    "rounded-[6px] border border-border-strong px-2.5 py-1 text-[13px] font-medium whitespace-nowrap text-ink transition-colors hover:bg-subtle",
                     focusRing,
                   )}
                 >

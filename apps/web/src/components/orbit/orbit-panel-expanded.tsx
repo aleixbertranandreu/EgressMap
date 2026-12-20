@@ -604,9 +604,11 @@ export function OrbitPanelExpanded({
                               ) : null}
                             </td>
                             <td className="px-3 py-3 whitespace-nowrap text-body">
-                              {arc.serviceRole
-                                ? (PURPOSE_LABELS[arc.serviceRole] ?? arc.serviceRole)
-                                : "Third-party service"}
+                              {arc.firstPartyTracking
+                                ? "Own tracking"
+                                : arc.serviceRole
+                                  ? (PURPOSE_LABELS[arc.serviceRole] ?? arc.serviceRole)
+                                  : "Third-party service"}
                             </td>
                             <td className="py-3 pl-3 text-right font-mono text-[11px] whitespace-nowrap">
                               <span

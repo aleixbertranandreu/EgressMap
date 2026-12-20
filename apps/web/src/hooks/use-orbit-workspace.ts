@@ -354,7 +354,8 @@ export function useOrbitWorkspace({
     };
     for (const arc of visibleGlobeArcs) {
       const role = arc.serviceRole;
-      if (role === "analytics_tracker") {
+      // The site's own hosts named for tracking collect data like a tracker, wherever they live.
+      if (role === "analytics_tracker" || arc.firstPartyTracking) {
         buckets.analytics.requests += arc.requests;
         buckets.analytics.endpoints += 1;
       } else if (role === "cdn_infra") {

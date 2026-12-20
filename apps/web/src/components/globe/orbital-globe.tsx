@@ -586,8 +586,11 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
     // Imagery tiles fail or get cancelled while the camera moves; MapLibre retries them and
     // otherwise prints each one as a console error. Anything else is still reported.
     map.on("error", (event) => {
-      const err = event.error as { name?: string; url?: string } | undefined;
-      const tile = err?.name === "AJAXError" && /arcgisonline|earthdata/.test(err.url ?? "");
+      // Satellite or night tiles that failed or were cancelled mid-flight: the globe redraws them.
+      // Match on the text, since production builds minify the error's class name.
+      const err = event.error as { name?: string; message?: string; url?: string } | undefined;
+      const text = `${err?.name ?? ""} ${err?.message ?? ""} ${err?.url ?? ""}`;
+      const tile = /arcgisonline|earthdata/.test(text);
       if (!tile) console.error(event.error);
     });
     map.on("load", () => {

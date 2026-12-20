@@ -48,17 +48,63 @@ interface QuantumJobResponse {
 
 const SHOT_PRESETS = [1024, 2048, 4000] as const;
 
-function statusBadgeClass(status: QuantumJobResponse["status"]): string {
+function statusTone(status: QuantumJobResponse["status"]): string {
   switch (status) {
     case "done":
-      return "border-eu-border bg-eu-bg text-eu-ink";
+      return "text-eu-ink";
     case "failed":
-      return "border-crimson-border bg-crimson-bg text-crimson-ink";
+      return "text-crimson-ink";
     case "running":
-      return "border-cobalt-border bg-cobalt-bg text-cobalt-ink";
+      return "text-cobalt-ink";
     default:
-      return "border-amber-border bg-amber-bg text-amber-ink";
+      return "text-amber-ink";
   }
+}
+
+const STATUS_LABEL: Record<QuantumJobResponse["status"], string> = {
+  queued: "Queued",
+  running: "Running",
+  done: "Done",
+  failed: "Failed",
+};
+
+/** Segmented control in the style of Orbit's phase switch. */
+function Segmented<T extends string | number>({
+  label,
+  value,
+  options,
+  onChange,
+  format = String,
+}: {
+  label: string;
+  value: T;
+  options: readonly T[];
+  onChange: (next: T) => void;
+  format?: (option: T) => string;
+}) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="text-[11.5px] text-muted">{label}</span>
+      <div className="grid auto-cols-fr grid-flow-col gap-1 rounded-[8px] border border-border bg-subtle p-1 text-xs">
+        {options.map((option) => (
+          <button
+            key={option}
+            type="button"
+            aria-pressed={value === option}
+            onClick={() => onChange(option)}
+            className={cn(
+              "cursor-pointer rounded-[6px] py-1.5 font-mono text-[11px] transition-colors",
+              value === option
+                ? "border border-border-strong bg-canvas text-ink"
+                : "text-muted hover:text-ink",
+            )}
+          >
+            {format(option)}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 function formatRatio(ratio: number): string {
@@ -97,7 +143,7 @@ function DissimilarityGraph({ job }: { job: QuantumJobResponse }) {
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="relative overflow-hidden rounded-[8px] border border-border bg-subtle/60">
+      <div className="relative">
         <svg
           viewBox="0 0 480 370"
           className="h-[340px] w-full select-none"
@@ -127,7 +173,7 @@ function DissimilarityGraph({ job }: { job: QuantumJobResponse }) {
                 strokeDasharray={isCut ? undefined : "4 4"}
               >
                 <title>
-                  {edge.source} ↔ {edge.target} (dissimilarity {edge.dissimilarity.toFixed(2)})
+                  {edge.source} and {edge.target}: dissimilarity {edge.dissimilarity.toFixed(2)}
                 </title>
               </line>
             );
@@ -179,18 +225,19 @@ function DissimilarityGraph({ job }: { job: QuantumJobResponse }) {
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="h-0.5 w-4 bg-amber-ink" />
-            Cross-group cut edge
+            Cut between groups
           </span>
         </div>
         {hoveredEdge ? (
-          <span className="font-mono text-[11px] text-ink">
-            {hoveredEdge.source} ↔ {hoveredEdge.target}: w={hoveredEdge.dissimilarity.toFixed(2)}
+          <span className="text-[11.5px] text-ink">
+            {hoveredEdge.source} and {hoveredEdge.target}{" "}
+            <span className="font-mono text-muted">(w {hoveredEdge.dissimilarity.toFixed(2)})</span>
             {hoveredEdge.sharedProviders.length > 0
-              ? ` · shared: ${hoveredEdge.sharedProviders.slice(0, 3).join(", ")}`
-              : " · disjoint infrastructure"}
+              ? `, both use ${hoveredEdge.sharedProviders.slice(0, 3).join(", ")}`
+              : ", no hosting in common"}
           </span>
         ) : (
-          <span>Select a cut edge below to inspect shared hosting</span>
+          <span>Point at a cut below to see what the two sites share</span>
         )}
       </div>
 
@@ -216,13 +263,14 @@ function DissimilarityGraph({ job }: { job: QuantumJobResponse }) {
                   onBlur={() => setHoveredEdge(null)}
                   onClick={() => setHoveredEdge(active ? null : edge)}
                   className={cn(
-                    "cursor-pointer rounded-[4px] border px-2 py-0.5 font-mono text-[10.5px] transition-colors",
+                    "cursor-pointer rounded-[6px] px-2 py-1 font-mono text-[10.5px] transition-colors",
                     active
-                      ? "border-amber-border bg-amber-bg text-amber-ink"
-                      : "border-border bg-subtle text-muted hover:text-ink",
+                      ? "bg-subtle text-amber-ink"
+                      : "text-muted hover:bg-subtle hover:text-ink",
                   )}
                 >
-                  {edge.source} ↔ {edge.target} ({edge.dissimilarity.toFixed(2)})
+                  {edge.source} – {edge.target}{" "}
+                  <span className="text-muted">{edge.dissimilarity.toFixed(2)}</span>
                 </button>
               );
             })}
@@ -311,7 +359,7 @@ export function QuantumWorkbench() {
 
   async function handleSubmit() {
     if (selected.length < 4 || selected.length > 10) {
-      setErrorMessage("Select between 4 and 10 scanned domains to form a QAOA Max-Cut graph.");
+      setErrorMessage("Select between 4 and 10 measured sites.");
       return;
     }
     setSubmitting(true);
@@ -328,7 +376,7 @@ export function QuantumWorkbench() {
       if (err instanceof ApiRequestError) {
         setErrorMessage(
           err.status === 401
-            ? "Sign in first to launch a new QAOA quantum job (viewing completed jobs is public)."
+            ? "Sign in to run a new job. Finished jobs stay visible to everyone."
             : err.message,
         );
       } else {
@@ -340,170 +388,123 @@ export function QuantumWorkbench() {
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8 sm:px-6 lg:px-8">
-      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-5">
-        <div>
-          <h1 className="text-[22px] font-semibold tracking-[-0.03em] text-ink">
-            Infrastructure diversification
-          </h1>
-          <p className="mt-1 max-w-2xl text-[13px] text-muted">
-            Splits 4 to 10 sites into two groups with minimal shared hosting, comparing QAOA against
-            the exact optimum.
-          </p>
-        </div>
-        <Link
-          href="/ranking"
-          className="text-xs font-medium text-muted underline-offset-4 hover:text-ink hover:underline"
-        >
-          Back to Ranking
-        </Link>
+    <main className="mx-auto w-full max-w-6xl px-4 pt-14 pb-16 sm:px-6 lg:px-8">
+      <header className="pb-6">
+        <h1 className="text-[22px] font-semibold tracking-[-0.03em] text-ink">Quantum</h1>
+        <p className="mt-1 max-w-3xl text-[13px] leading-relaxed text-muted">
+          Splits measured sites into two groups that share as little hosting as possible, the split
+          you would want if one provider failed. QAOA runs on a quantum simulator and every answer
+          is checked against the exact optimum.
+        </p>
       </header>
 
-      <section className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
-        {/* Left column: Job builder */}
-        <div className="flex flex-col gap-5 rounded-[8px] border border-border bg-surface p-5">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-ink">1. Select Domains (4–10)</h2>
-            <span className="font-mono text-xs text-muted">{selected.length}/10 selected</span>
-          </div>
-
-          {domainsQuery.isLoading ? (
-            <p className="text-xs text-muted">Loading scanned domains…</p>
-          ) : availableDomains.length < 4 ? (
-            <div className="rounded-[6px] border border-amber-border bg-amber-bg p-3 text-xs text-amber-ink">
-              At least 4 scanned domains are needed. Run a batch scan from{" "}
-              <Link href="/admin" className="underline">
-                /admin
-              </Link>{" "}
-              first.
-            </div>
-          ) : (
-            <>
-              <div className="flex max-h-52 flex-wrap gap-1.5 overflow-y-auto pr-1">
-                {availableDomains.map((domain) => {
-                  const isPicked = selected.includes(domain);
-                  return (
-                    <button
-                      key={domain}
-                      type="button"
-                      onClick={() => toggleDomain(domain)}
-                      className={cn(
-                        "cursor-pointer rounded-[6px] border px-2.5 py-1 font-mono text-xs transition-colors",
-                        isPicked
-                          ? "border-cobalt-border bg-cobalt-bg text-cobalt-ink"
-                          : "border-border bg-subtle text-body hover:border-border-strong hover:text-ink",
-                      )}
-                    >
-                      {domain}
-                    </button>
-                  );
-                })}
-              </div>
-              <div className="flex items-center gap-3 text-xs">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setSelected(availableDomains.slice(0, Math.min(6, availableDomains.length)))
-                  }
-                  className="cursor-pointer text-cobalt-ink hover:underline"
-                >
-                  Pick first 6
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSelected([])}
-                  className="cursor-pointer text-muted hover:text-ink hover:underline"
-                >
-                  Clear
-                </button>
-              </div>
-            </>
-          )}
-
-          <div className="grid grid-cols-2 gap-3 border-t border-border pt-4">
-            <div className="flex flex-col gap-1.5">
-              <span className="text-xs font-medium text-muted">QAOA Depth (p)</span>
-              <div className="flex gap-1.5">
-                {([1, 2] as const).map((p) => (
-                  <button
-                    key={p}
-                    type="button"
-                    onClick={() => setDepth(p)}
-                    className={cn(
-                      "flex-1 cursor-pointer rounded-[6px] border py-1.5 font-mono text-xs",
-                      depth === p
-                        ? "border-cobalt-border bg-cobalt-bg text-cobalt-ink"
-                        : "border-border bg-subtle text-body hover:border-border-strong",
-                    )}
-                  >
-                    p = {p}
-                  </button>
-                ))}
-              </div>
+      <section className="grid grid-cols-1 border-t border-border lg:grid-cols-[minmax(0,21rem)_minmax(0,1fr)]">
+        {/* Job builder */}
+        <div className="flex flex-col gap-6 py-6 lg:pr-8">
+          <div className="flex flex-col gap-3">
+            <div className="flex items-baseline justify-between">
+              <h2 className="text-[13px] font-medium text-ink">Sites</h2>
+              <span className="font-mono text-[11px] text-muted tabular-nums">
+                {selected.length} of 4 to 10
+              </span>
             </div>
 
-            <div className="flex flex-col gap-1.5">
-              <span className="text-xs font-medium text-muted">Sampler Shots</span>
-              <div className="flex gap-1.5">
-                {SHOT_PRESETS.map((preset) => (
-                  <button
-                    key={preset}
-                    type="button"
-                    onClick={() => setShots(preset)}
-                    className={cn(
-                      "flex-1 cursor-pointer rounded-[6px] border py-1.5 font-mono text-[11px]",
-                      shots === preset
-                        ? "border-cobalt-border bg-cobalt-bg text-cobalt-ink"
-                        : "border-border bg-subtle text-body hover:border-border-strong",
-                    )}
-                  >
-                    {preset}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {errorMessage ? (
-            <div className="rounded-[6px] border border-crimson-border bg-crimson-bg p-3 text-xs text-crimson-ink">
-              {errorMessage}
-            </div>
-          ) : null}
-
-          {!session ? (
-            <div className="rounded-[6px] border border-border bg-subtle p-3 text-xs text-muted">
-              Sign in via{" "}
-              <Link href="/admin" className="font-medium text-ink underline">
-                Admin / Sign In
-              </Link>{" "}
-              to queue a new QAOA job. Existing jobs remain visible below.
-            </div>
-          ) : null}
-
-          <button
-            type="button"
-            disabled={submitting || selected.length < 4 || !session}
-            onClick={handleSubmit}
-            className="cursor-pointer rounded-[6px] bg-ink px-4 py-2.5 text-xs font-semibold text-canvas transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
-          >
-            {submitting
-              ? "Queueing QAOA Job…"
-              : `Run QAOA Max-Cut (${selected.length} domains, p=${depth})`}
-          </button>
-
-          {/* Recent jobs */}
-          <div className="flex flex-col gap-2 border-t border-border pt-4">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-muted">
-              Recent Quantum Jobs
-            </h2>
-            {loadingJobs ? (
-              <p className="text-xs text-muted">Loading job history…</p>
-            ) : jobs.length === 0 ? (
-              <p className="text-xs text-muted">
-                No jobs recorded yet. Launch your first QAOA Max-Cut job above.
+            {domainsQuery.isLoading ? (
+              <p className="text-xs text-muted">Loading measured sites…</p>
+            ) : availableDomains.length < 4 ? (
+              <p className="text-xs leading-relaxed text-amber-ink">
+                At least 4 measured sites are needed. Run the watchlist scan from{" "}
+                <Link href="/admin" className="underline underline-offset-4">
+                  Admin
+                </Link>{" "}
+                first.
               </p>
             ) : (
-              <ul className="flex max-h-60 flex-col divide-y divide-border overflow-y-auto rounded-[6px] border border-border">
+              <>
+                <div className="flex max-h-52 flex-wrap gap-1 overflow-y-auto pr-1">
+                  {availableDomains.map((domain) => {
+                    const isPicked = selected.includes(domain);
+                    return (
+                      <button
+                        key={domain}
+                        type="button"
+                        aria-pressed={isPicked}
+                        onClick={() => toggleDomain(domain)}
+                        className={cn(
+                          "cursor-pointer rounded-[6px] border px-2 py-1 font-mono text-[11px] transition-colors",
+                          isPicked
+                            ? "border-border-strong bg-subtle text-ink"
+                            : "border-transparent text-muted hover:text-ink",
+                        )}
+                      >
+                        {domain}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="flex items-center gap-4 text-[11.5px]">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSelected(availableDomains.slice(0, Math.min(6, availableDomains.length)))
+                    }
+                    className="cursor-pointer text-muted hover:text-ink"
+                  >
+                    Pick the first 6
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelected([])}
+                    className="cursor-pointer text-muted hover:text-ink"
+                  >
+                    Clear
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <Segmented
+              label="QAOA depth"
+              value={depth}
+              options={[1, 2] as const}
+              onChange={setDepth}
+              format={(p) => `p = ${p}`}
+            />
+            <Segmented label="Shots" value={shots} options={SHOT_PRESETS} onChange={setShots} />
+          </div>
+
+          <div className="flex flex-col gap-2.5">
+            <button
+              type="button"
+              disabled={submitting || selected.length < 4 || !session}
+              onClick={handleSubmit}
+              className="cursor-pointer rounded-[8px] bg-ink px-4 py-2.5 text-xs font-medium text-canvas transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              {submitting ? "Queueing…" : `Run on ${selected.length} sites`}
+            </button>
+            {errorMessage ? (
+              <p className="text-xs leading-relaxed text-crimson-ink">{errorMessage}</p>
+            ) : null}
+            {!session ? (
+              <p className="text-xs leading-relaxed text-muted">
+                <Link href="/login" className="text-ink underline underline-offset-4">
+                  Sign in
+                </Link>{" "}
+                to run a new job. Finished jobs stay visible to everyone.
+              </p>
+            ) : null}
+          </div>
+
+          <div className="flex flex-col gap-2 border-t border-border pt-5">
+            <h2 className="text-[13px] font-medium text-ink">Recent runs</h2>
+            {loadingJobs ? (
+              <p className="text-xs text-muted">Loading…</p>
+            ) : jobs.length === 0 ? (
+              <p className="text-xs text-muted">No run yet.</p>
+            ) : (
+              <ul className="-mx-2 flex max-h-64 flex-col overflow-y-auto">
                 {jobs.map((job) => {
                   const isCurrent = activeJob?.jobId === job.jobId;
                   return (
@@ -512,30 +513,25 @@ export function QuantumWorkbench() {
                         type="button"
                         onClick={() => setActiveJob(job)}
                         className={cn(
-                          "flex w-full cursor-pointer items-center justify-between gap-2 px-3 py-2 text-left text-xs transition-colors",
-                          isCurrent
-                            ? "bg-subtle text-ink"
-                            : "bg-surface text-body hover:bg-subtle/60",
+                          "grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-baseline gap-3 rounded-[6px] px-2 py-2 text-left text-xs transition-colors",
+                          isCurrent ? "bg-subtle" : "hover:bg-subtle/60",
                         )}
                       >
-                        <div className="min-w-0">
-                          <div className="truncate font-mono text-[11px] text-ink">
-                            {job.domains.length} domains · p={job.depth}
-                          </div>
-                          <div className="truncate font-mono text-[10px] text-muted">
-                            {job.jobId.slice(0, 8)} ·{" "}
-                            {job.status === "done"
-                              ? `ratio ${formatRatio(job.approximationRatio)}`
-                              : job.status}
-                          </div>
-                        </div>
+                        <span className="min-w-0 truncate text-body">
+                          {job.domains.length} sites, p = {job.depth}
+                          <span className="ml-2 font-mono text-[10.5px] text-muted">
+                            {job.jobId.slice(0, 8)}
+                          </span>
+                        </span>
                         <span
                           className={cn(
-                            "shrink-0 rounded-[4px] border px-1.5 py-0.5 font-mono text-[10px]",
-                            statusBadgeClass(job.status),
+                            "font-mono text-[11px] tabular-nums",
+                            statusTone(job.status),
                           )}
                         >
-                          {job.status}
+                          {job.status === "done"
+                            ? formatRatio(job.approximationRatio)
+                            : STATUS_LABEL[job.status]}
                         </span>
                       </button>
                     </li>
@@ -546,129 +542,105 @@ export function QuantumWorkbench() {
           </div>
         </div>
 
-        {/* Right column: Active Job Results */}
-        <div className="flex flex-col gap-5 rounded-[8px] border border-border bg-surface p-5">
+        {/* Selected job */}
+        <div className="flex flex-col gap-6 border-border py-6 max-lg:border-t lg:border-l lg:pl-8">
           {!activeJob ? (
             <div className="flex min-h-[360px] flex-col items-center justify-center gap-2 text-center">
-              <p className="text-sm font-medium text-ink">No QAOA job selected</p>
+              <p className="text-sm font-medium text-ink">No run selected</p>
               <p className="max-w-md text-xs text-muted">
-                Pick 4–10 monitored domains on the left and launch a QAOA Max-Cut optimization to
-                visualize the resulting infrastructure-diversified partition.
+                Pick 4 to 10 sites and run the job to see how they split.
               </p>
             </div>
           ) : (
             <>
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
-                <div className="flex items-center gap-2.5">
-                  <span
-                    className={cn(
-                      "rounded-[4px] border px-2 py-0.5 font-mono text-[11px] font-medium uppercase",
-                      statusBadgeClass(activeJob.status),
-                    )}
-                  >
-                    {activeJob.status}
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <p className="text-xs text-muted">
+                  <span className={cn("font-medium", statusTone(activeJob.status))}>
+                    {STATUS_LABEL[activeJob.status]}
                   </span>
-                  <span className="font-mono text-xs text-muted">
-                    Job {activeJob.jobId.slice(0, 8)} · {activeJob.backend ?? "qiskit simulator"}
+                  <span className="ml-2 font-mono text-[11px]">
+                    {activeJob.jobId.slice(0, 8)}, {activeJob.backend ?? "qiskit simulator"}
                   </span>
-                </div>
+                </p>
                 {activeJob.executionTimeSeconds !== null ? (
-                  <span className="font-mono text-xs text-muted">
-                    Solved in {activeJob.executionTimeSeconds.toFixed(3)}s
+                  <span className="font-mono text-[11px] text-muted tabular-nums">
+                    solved in {activeJob.executionTimeSeconds.toFixed(2)} s
                   </span>
                 ) : null}
               </div>
 
               {activeJob.degradedToSimulator && activeJob.degradationReason ? (
-                <div className="rounded-[6px] border border-amber-border bg-amber-bg p-3 text-xs text-amber-ink">
+                <p className="text-xs leading-relaxed text-amber-ink">
                   {activeJob.degradationReason}
-                </div>
+                </p>
               ) : null}
 
               {activeJob.status === "failed" ? (
-                <div className="rounded-[6px] border border-crimson-border bg-crimson-bg p-4 text-xs text-crimson-ink">
-                  Job failed: {activeJob.error ?? "Unknown solver error"}
-                </div>
+                <p className="text-xs leading-relaxed text-crimson-ink">
+                  The job failed: {activeJob.error ?? "unknown solver error"}.
+                </p>
               ) : activeJob.status !== "done" ? (
                 <div className="flex min-h-[260px] flex-col items-center justify-center gap-2 text-center">
-                  <p className="font-mono text-xs text-cobalt-ink">
-                    Optimizing variational QAOA parameters (COBYLA) & sampling {activeJob.shots}{" "}
-                    shots…
+                  <p className="text-xs text-ink">
+                    Optimising the circuit and sampling {activeJob.shots} shots…
                   </p>
-                  <p className="text-xs text-muted">Auto-refreshing from CockroachDB…</p>
+                  <p className="text-[11.5px] text-muted">This page refreshes by itself.</p>
                 </div>
               ) : (
                 <>
-                  {/* KPI strip */}
-                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                    <div className="rounded-[6px] border border-border bg-subtle/60 p-3">
-                      <div className="text-[11px] text-muted">QAOA Cut</div>
-                      <div className="mt-1 font-mono text-lg font-semibold text-ink tabular-nums">
-                        {activeJob.qaoaCutValue.toFixed(2)}
-                      </div>
-                    </div>
-                    <div className="rounded-[6px] border border-border bg-subtle/60 p-3">
-                      <div className="text-[11px] text-muted">Exact Optimum</div>
-                      <div className="mt-1 font-mono text-lg font-semibold text-ink tabular-nums">
-                        {activeJob.exactOptimum.toFixed(2)}
-                      </div>
-                    </div>
-                    <div className="rounded-[6px] border border-border bg-subtle/60 p-3">
-                      <div className="text-[11px] text-muted">Approximation Ratio</div>
-                      <div className="mt-1 font-mono text-lg font-semibold text-eu-ink tabular-nums">
-                        {formatRatio(activeJob.approximationRatio)}
-                      </div>
-                    </div>
-                    <div className="rounded-[6px] border border-border bg-subtle/60 p-3">
-                      <div className="text-[11px] text-muted">Circuit / Shots</div>
-                      <div className="mt-1 font-mono text-lg font-semibold text-ink tabular-nums">
-                        p={activeJob.depth} · {activeJob.shots}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Graph */}
-                  <DissimilarityGraph job={activeJob} />
-
-                  {/* Partition lists */}
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div className="rounded-[6px] border border-eu-border bg-eu-bg/40 p-3.5">
-                      <div className="font-mono text-xs font-semibold text-eu-ink">
-                        Group A ({activeJob.groupA.length})
-                      </div>
-                      <ul className="mt-2 flex flex-wrap gap-1.5">
-                        {activeJob.groupA.map((domain) => (
-                          <li
-                            key={domain}
-                            className="rounded-[4px] border border-eu-border bg-surface px-2 py-0.5 font-mono text-xs text-ink"
-                          >
-                            {domain}
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                    <div className="rounded-[6px] border border-cobalt-border bg-cobalt-bg/40 p-3.5">
-                      <div className="font-mono text-xs font-semibold text-cobalt-ink">
-                        Group B ({activeJob.groupB.length})
-                      </div>
-                      <ul className="mt-2 flex flex-wrap gap-1.5">
-                        {activeJob.groupB.map((domain) => (
-                          <li
-                            key={domain}
-                            className="rounded-[4px] border border-cobalt-border bg-surface px-2 py-0.5 font-mono text-xs text-ink"
-                          >
-                            {domain}
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  </div>
-
                   {activeJob.interpretation ? (
-                    <p className="rounded-[6px] border border-border bg-subtle/50 p-3.5 text-xs leading-relaxed text-body">
+                    <p className="max-w-3xl text-[14px] leading-relaxed text-body">
                       {activeJob.interpretation}
                     </p>
                   ) : null}
+
+                  <dl className="grid grid-cols-2 border-y border-border sm:grid-cols-4">
+                    {[
+                      ["QAOA cut", activeJob.qaoaCutValue.toFixed(2), "text-ink"],
+                      ["Exact optimum", activeJob.exactOptimum.toFixed(2), "text-ink"],
+                      [
+                        "Approximation ratio",
+                        formatRatio(activeJob.approximationRatio),
+                        activeJob.approximationRatio >= 0.99 ? "text-eu-ink" : "text-amber-ink",
+                      ],
+                      ["Depth, shots", `p${activeJob.depth}, ${activeJob.shots}`, "text-ink"],
+                    ].map(([label, value, tone], idx) => (
+                      <div
+                        key={label}
+                        className={cn(
+                          "px-4 py-3.5",
+                          idx > 0 && "sm:border-l sm:border-border",
+                          idx % 2 === 1 && "max-sm:border-l max-sm:border-border",
+                        )}
+                      >
+                        <dt className="text-[11.5px] text-muted">{label}</dt>
+                        <dd className={cn("mt-1 font-mono text-[17px] tabular-nums", tone)}>
+                          {value}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+
+                  <DissimilarityGraph job={activeJob} />
+
+                  <div className="grid grid-cols-1 gap-6 border-t border-border pt-5 sm:grid-cols-2">
+                    {(
+                      [
+                        ["Group A", activeJob.groupA, "text-eu-ink"],
+                        ["Group B", activeJob.groupB, "text-cobalt-ink"],
+                      ] as const
+                    ).map(([title, members, tone]) => (
+                      <div key={title}>
+                        <p className={cn("text-xs font-medium", tone)}>
+                          {title}{" "}
+                          <span className="font-mono text-[11px] text-muted">{members.length}</span>
+                        </p>
+                        <p className="mt-1.5 font-mono text-xs leading-relaxed text-body">
+                          {members.join(", ")}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
                 </>
               )}
             </>
