@@ -238,3 +238,11 @@
 - **Evaluation (What Worked / What Did Not):**
   - *Caught empirically:* Live RIPEstat `/geoloc` inspection revealed the nested `located_resources[].locations[]` schema that had silently yielded 0 OpenIPMap fixes. Concurrent k6 execution by another agent momentarily restarted `api` and distorted an earlier benchmark pass; waiting for the clean 60 s run produced consistent 0.00%-error metrics.
   - *Verification:* `ruff`, `ty`, `pytest` (both `EGRESSMAP_USE_RATTLE=1` and `0` in `services/api` & `services/ingestion`), `make test-verified` (13,921/13,921), `biome check`, `tsc --noEmit`, Docker rebuild, and Chrome DevTools live audit across `/`, `/ranking`, and `/quantum`.
+
+### 2026-12-20 — Pre-delivery review of the integrated branch (Aleix + Claude Code)
+- **Tool & Model:** Claude Code (Claude Opus 5.5)
+- **Skills / MCPs Used:** `egressmap-frontend-craft`; headless Chrome over CDP on the production containers.
+- **Prompt Summary:** With Rattle and the quantum module merged, bring the whole stack up, look for bugs and say what is missing.
+- **Checks:** API ruff, ty, pytest 123 (with and without the Rattle binary); ingestion 111; web biome, tsc, build; AnTT build and test with 24 theorems; differential parity 13,921/13,921; every route without console errors; a new site (eldiario.es) scanned end to end in 13.6 s.
+- **Fixed:** contradictory banner sentence when a consent manager loads without a banner (6 sites); unmeasured "home jurisdiction" claim; own tracking shown as 0 % tracking in the traffic split; quantum page restyled to the house style; top bar overflow at 390 px; production console errors from cancelled tiles.
+- **Found, not changed:** the bootstrap admin password in `.env` no longer matches the stored hash, so the admin cannot sign in locally.
