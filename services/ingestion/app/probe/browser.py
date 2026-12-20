@@ -209,7 +209,16 @@ class ProbeRunner:
     async def _load(self, page: Page, url: str, *, reload: bool = False) -> None:
         timeout_ms = self._settings.probe_navigation_timeout_s * 1000
         if reload:
-            await page.reload(wait_until="domcontentloaded", timeout=timeout_ms)
+            try:
+                await page.reload(wait_until="domcontentloaded", timeout=timeout_ms)
+            except PlaywrightError as exc:
+                # Many consent managers reload or redirect the page themselves right after the
+                # choice; that navigation aborts ours. It is the post-reject load we want, so wait
+                # for it instead of losing the whole second phase.
+                if not _navigation_superseded(exc):
+                    raise
+                log.info("probe_reload_superseded", url=page.url)
+                await page.wait_for_load_state("domcontentloaded", timeout=timeout_ms)
         else:
             await page.goto(url, wait_until="domcontentloaded", timeout=timeout_ms)
 
@@ -244,3 +253,9 @@ class ProbeRunner:
         except TimeoutError:
             return "failed"
         return "clicked" if bridge.opt_out_result else "failed"
+
+
+def _navigation_superseded(exc: Exception) -> bool:
+    """Our navigation was cut short by one the page started itself (not a network failure)."""
+    text = str(exc)
+    return "ERR_ABORTED" in text or "frame was detached" in text
