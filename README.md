@@ -197,9 +197,20 @@ Run a scan without the UI: `cd services/ingestion && uv run python -m app.cli sc
 
 The security- and business-critical pure domain functions of EgressMap — the **anti-SSRF IPv4/IPv6 network filter** (`services/ingestion/app/net/ssrf.py`), the **3-pillar sovereignty scoring & GDPR Art. 45 tier engine** (`services/api/app/domain/scoring.py`, `regions.py`), and the **speed-of-light RTT guard** (`services/ingestion/app/probe/geo_hints.py`) — also ship as a formally verified native x86-64 crate in **[`libs/verified-core/`](./libs/verified-core/README.md)** written in Anthropic's [**Rattle**](https://github.com/anthropics/rattle) (dependently-typed Rust-like language + **AnTT** proof assistant).
 
-- **Machine-checked theorems ([`libs/verified-core/core/proofs/Lib.antt`](./libs/verified-core/core/proofs/Lib.antt)):** **22 standalone AnTT theorems** + full function contracts (`requires`/`ensures`, `#![total]`, zero panics, zero integer overflow) verified down to x86-64 O3 machine code (`204 KB` static binary): proves that loopback (`127/8`, `::1`), RFC 1918 (`10/8`, `172.16/12`, `192.168/16`), CGNAT (`100.64/10`), cloud metadata (`169.254/16` and `::ffff:169.254.*.*`), IPv6 ULA/link-local/multicast, and IPv4 multicast/reserved ranges can never pass `is_public_ip`; that combined sovereignty scores are always in `[0, 100]`; that trackers never outscore cookieless CDNs; that extra pre-consent cookies, persisting trackers or a site's own tracking hosts can never improve the consent pillar; and that `< 50 ms` RTT to `US` is always flagged as an Anycast contradiction.
-- **Verified parity & real benchmark (`make test-verified`):** **100% differential parity across 13,697 test cases** (`6,080` IPv4/IPv6 SSRF + `4,732` GDPR tier & RTT cases across all 676 ISO codes + `2,885` exhaustive 3-pillar scoring combinations) and **14×–17.3× faster** on 20,000 IPv4 anti-SSRF checks (`250.1 ms` Python vs `14.4 ms` Rattle O3 batch).
+- **Machine-checked theorems ([`libs/verified-core/core/proofs/Lib.antt`](./libs/verified-core/core/proofs/Lib.antt)):** **24 standalone AnTT theorems** + full function contracts (`requires`/`ensures`, `#![total]`, zero panics, zero integer overflow) verified down to x86-64 O3 machine code (`204 KB` static binary): proves that loopback (`127/8`, `::1`), RFC 1918 (`10/8`, `172.16/12`, `192.168/16`), CGNAT (`100.64/10`), cloud metadata (`169.254/16` and `::ffff:169.254.*.*`), IPv6 ULA/link-local/multicast, and IPv4 multicast/reserved ranges can never pass `is_public_ip`; that combined sovereignty scores are always in `[0, 100]`; that trackers never outscore cookieless CDNs; that extra pre-consent cookies, persisting cookieless CDNs (softer than generic 3P), persisting trackers, or a site's own tracking hosts can never improve the consent pillar; and that `< 50 ms` RTT to `US` is always flagged as an Anycast contradiction.
+- **Verified parity & real benchmark (`make test-verified`):** **100% differential parity across 13,921 test cases** (`6,080` IPv4/IPv6 SSRF + `4,732` GDPR tier & RTT cases across all 676 ISO codes + `3,109` exhaustive 3-pillar scoring combinations) and **14×–17.3× faster** on 20,000 IPv4 anti-SSRF checks (`~250 ms` Python vs `~14–17 ms` Rattle O3 batch).
 - **Zero-friction fallback:** Docker and non-x86-64 hosts (e.g. Apple Silicon) run pure Python automatically. On x86-64 Linux with `libs/verified-core/bin/egressmap_verified` built (`make verified-core`), `services/api` and `services/ingestion` delegate transparently to the verified binary (disable anytime with `EGRESSMAP_USE_RATTLE=0`).
+
+## Quantum Infrastructure Diversification (Module F — QAOA Max-Cut)
+
+EgressMap includes an asynchronous **Qiskit 2.6+** Quantum Approximate Optimization Algorithm (QAOA) service (`POST /quantum/jobs` → `202 Accepted`, `GET /quantum/jobs`, `GET /quantum/jobs/{job_id}`) with an interactive workbench at `/quantum`:
+
+- Builds a weighted **infrastructure-dissimilarity graph** (`w_ij = 1 - |S_i ∩ S_j| / |S_i ∪ S_j|`) over observed RIPEstat ASNs and GLEIF ultimate legal parents across 4–10 monitored domains.
+- Optimizes variational QAOA parameters (`p ∈ {1, 2}`) locally via `StatevectorEstimator` + SciPy `COBYLA`, samples bitstrings via `StatevectorSampler` (`ENABLE_IBM_QUANTUM=false` default; safe fallback metadata if enabled without credentials), and verifies every run against the **classical exact brute-force optimum** to report the true approximation ratio.
+
+## Resilience, Load Testing & gRPC Benchmarks (N1 / N2 / E3)
+
+Full measured evidence (10 & 50 VU k6 benchmarks comparing Valkey cache OFF vs ON, E3 internal gRPC hop latency overhead, N1 ingestion-down degradation drill, and live Module F QAOA runs) lives in **[`docs/benchmarks-n1-n2-e3.md`](./docs/benchmarks-n1-n2-e3.md)**.
 
 ## Quality gates
 
@@ -215,7 +226,7 @@ See **[docs/deployment-aws.md](./docs/deployment-aws.md)**: frontend on AWS Ampl
 
 ## More documentation
 
-[`CONTEXT.md`](./CONTEXT.md) product spec and rubric · [`AGENTS.md`](./AGENTS.md) engineering rules · [`docs/architecture.md`](./docs/architecture.md) · [`docs/ai-usage-log.md`](./docs/ai-usage-log.md)
+[`CONTEXT.md`](./CONTEXT.md) product spec and rubric · [`AGENTS.md`](./AGENTS.md) engineering rules · [`docs/architecture.md`](./docs/architecture.md) · [`docs/benchmarks-n1-n2-e3.md`](./docs/benchmarks-n1-n2-e3.md) · [`docs/ai-usage-log.md`](./docs/ai-usage-log.md)
 
 ## Data sources and licences
 
