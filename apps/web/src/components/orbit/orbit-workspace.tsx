@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronLeft, ChevronRight, Maximize2 } from "lucide-react";
 import dynamic from "next/dynamic";
 import {
   type FormEvent,
@@ -15,7 +16,6 @@ import { OrbitPanelSidebar } from "@/components/orbit/orbit-panel-sidebar";
 import { useTheme } from "@/components/providers/theme-provider";
 import { GradeBadge } from "@/components/ui/grade-scale";
 import { parseSiteInput, useOrbitWorkspace, type ViewMode } from "@/hooks/use-orbit-workspace";
-import { useFlows } from "@/lib/api/hooks";
 import { receiverOf } from "@/lib/receiver";
 import type { EgressArc } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -61,7 +61,6 @@ export function OrbitWorkspace({
     syncUrlQuery,
   });
 
-  const flows = useFlows();
   const [query, setQuery] = useState("");
   const [inputError, setInputError] = useState<string | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -237,7 +236,6 @@ export function OrbitWorkspace({
           arcs={ws.visibleGlobeArcs}
           traceKey={ws.activeDomain}
           revealKey={ws.activeDomain ? `${ws.activeDomain}:${ws.consentFilter}` : null}
-          ambientFlows={flows.data?.edges}
           onTraceProgress={handleTraceProgress}
           viewer={ws.activeDomain && viewer ? { coords: viewer.coords, label: viewer.label } : null}
           originCoords={ws.dossier?.originCoords ?? null}
@@ -397,19 +395,17 @@ export function OrbitWorkspace({
         )}
       </div>
 
-      {/* Bottom-right on the landing view: ambient flow summary. */}
+      {/* Bottom-right on the landing view: live orbital coordinates. */}
       <div
+        ref={coordsElRef}
+        aria-hidden="true"
         className={cn(
-          "pointer-events-none fixed right-6 bottom-4 z-20 hidden font-mono text-[11px] tabular-nums transition-opacity duration-300 sm:flex",
+          "pointer-events-none fixed right-6 bottom-4 z-20 hidden font-mono text-[11px] tabular-nums transition-opacity duration-300 sm:block",
           isDay ? "text-[#4f545e]" : "text-white/55",
           panelMode === "collapsed" && !ws.activeDomain ? "opacity-100" : "opacity-0",
         )}
       >
-        {flows.data ? (
-          <span>
-            {flows.data.scannedDomains} sites · {flows.data.connections} flows
-          </span>
-        ) : null}
+        {formatCoord(LANDING_CENTER[1], "N", "S")} {formatCoord(LANDING_CENTER[0], "E", "W")}
       </div>
 
       {/* Landing search. Once a site is traced only the search stays, so the trace is visible. */}
@@ -597,6 +593,7 @@ export function OrbitWorkspace({
             aria-label={`Open the panel for ${ws.activeDomain}`}
             className="flex cursor-pointer items-center gap-2 rounded-l-[8px] border border-r-0 border-border bg-canvas/95 px-3 py-2.5 font-mono text-[11px] text-ink transition-colors hover:border-border-strong hover:bg-subtle"
           >
+            <ChevronLeft className="size-4 text-muted" />
             <span className="max-w-[130px] truncate">{ws.activeDomain}</span>
             {activeGrade ? <GradeBadge grade={activeGrade} className="text-[11px]" /> : null}
           </button>
@@ -610,10 +607,38 @@ export function OrbitWorkspace({
           panelMode === "expanded"
             ? "top-0 z-50 h-dvh w-screen translate-x-0 border-l-0 opacity-100"
             : panelMode === "sidebar"
-              ? "top-[46dvh] z-30 h-[54dvh] w-full translate-x-0 overflow-hidden rounded-t-[12px] border-t border-border opacity-100 sm:top-12 sm:h-[calc(100dvh-48px)] sm:w-[420px] sm:rounded-none sm:border-t-0 sm:border-l"
+              ? "top-[46dvh] z-30 h-[54dvh] w-full translate-x-0 max-sm:overflow-hidden rounded-t-[12px] border-t border-border opacity-100 sm:top-12 sm:h-[calc(100dvh-48px)] sm:w-[420px] sm:rounded-none sm:border-t-0 sm:border-l"
               : "pointer-events-none top-12 z-30 h-[calc(100dvh-48px)] w-[420px] translate-x-full border-l border-border opacity-0",
         )}
       >
+        {/* Side-edge arrow controls mounted on the left border separator with the globe (desktop) */}
+        {panelMode === "sidebar" ? (
+          <div className="absolute top-1/2 -left-8 z-40 hidden -translate-y-1/2 flex-col overflow-hidden rounded-l-[8px] border border-r-0 border-border bg-canvas sm:flex">
+            <button
+              type="button"
+              onClick={() => ws.setViewMode("collapsed")}
+              aria-label="Collapse sidebar to Orbit"
+              title="Collapse to Orbit"
+              className={cn(
+                "grid size-8 cursor-pointer place-items-center text-muted transition-colors hover:bg-subtle hover:text-ink",
+                ws.dossier && "border-b border-border",
+              )}
+            >
+              <ChevronRight className="size-4" />
+            </button>
+            {ws.dossier ? (
+              <button
+                type="button"
+                onClick={() => ws.setViewMode("expanded")}
+                aria-label="Expand to full screen"
+                title="Expand to full screen"
+                className="grid size-8 cursor-pointer place-items-center text-muted transition-colors hover:bg-subtle hover:text-ink"
+              >
+                <Maximize2 className="size-3.5" />
+              </button>
+            ) : null}
+          </div>
+        ) : null}
         {panelMode === "expanded" ? (
           <OrbitPanelExpanded
             activeDomain={ws.activeDomain}
