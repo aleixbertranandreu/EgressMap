@@ -45,6 +45,9 @@ class Settings(BaseSettings):
 
     ripestat_base_url: str = "https://stat.ripe.net/data"
     ripestat_sourceapp: str = "egressmap-udl"
+    # A caller on a private address shares this deployment's network (local Docker, a LAN), so
+    # its first hop starts from the deployment's own public egress IP instead of nowhere.
+    viewer_resolve_local_egress: bool = True
 
     enable_ibm_quantum: bool = False
 

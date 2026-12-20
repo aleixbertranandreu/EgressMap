@@ -5,7 +5,7 @@ import { GradeSpectrumBar } from "@/components/ui/grade-scale";
 import {
   type ConsentFilter,
   type JurisdictionSplit,
-  normalizeDomain,
+  parseSiteInput,
   type RegionFilter,
   type ScanAccess,
   type TrafficCategoryStat,
@@ -47,7 +47,7 @@ interface OrbitPanelExpandedProps {
   scanAccess: ScanAccess;
   onBackToOrbit: () => void;
   onCollapseToGlobe: () => void;
-  onSelectDomain: (domain: string) => void;
+  onTraceSite: (site: { domain: string; url: string }) => void;
   onConsentChange: (next: ConsentFilter) => void;
   onRegionChange: (next: RegionFilter) => void;
   onRunScan: () => void;
@@ -70,7 +70,7 @@ export function OrbitPanelExpanded({
   scanAccess,
   onBackToOrbit,
   onCollapseToGlobe,
-  onSelectDomain,
+  onTraceSite,
   onConsentChange,
   onRegionChange,
   onRunScan,
@@ -103,14 +103,14 @@ export function OrbitPanelExpanded({
 
   function handleDomainSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const parsed = normalizeDomain(searchInput);
+    const parsed = parseSiteInput(searchInput);
     if (!parsed) {
       setSearchError("Enter a valid domain (e.g. udl.cat)");
       return;
     }
     setSearchError(null);
     setSearchInput("");
-    onSelectDomain(parsed);
+    onTraceSite(parsed);
   }
 
   const gradeMeta = dossier?.grade ? GRADE_META[dossier.grade] : null;
@@ -118,7 +118,7 @@ export function OrbitPanelExpanded({
 
   return (
     <div className="flex h-dvh w-full flex-col bg-canvas text-body">
-      {/* Top Bar: ← Back to Orbit + Domain + Integrated Search + 3-Phase Toggle */}
+      {/* Top Bar: Back to Orbit + Domain + Integrated Search + 3-Phase Toggle */}
       <header className="sticky top-0 z-20 border-b border-border bg-canvas">
         <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-x-6 gap-y-3 px-6 py-3.5 lg:px-8">
           <div className="flex min-w-0 items-center gap-3.5">
@@ -127,7 +127,7 @@ export function OrbitPanelExpanded({
               onClick={onBackToOrbit}
               className="shrink-0 cursor-pointer rounded-[8px] border border-border-strong px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:bg-subtle"
             >
-              ← Back to Orbit
+              Back to Orbit
             </button>
 
             <button

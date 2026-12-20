@@ -51,6 +51,12 @@ class UserUpdate(BaseModel):
     password: Password | None = None
 
 
+class UserCreate(BaseModel):
+    email: EmailStr
+    password: Password
+    role: Role = "user"
+
+
 class RoleUpdate(BaseModel):
     role: Role
 

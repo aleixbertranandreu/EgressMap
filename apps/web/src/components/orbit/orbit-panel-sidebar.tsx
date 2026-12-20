@@ -1,18 +1,18 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Shuffle } from "lucide-react";
 import Link from "next/link";
-import { type FormEvent, useMemo, useState } from "react";
+import { useState } from "react";
+import { CountUp } from "@/components/ui/count-up";
 import { GradeBadge, GradeSpectrumBar } from "@/components/ui/grade-scale";
-import {
-  type ConsentFilter,
-  type JurisdictionSplit,
-  normalizeDomain,
-  type RegionFilter,
-  type ScanAccess,
+import type {
+  ConsentFilter,
+  JurisdictionSplit,
+  RegionFilter,
+  ScanAccess,
+  ScanState,
 } from "@/hooks/use-orbit-workspace";
 import { GRADE_META } from "@/lib/grades";
-import type { DomainDossier, DomainSummaryRow, EgressArc } from "@/lib/types";
+import type { DomainDossier, EgressArc } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const GEO_SOURCE_SHORT: Record<string, string> = {
@@ -32,14 +32,8 @@ const ROLE_SHORT: Record<string, string> = {
   third_party: "Third-party",
 };
 
-type DiscoveryPreset = "all" | "top_eu" | "leaks";
-
 interface OrbitPanelSidebarProps {
   activeDomain: string | null;
-  watchlist: DomainSummaryRow[];
-  watchlistLoading: boolean;
-  activeWatchlistIndex: number;
-  scannedWatchlistCount: number;
   dossier: DomainDossier | undefined;
   isLoading: boolean;
   isFetching: boolean;
@@ -54,13 +48,10 @@ interface OrbitPanelSidebarProps {
   selectedArcId: string | null;
   showAllOwnerLegs: boolean;
   jurisdictionSplit: JurisdictionSplit;
-  scan: { running: boolean; message: string | null };
+  scan: ScanState;
   scanAccess: ScanAccess;
-  onSelectDomain: (domain: string) => void;
-  onStepDomain: (delta: -1 | 1) => void;
-  onRandomDomain: () => void;
-  onPrefetchDomain: (domain: string) => void;
-  onBackToWatchlist: () => void;
+  onExpand: () => void;
+  onClose: () => void;
   onConsentChange: (next: ConsentFilter) => void;
   onRegionChange: (next: RegionFilter) => void;
   onSelectArc: (arcId: string | null) => void;
@@ -69,12 +60,20 @@ interface OrbitPanelSidebarProps {
   onRetry: () => void;
 }
 
+function ageLabel(iso: string | null | undefined): string | null {
+  if (!iso) return null;
+  const seconds = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
+  if (seconds < 3600) return `${Math.max(1, Math.round(seconds / 60))} min ago`;
+  if (seconds < 86_400) return `${Math.round(seconds / 3600)} h ago`;
+  return `${Math.round(seconds / 86_400)} days ago`;
+}
+
+const textButton =
+  "cursor-pointer rounded-[6px] px-2 py-1 text-[11.5px] font-medium text-muted transition-colors hover:bg-subtle hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
+
+/** The panel only ever describes the site that was traced: switching site happens in search. */
 export function OrbitPanelSidebar({
   activeDomain,
-  watchlist,
-  watchlistLoading,
-  activeWatchlistIndex,
-  scannedWatchlistCount,
   dossier,
   isLoading,
   isFetching,
@@ -91,11 +90,8 @@ export function OrbitPanelSidebar({
   jurisdictionSplit,
   scan,
   scanAccess,
-  onSelectDomain,
-  onStepDomain,
-  onRandomDomain,
-  onPrefetchDomain,
-  onBackToWatchlist,
+  onExpand,
+  onClose,
   onConsentChange,
   onRegionChange,
   onSelectArc,
@@ -103,43 +99,7 @@ export function OrbitPanelSidebar({
   onRunScan,
   onRetry,
 }: OrbitPanelSidebarProps) {
-  const [watchlistQuery, setWatchlistQuery] = useState("");
-  const [preset, setPreset] = useState<DiscoveryPreset>("all");
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
-
-  const filteredWatchlist = useMemo(() => {
-    const q = watchlistQuery.trim().toLowerCase();
-    return watchlist.filter((row) => {
-      if (preset === "top_eu" && (row.score === null || row.score < 70)) return false;
-      if (
-        preset === "leaks" &&
-        (row.postRejectPersisting === null || row.postRejectPersisting <= 0)
-      ) {
-        return false;
-      }
-      if (!q) return true;
-      return row.domain.toLowerCase().includes(q) || row.sector.toLowerCase().includes(q);
-    });
-  }, [watchlist, watchlistQuery, preset]);
-
-  const parsedCustomQuery = useMemo(() => normalizeDomain(watchlistQuery), [watchlistQuery]);
-  const hasExactMatch = useMemo(
-    () =>
-      parsedCustomQuery !== null &&
-      watchlist.some((row) => row.domain.toLowerCase() === parsedCustomQuery),
-    [parsedCustomQuery, watchlist],
-  );
-
-  function handleWatchlistSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (parsedCustomQuery) {
-      setWatchlistQuery("");
-      onSelectDomain(parsedCustomQuery);
-    } else if (filteredWatchlist.length === 1 && filteredWatchlist[0]) {
-      setWatchlistQuery("");
-      onSelectDomain(filteredWatchlist[0].domain);
-    }
-  }
 
   function copyValue(key: string, value: string) {
     void navigator.clipboard?.writeText(value);
@@ -149,221 +109,94 @@ export function OrbitPanelSidebar({
     }, 1400);
   }
 
-  // ---- MODE A: PRELOADED SEARCH SUGGESTIONS (initial sidebar before tracing a URL) ----
-  if (!activeDomain) {
-    const scannedCount = watchlist.filter((r) => r.score !== null).length;
-    return (
-      <div className="flex h-full flex-col bg-canvas text-body">
-        <header className="shrink-0 space-y-3.5 border-b border-border px-5 py-4">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <h2 className="text-sm font-semibold tracking-[-0.02em] text-ink">Suggested Sites</h2>
-              <p className="mt-0.5 text-[11.5px] text-muted">
-                <span className="font-mono text-ink tabular-nums">{scannedCount}</span> preloaded
-                European domains ready on Orbit
-              </p>
-            </div>
-            <div className="flex shrink-0 items-center gap-1.5">
-              <button
-                type="button"
-                onClick={onRandomDomain}
-                disabled={scannedCount === 0}
-                title="Jump to a random preloaded domain"
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-[6px] border border-border-strong px-2.5 py-1 text-[11px] font-medium text-ink transition-colors hover:bg-subtle disabled:opacity-40"
-              >
-                <Shuffle className="size-3" />
-                Random
-              </button>
-              <Link
-                href="/dashboard"
-                className="rounded-[6px] border border-border px-2.5 py-1 text-[11px] font-medium text-muted transition-colors hover:border-border-strong hover:text-ink"
-              >
-                Rankings
-              </Link>
-            </div>
-          </div>
+  if (!activeDomain) return null;
 
-          <form onSubmit={handleWatchlistSubmit} className="flex items-center gap-2">
-            <input
-              type="search"
-              value={watchlistQuery}
-              onChange={(e) => setWatchlistQuery(e.target.value)}
-              placeholder="Search suggestions or trace any URL…"
-              aria-label="Search suggestions or trace a domain"
-              className="w-full rounded-[8px] border border-border bg-subtle px-3 py-2 font-mono text-xs text-ink placeholder:font-sans placeholder:text-muted focus:border-border-strong focus:outline-none"
-            />
-            {parsedCustomQuery && !hasExactMatch ? (
-              <button
-                type="submit"
-                className="shrink-0 cursor-pointer rounded-[8px] bg-ink px-3 py-2 text-xs font-medium text-canvas transition-opacity hover:opacity-90"
-              >
-                Trace
-              </button>
-            ) : null}
-          </form>
+  const placeLine = dossier
+    ? [dossier.originCity, dossier.originCountry].filter(Boolean).join(", ")
+    : "";
+  const meta = dossier
+    ? [dossier.sector, placeLine, dossier.cmpName ? `consent banner by ${dossier.cmpName}` : null]
+        .filter(Boolean)
+        .join(", ")
+    : null;
 
-          <div className="flex items-center gap-2">
-            {(
-              [
-                ["all", "All sites"],
-                ["top_eu", "Top EU (A/B)"],
-                ["leaks", "Reject leaks"],
-              ] as const
-            ).map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setPreset(id)}
-                className={cn(
-                  "cursor-pointer rounded-[6px] border px-2.5 py-1 text-[11px] font-medium transition-colors",
-                  preset === id
-                    ? "border-border-strong bg-subtle text-ink"
-                    : "border-transparent text-muted hover:border-border hover:text-ink",
-                )}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </header>
-
-        <div className="flex-1 divide-y divide-border overflow-y-auto">
-          {watchlistLoading ? (
-            <p className="px-5 py-10 text-xs text-muted">Loading suggested sites…</p>
-          ) : filteredWatchlist.length === 0 ? (
-            <div className="space-y-3 px-5 py-10 text-xs text-muted">
-              <p>No preloaded suggestions match &ldquo;{watchlistQuery}&rdquo;.</p>
-              {parsedCustomQuery ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setWatchlistQuery("");
-                    onSelectDomain(parsedCustomQuery);
-                  }}
-                  className="cursor-pointer rounded-[8px] bg-ink px-3.5 py-2 text-xs font-medium text-canvas transition-opacity hover:opacity-90"
-                >
-                  Trace {parsedCustomQuery} live →
-                </button>
-              ) : null}
-            </div>
-          ) : (
-            filteredWatchlist.map((row, index) => {
-              const scorePct = row.score ?? 0;
-              const barColor =
-                scorePct >= 70 ? "bg-eu-ink" : scorePct >= 55 ? "bg-amber-ink" : "bg-crimson-ink";
-
-              return (
-                <button
-                  key={row.domain}
-                  type="button"
-                  onMouseEnter={() => onPrefetchDomain(row.domain)}
-                  onClick={() => onSelectDomain(row.domain)}
-                  className="block w-full cursor-pointer space-y-2 px-5 py-3.5 text-left transition-colors hover:bg-subtle/80"
-                >
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <span className="w-5 shrink-0 font-mono text-[11px] text-muted tabular-nums">
-                        {String(index + 1).padStart(2, "0")}
-                      </span>
-                      <span className="truncate font-mono text-[13px] font-medium text-ink">
-                        {row.domain}
-                      </span>
-                    </div>
-
-                    <div className="flex shrink-0 items-baseline gap-2 font-mono text-xs tabular-nums">
-                      <span className="text-muted">{row.score ?? "—"}</span>
-                      {row.grade ? (
-                        <GradeBadge grade={row.grade} className="w-4 text-right" />
-                      ) : null}
-                    </div>
-                  </div>
-
-                  {/* Mini proportional sovereignty bar */}
-                  <div className="pl-7">
-                    <div className="h-[3px] w-full overflow-hidden rounded-[2px] bg-subtle">
-                      <div
-                        style={{ width: `${scorePct}%` }}
-                        className={cn("h-full transition-[width] duration-300", barColor)}
-                      />
-                    </div>
-
-                    <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted">
-                      <span>
-                        {row.sector} ·{" "}
-                        <span className="font-mono text-body tabular-nums">
-                          {row.preConsentThirdParties}
-                        </span>{" "}
-                        pre-3P
-                      </span>
-                      <span className="font-mono text-[10.5px] tabular-nums">
-                        {row.postRejectPersisting !== null ? (
-                          <span
-                            className={
-                              row.postRejectPersisting > 0 ? "text-amber-ink" : "text-eu-ink"
-                            }
-                          >
-                            {row.postRejectPersisting > 0
-                              ? `${row.postRejectPersisting} persist after Reject`
-                              : "0 after Reject"}
-                          </span>
-                        ) : (
-                          <span>No banner</span>
-                        )}
-                      </span>
-                    </div>
-                  </div>
-                </button>
-              );
-            })
-          )}
+  const header = (
+    <header className="shrink-0 border-b border-border px-5 pt-4 pb-3.5">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="truncate font-mono text-base font-semibold tracking-[-0.02em] text-ink">
+            {activeDomain}
+          </h2>
+          {meta ? <p className="mt-0.5 truncate text-[11.5px] text-muted">{meta}</p> : null}
+        </div>
+        <div className="-mr-2 flex shrink-0 items-center">
+          {dossier ? (
+            <button type="button" onClick={onExpand} className={textButton}>
+              Expand
+            </button>
+          ) : null}
+          <button type="button" onClick={onClose} className={textButton}>
+            Close
+          </button>
         </div>
       </div>
-    );
-  }
+      {dossier ? (
+        <div className="mt-2 flex items-center gap-3 text-[11px] text-muted">
+          <span className={cn(dossier.stale && "text-amber-ink")}>
+            {isFetching
+              ? "Updating"
+              : `Measured ${ageLabel(dossier.lastScannedAt) ?? "recently"}${dossier.stale ? ", stale" : ""}`}
+          </span>
+          {scanAccess !== "trial_used" ? (
+            <button
+              type="button"
+              disabled={scan.running}
+              onClick={onRunScan}
+              className="cursor-pointer font-medium text-body underline decoration-border-strong underline-offset-4 transition-colors hover:text-ink hover:decoration-ink disabled:no-underline disabled:opacity-60"
+            >
+              {scan.running ? "Scanning" : "Scan again"}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+      {dossier && scan.running ? <ScanLog scan={scan} className="mt-3" /> : null}
+    </header>
+  );
 
-  // ---- MODE B: LOADING / UNSCANNED / OFFLINE ----
+  // ---- Loading, not measured yet, or offline ----
   if (!dossier) {
     return (
       <div className="flex h-full flex-col bg-canvas text-body">
-        <header className="shrink-0 space-y-2.5 border-b border-border px-5 py-4">
-          <div className="flex items-center justify-between gap-2 text-[11px]">
-            <button
-              type="button"
-              onClick={onBackToWatchlist}
-              className="cursor-pointer text-muted transition-colors hover:text-ink"
-            >
-              ← Suggested sites
-            </button>
-            <span className="font-mono text-muted">
-              {isLoading ? "Loading" : error === "not_found" ? "Not scanned" : "Offline"}
-            </span>
-          </div>
-          <h2 className="truncate font-mono text-base font-semibold text-ink">{activeDomain}</h2>
-        </header>
-
+        {header}
         <div className="space-y-4 px-5 py-6 text-xs">
           {isLoading ? (
-            <p className="animate-pulse text-muted">Querying EgressMap telemetry…</p>
+            <p className="animate-pulse text-muted">Loading the measurements</p>
           ) : error === "not_found" ? (
             <>
-              <p className="leading-relaxed text-body">
-                {scan.running
-                  ? (scan.message ?? "Running isolated Playwright probe…")
-                  : (scan.message ??
-                    "This domain has not been measured yet. Launch a live browser scan to capture pre-cookie and post-reject network egress.")}
-              </p>
+              <div>
+                <h3 className="text-sm font-semibold text-ink">Not measured yet</h3>
+                <p className="mt-1 leading-relaxed text-muted">
+                  A live scan opens the site in an isolated browser, records every connection before
+                  the cookie banner is answered and after Reject all, then locates and identifies
+                  each server. The globe draws them as they are stored.
+                </p>
+              </div>
+              {scan.running || scan.log.length > 0 ? <ScanLog scan={scan} /> : null}
+              {!scan.running && scan.message ? (
+                <p className="text-crimson-ink">{scan.message}</p>
+              ) : null}
               {scanAccess === "trial_used" ? (
-                <div className="space-y-2 pt-1">
+                <div className="space-y-2">
                   <Link
                     href="/login"
                     className="inline-flex rounded-[8px] bg-ink px-3.5 py-2 text-xs font-medium text-canvas transition-opacity hover:opacity-90"
                   >
                     Sign in to scan this site
                   </Link>
-                  <p className="text-[11px] text-muted">Your anonymous free try has been used.</p>
+                  <p className="text-[11px] text-muted">The free scan has been used.</p>
                 </div>
               ) : (
-                <div className="space-y-2 pt-1">
+                <div className="space-y-2">
                   <button
                     type="button"
                     disabled={scan.running}
@@ -371,13 +204,13 @@ export function OrbitPanelSidebar({
                     className="cursor-pointer rounded-[8px] bg-ink px-3.5 py-2 text-xs font-medium text-canvas transition-opacity hover:opacity-90 disabled:opacity-45"
                   >
                     {scan.running
-                      ? "Scanning…"
+                      ? "Scanning"
                       : scanAccess === "free_trial"
-                        ? "Run free live scan"
-                        : "Run live scan"}
+                        ? "Run a free live scan"
+                        : "Run a live scan"}
                   </button>
                   {scanAccess === "free_trial" && !scan.running ? (
-                    <p className="text-[11px] text-muted">No account needed · 1 free try</p>
+                    <p className="text-[11px] text-muted">One free scan without an account.</p>
                   ) : null}
                 </div>
               )}
@@ -399,143 +232,55 @@ export function OrbitPanelSidebar({
     );
   }
 
-  // ---- MODE C: ACTIVE DOMAIN LIVE SIDEBAR ----
   const gradeMeta = dossier.grade ? GRADE_META[dossier.grade] : null;
-  const placeLine = [dossier.originCity, dossier.originCountry].filter(Boolean).join(", ");
-  const statusLabel = isFetching ? "Updating" : dossier.stale ? "Stale" : "Live";
+  const pillars = [
+    ["Own servers", "35%", dossier.breakdown.infrastructureScore],
+    ["Third parties", "40%", dossier.breakdown.thirdPartyScore],
+    ["Consent", "25%", dossier.breakdown.consentScore],
+  ] as const;
 
   return (
     <div className="flex h-full flex-col bg-canvas text-body">
-      {/* Pinned Compact Header with Prev/Next Domain Stepper */}
-      <header className="shrink-0 space-y-2.5 border-b border-border px-5 py-4">
-        <div className="flex items-center justify-between gap-2 text-[11px]">
-          <button
-            type="button"
-            onClick={onBackToWatchlist}
-            className="cursor-pointer text-muted transition-colors hover:text-ink"
-          >
-            ← Suggestions
-          </button>
+      {header}
 
-          <div className="flex items-center gap-1.5">
-            {scannedWatchlistCount > 1 ? (
-              <div className="mr-1 inline-flex items-center rounded-[6px] border border-border bg-subtle">
-                <button
-                  type="button"
-                  onClick={() => onStepDomain(-1)}
-                  aria-label="Previous domain"
-                  title="Previous preloaded domain"
-                  className="grid size-6 cursor-pointer place-items-center text-muted transition-colors hover:text-ink"
-                >
-                  <ChevronLeft className="size-3.5" />
-                </button>
-                <span className="px-1 font-mono text-[10px] text-muted tabular-nums">
-                  {activeWatchlistIndex >= 0
-                    ? `${activeWatchlistIndex + 1}/${scannedWatchlistCount}`
-                    : `–/${scannedWatchlistCount}`}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => onStepDomain(1)}
-                  aria-label="Next domain"
-                  title="Next preloaded domain"
-                  className="grid size-6 cursor-pointer place-items-center text-muted transition-colors hover:text-ink"
-                >
-                  <ChevronRight className="size-3.5" />
-                </button>
-              </div>
-            ) : null}
-
-            <span
-              className={cn(
-                "rounded-[6px] border px-2 py-0.5 font-mono text-[10px] font-medium",
-                dossier.stale
-                  ? "border-amber-border bg-amber-bg text-amber-ink"
-                  : "border-eu-border bg-eu-bg text-eu-ink",
-              )}
-            >
-              {statusLabel}
-            </span>
-            {scanAccess !== "trial_used" ? (
-              <button
-                type="button"
-                disabled={scan.running}
-                onClick={onRunScan}
-                className="cursor-pointer rounded-[6px] border border-border-strong px-2 py-0.5 text-[10.5px] font-medium text-ink transition-colors hover:bg-subtle disabled:opacity-40"
-              >
-                {scan.running ? "Scanning…" : "Rescan"}
-              </button>
-            ) : null}
-          </div>
-        </div>
-
-        <div className="min-w-0">
-          <h2 className="truncate font-mono text-base font-semibold tracking-[-0.02em] text-ink">
-            {dossier.domain}
-          </h2>
-          <p className="mt-0.5 truncate text-[11.5px] text-muted">
-            {dossier.sector}
-            {placeLine ? ` · ${placeLine}` : ""}
-            {dossier.cmpName ? ` · CMP: ${dossier.cmpName}` : ""}
-          </p>
-        </div>
-
-        {scan.message ? (
-          <p className="font-mono text-[11px] text-cobalt-ink">{scan.message}</p>
-        ) : null}
-      </header>
-
-      {/* Single smooth vertical scroll region so nothing is ever cramped on laptop screens */}
       <div className="flex-1 overflow-y-auto">
-        {/* 2. Score + Grade Pill + Clean S..F Bar + 3 Calibrated Pillars */}
-        <section className="space-y-4 border-b border-border px-5 py-4">
-          <div className="flex items-baseline justify-between gap-3">
-            {dossier.score !== null && dossier.grade && gradeMeta ? (
-              <>
-                <div className="flex items-baseline gap-1.5 font-mono tabular-nums">
-                  <span className="text-3xl leading-none font-semibold tracking-[-0.03em] text-ink">
-                    {dossier.score}
-                  </span>
-                  <span className="text-xs text-muted">/ 100</span>
-                </div>
-                <span
-                  className={cn(
-                    "rounded-[6px] border border-border-strong bg-subtle px-2.5 py-1 font-mono text-[11px] font-semibold tracking-[0.03em]",
-                    gradeMeta.textClass,
-                  )}
-                >
-                  GRADE {dossier.grade} · {gradeMeta.label}
+        <section key={dossier.domain} className="space-y-4 border-b border-border px-5 py-4">
+          {dossier.score !== null && dossier.grade && gradeMeta ? (
+            <div className="flex items-end justify-between gap-3">
+              <div className="flex items-baseline gap-1.5 font-mono tabular-nums">
+                <CountUp
+                  value={dossier.score}
+                  className="text-[34px] leading-none font-semibold tracking-[-0.04em] text-ink"
+                />
+                <span className="text-xs text-muted">/ 100</span>
+              </div>
+              <div className="flex items-baseline gap-2">
+                <span className={cn("text-[12px] font-medium", gradeMeta.textClass)}>
+                  {gradeMeta.label}
                 </span>
-              </>
-            ) : (
-              <span className="text-xs text-muted">Not graded (no city-resolved servers)</span>
-            )}
-          </div>
+                <GradeBadge grade={dossier.grade} className="text-[26px] leading-none" />
+              </div>
+            </div>
+          ) : (
+            <p className="text-xs text-muted">Not graded: none of its servers could be located.</p>
+          )}
 
           {dossier.grade ? <GradeSpectrumBar grade={dossier.grade} /> : null}
 
-          {dossier.breakdown.infrastructureScore != null ||
-          dossier.breakdown.thirdPartyScore != null ||
-          dossier.breakdown.consentScore != null ? (
+          {pillars.some(([, , v]) => v != null) ? (
             <div className="grid grid-cols-3 gap-3 pt-1 font-mono text-xs tabular-nums">
-              <div className="border-t border-border pt-2">
-                <span className="block font-sans text-[10.5px] text-muted">Infra 35%</span>
-                <span className="mt-0.5 block text-ink">
-                  {dossier.breakdown.infrastructureScore ?? "—"}
-                </span>
-              </div>
-              <div className="border-t border-border pt-2">
-                <span className="block font-sans text-[10.5px] text-muted">3P 40%</span>
-                <span className="mt-0.5 block text-ink">
-                  {dossier.breakdown.thirdPartyScore ?? "—"}
-                </span>
-              </div>
-              <div className="border-t border-border pt-2">
-                <span className="block font-sans text-[10.5px] text-muted">Consent 25%</span>
-                <span className="mt-0.5 block text-ink">
-                  {dossier.breakdown.consentScore ?? "—"}
-                </span>
-              </div>
+              {pillars.map(([label, weight, v]) => (
+                <div key={label} className="border-t border-border pt-2">
+                  <span className="block font-sans text-[10.5px] text-muted">
+                    {label} <span className="text-muted/70">{weight}</span>
+                  </span>
+                  {v != null ? (
+                    <CountUp value={v} className="mt-0.5 block text-ink" />
+                  ) : (
+                    <span className="mt-0.5 block text-muted">n/a</span>
+                  )}
+                </div>
+              ))}
             </div>
           ) : null}
         </section>
@@ -610,7 +355,7 @@ export function OrbitPanelSidebar({
               onClick={onToggleAllOwnerLegs}
               className="cursor-pointer text-[11px] text-muted underline underline-offset-4 transition-colors hover:text-ink"
             >
-              {showAllOwnerLegs ? "Hide HQ lines" : "Show HQ lines"}
+              {showAllOwnerLegs ? "Hide owner headquarters" : "Show owner headquarters"}
             </button>
           </div>
 
@@ -630,9 +375,15 @@ export function OrbitPanelSidebar({
           </div>
 
           <div className="flex items-center justify-between font-mono text-[11px] tabular-nums">
-            <span className="text-eu-ink">EU {jurisdictionSplit.euPct}%</span>
-            <span className="text-amber-ink">US {jurisdictionSplit.usPct}%</span>
-            <span className="text-slate-ink">Other {jurisdictionSplit.otherPct}%</span>
+            <span className="text-eu-ink">
+              EU <CountUp value={jurisdictionSplit.euPct} />%
+            </span>
+            <span className="text-amber-ink">
+              US <CountUp value={jurisdictionSplit.usPct} />%
+            </span>
+            <span className="text-slate-ink">
+              Other <CountUp value={jurisdictionSplit.otherPct} />%
+            </span>
           </div>
         </section>
 
@@ -769,6 +520,32 @@ export function OrbitPanelSidebar({
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+function ScanLog({ scan, className }: { scan: ScanState; className?: string }) {
+  return (
+    <div className={cn("space-y-2", className)} aria-live="polite">
+      {scan.running ? (
+        <div className="relative h-[2px] overflow-hidden rounded-full bg-subtle">
+          <span className="absolute inset-y-0 left-0 w-1/3 animate-[scan-sweep_1.6s_ease-in-out_infinite] bg-cobalt-ink" />
+        </div>
+      ) : null}
+      <ol className="space-y-0.5 font-mono text-[10.5px] leading-relaxed">
+        {scan.log.map((line, index) => (
+          <li
+            // biome-ignore lint/suspicious/noArrayIndexKey: an append-only log
+            key={index}
+            className={cn(
+              "truncate",
+              index === scan.log.length - 1 && scan.running ? "text-ink" : "text-muted",
+            )}
+          >
+            {line}
+          </li>
+        ))}
+      </ol>
     </div>
   );
 }

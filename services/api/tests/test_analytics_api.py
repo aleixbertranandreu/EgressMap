@@ -152,8 +152,54 @@ async def test_anycast_gap_and_trends(data, api):
     assert len(trends["points"]) == 2
 
 
+async def test_concentration_groups_by_gleif_parent_and_jurisdiction(data, api):
+    body = (await api.get("/analytics/concentration")).json()
+    assert body["phase"] == "pre_consent"
+    ops = {o["label"]: o for o in body["operators"]}
+    assert ops["EURO HOST GMBH"]["domains"] == 2 and ops["EURO HOST GMBH"]["eu"] is True
+    assert ops["BIG CLOUD INC"]["confirmed"] is True and ops["BIG CLOUD INC"]["eu"] is False
+    countries = {c["key"]: c for c in body["countries"]}
+    assert set(countries) == {"DE", "US"}
+    assert body["euSharePct"] + body["nonEuSharePct"] + body["unconfirmedSharePct"] == 100.0
+    post = (await api.get("/analytics/concentration?phase=post_reject")).json()
+    assert [o["label"] for o in post["operators"]] == ["EURO HOST GMBH"]
+    assert (await api.get("/analytics/concentration?phase=nope")).status_code == 422
+
+
+async def test_flows_fold_contacts_into_origin_to_server_edges(data, api):
+    body = (await api.get("/analytics/flows")).json()
+    assert body["phase"] == "pre_consent" and body["connections"] >= len(body["edges"]) > 0
+    for edge in body["edges"]:
+        assert edge["sourceCoords"] != edge["targetCoords"]
+        assert edge["requests"] > 0 and edge["domains"] >= 1
+        assert edge["category"] in {
+            "EU_SOVEREIGN",
+            "EU_EDGE_US_PARENT",
+            "EU_EDGE_UNCONFIRMED",
+            "NON_EU_DIRECT",
+        }
+    ranks = [(-e["domains"], -e["requests"]) for e in body["edges"]]
+    assert ranks == sorted(ranks)
+    assert len((await api.get("/analytics/flows?limit=1")).json()["edges"]) == 1
+    assert (await api.get("/analytics/flows?phase=nope")).status_code == 422
+
+
 async def test_responses_are_cached_and_invalidated(data, api):
     await api.get("/analytics/summary")
     assert await data.state.cache._client.exists("analytics:summary") == 1
     assert await data.state.cache.invalidate_prefix("analytics:") >= 1
     assert await data.state.cache._client.exists("analytics:summary") == 0
+
+
+async def test_raw_observations_are_admin_only_filtered_and_paginated(data, api, admin_headers):
+    assert (await api.get("/admin/raw/observations")).status_code == 401
+    r = await api.get(
+        "/admin/raw/observations?domain=bad.com&phase=pre_consent&limit=2", headers=admin_headers
+    )
+    assert r.status_code == 200 and r.headers["x-total-count"] == "4" and len(r.json()) == 2
+    row = next(
+        o
+        for o in (await api.get("/admin/raw/observations?limit=50", headers=admin_headers)).json()
+        if o["host"] == "trk.eu-cdn.fr"
+    )
+    assert row["asnHolder"].startswith("EUHOST") and row["legalParent"] == "EURO HOST GMBH"
