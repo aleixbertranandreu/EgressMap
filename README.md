@@ -1,233 +1,383 @@
-<p align="left">
-  <img src="./docs/assets/logo.svg" alt="EgressMap logo" width="44" height="44" />
+<p align="center">
+  <img src="./docs/assets/readme/hero.svg" alt="EgressMap: a globe with measured data flows leaving Lleida for servers in Europe and the United States" width="100%" />
 </p>
 
-# EgressMap
+<p align="center">
+  <a href="https://github.com/aleixbertranandreu/EgressMap/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/aleixbertranandreu/EgressMap/actions/workflows/ci.yml/badge.svg?branch=main" /></a>
+  <img alt="Python 3.14" src="https://img.shields.io/badge/Python-3.14-3776AB?style=flat-square" />
+  <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-0.165-009688?style=flat-square" />
+  <img alt="Next.js 16" src="https://img.shields.io/badge/Next.js-16.5-111111?style=flat-square" />
+  <img alt="CockroachDB 3 nodes" src="https://img.shields.io/badge/CockroachDB-3_nodes-1f2937?style=flat-square" />
+  <img alt="Valkey" src="https://img.shields.io/badge/Valkey-9.2-1f2937?style=flat-square" />
+  <img alt="gRPC" src="https://img.shields.io/badge/gRPC-internal-244C5A?style=flat-square" />
+  <img alt="24 machine-checked theorems" src="https://img.shields.io/badge/AnTT-24_theorems-10b981?style=flat-square" />
+</p>
 
-**Where does your data really go?** Enter a website: EgressMap opens it in a real browser, records every server it contacts, and tells you **where those servers physically are** and **which company legally controls them**, before and after you click *Reject all*.
+<p align="center">
+  <b>Type a website. Watch where your data goes.</b><br/>
+  EgressMap opens the site in a real browser, records every server it talks to,<br/>
+  and tells you <b>where each one physically is</b>, <b>which company legally owns it</b>,<br/>
+  and <b>what keeps flowing after you click “Reject all”</b>.
+</p>
 
-*Project 2: Web Services, Distributed Computing (Universitat de Lleida, 2026/27), built as a real SaaS from day one.*
+<p align="center">
+  <a href="#see-it">See it</a> ·
+  <a href="#what-we-found">What we found</a> ·
+  <a href="#how-a-scan-works">How a scan works</a> ·
+  <a href="#the-score">The score</a> ·
+  <a href="#architecture">Architecture</a> ·
+  <a href="#run-it-in-two-commands">Run it</a> ·
+  <a href="#evidence">Evidence</a>
+</p>
 
-![stack](https://img.shields.io/badge/CockroachDB-3%20nodes-6933FF) ![valkey](https://img.shields.io/badge/Valkey-9.2-DC382D) ![fastapi](https://img.shields.io/badge/FastAPI-0.165-009688) ![next](https://img.shields.io/badge/Next.js-16.5-000000) ![py](https://img.shields.io/badge/Python-3.14-3776AB) ![grpc](https://img.shields.io/badge/gRPC-internal-244C5A)
+<p align="center"><sub>Project 2 · Web Services and Distributed Computing · Universitat de Lleida 2026/27 · Aleix Bertran & Bru</sub></p>
 
 ---
 
-## The idea in one picture
+## See it
 
-A server can sit in Frankfurt and still be legally controlled from the US. EgressMap separates the two questions:
+<p align="center">
+  <img src="./docs/assets/readme/orbit-trace.webp" alt="Tracing elpais.com on the globe: the camera flies to Madrid and every connection is drawn as an arc to the server that received it" width="100%" />
+</p>
+
+<p align="center"><sub><b>Orbit.</b> Tracing <code>elpais.com</code>: the globe flies to the site and draws one arc per connection, coloured by who controls the server. The panel scores the site and names every company that received data.</sub></p>
+
+---
+
+## What we found
+
+A server in Frankfurt can still be owned, and legally reachable, from the United States. EgressMap measures both sides of that question for every connection. Across the 60 sites scanned on **20 December 2026**:
+
+<table>
+  <tr>
+    <td align="center" width="25%"><h2>94%</h2><sub>of the servers a site uses<br/>are <b>physically in the EU</b></sub></td>
+    <td align="center" width="25%"><h2>14%</h2><sub>are <b>owned by European</b><br/>companies</sub></td>
+    <td align="center" width="25%"><h2>28 / 30</h2><sub>sites whose banner could be refused<br/>keep sending data <b>after “Reject all”</b></sub></td>
+    <td align="center" width="25%"><h2>58 · C</h2><sub>average sovereignty score<br/>(0 to 100, graded S to F)</sub></td>
+  </tr>
+</table>
+
+That gap between *where* and *who* is what we call the **anycast illusion**: an EU edge in front of a non-EU owner. Every number on screen comes from a measurement. When something cannot be determined, such as a server with no city or an operator GLEIF does not know, it is shown as unknown and left out of the score, never guessed.
+
+---
+
+## How a scan works
+
+<p align="center">
+  <img src="./docs/assets/readme/scan-flow.svg" alt="Six stages: real browser, before consent, reject all, where (RIPEstat), who owns it (GLEIF), score" width="100%" />
+</p>
+
+<p align="center">
+  <img src="./docs/assets/readme/live-scan.webp" alt="A live scan of twitch.tv: the site has never been measured, the panel streams each stage, then the arcs appear" width="100%" />
+</p>
+
+<p align="center"><sub><b>A site nobody had measured.</b> Signed in, typing <code>twitch.tv</code> starts a live scan: the panel streams each stage as it happens (the wait is sped up ×5), then the result lands on the globe. Anonymous visitors get one free scan.</sub></p>
+
+<details>
+<summary><b>The same scan, step by step, across the services</b></summary>
 
 ```mermaid
-flowchart LR
-    U([You enter a URL]) --> B[Real browser visit<br/>Playwright + autoconsent]
-    B --> H[Every host contacted<br/>+ the IP actually used]
-    H --> R["RIPEstat<br/>IP → ASN → <b>physical location</b>"]
-    R --> G["GLEIF<br/>operator → <b>legal ultimate parent</b>"]
-    G --> V{{"Verdict per connection"}}
-    V --> A["🟢 EU servers, EU parent"]
-    V --> C["🟠 EU servers, non-EU parent<br/>(the 'anycast illusion')"]
-    V --> D["🔴 Servers outside the EEA"]
+sequenceDiagram
+    autonumber
+    actor You
+    participant Web as Next.js
+    participant API as FastAPI
+    participant Ing as Ingestion (gRPC)
+    participant Chr as Chromium
+    participant Ext as RIPEstat · GLEIF
+    participant DB as CockroachDB
+
+    You->>Web: twitch.tv
+    Web->>API: POST /analytics/scan
+    API->>Ing: ScanDomain (idempotent request key)
+    API-->>Web: 202 + run id
+    Web->>API: GET /etl/runs/{id}/stream (SSE)
+    API->>Ing: WatchRun (server stream)
+    Ing->>Chr: visit, record every host and IP
+    Note over Chr: phase 1, before any consent
+    Chr->>Chr: autoconsent clicks “Reject all”
+    Note over Chr: phase 2, reload and record again
+    Ing->>Ext: IP → network → city · operator → legal parent
+    Ing->>DB: store the day’s snapshot
+    Ing-->>API: progress events
+    API-->>Web: live progress, then done
+    Web->>API: GET /analytics/domains/twitch.tv/map
+    API-->>Web: scored dossier with every arc
 ```
 
-Every number on screen is **measured**. If something can't be determined (a server with no location, an operator GLEIF doesn't know) it is shown as unknown and flagged, never guessed.
+</details>
 
 ---
 
-## Run it locally (2 commands)
+## The score
 
-Requires Docker. Nothing else.
+Three pillars, all measured, all shown on screen with their own number:
 
-```bash
-make up        # creates .env with fresh secrets, builds and starts everything
-make smoke     # (other terminal) health + login + analytics check
+```mermaid
+%%{init: {"themeVariables": {"pie1": "#10b981", "pie2": "#38bdf8", "pie3": "#f59e0b", "pieStrokeColor": "#0d1117", "pieOuterStrokeColor": "#30363d", "pieSectionTextColor": "#0d1117", "pieTitleTextSize": "18px"}}}%%
+pie showData
+    title Weight of each pillar in the 0 to 100 score
+    "Own infrastructure" : 35
+    "Third parties" : 40
+    "Consent and cookies" : 25
 ```
 
-| What | Where |
+| Pillar | What it measures |
 | :-- | :-- |
-| Web app | http://localhost:3000 |
-| API + interactive docs | http://localhost:8000/docs |
-| CockroachDB console | http://localhost:8081 (all host ports are picked free by `make setup` and printed there) |
-| Admin login | `admin@egressmap.local`, password in `.env` (`BOOTSTRAP_ADMIN_PASSWORD`) |
+| **Own infrastructure** (35%) | Where the site’s own servers are and who owns them: EU/EEA, a country with a GDPR adequacy decision, the US, or elsewhere. |
+| **Third parties** (40%) | Every other company that receives data, counted once per legal owner and weighted by role: a cookieless CDN costs less than an ad tracker. |
+| **Consent** (25%) | Third parties setting cookies, and the site’s own tracking hosts, before any consent (−0.12 each), and what still receives data after “Reject all” (−0.28 per tracker, −0.18 per other service, −0.05 per cookieless CDN). |
 
-The database fills itself: on first start the ingestion service scans the 58 watchlist sites with RIPEstat and then resolves their legal owners with GLEIF (`ETL_RUN_ON_START`, about 5 to 10 minutes), and repeats both on their schedule. Admins can also run them by hand from **Admin**, and any signed-in user can scan a single URL from Orbit.
+<details>
+<summary><b>How one connection is scored</b></summary>
 
-**Try it without an account:** every visitor gets one free scan per IP (the report page offers it when a site hasn't been scanned). After that, sign in to keep scanning. The limit lives in Valkey, stores only a keyed hash of the IP, and is configurable (`GUEST_SCAN_LIMIT`, `GUEST_SCANS_PER_DAY_GLOBAL`, `TRUSTED_PROXY_HOPS`; see `.env.example`).
+A connection counts only when its server is located to a **city** (country-only fixes from IP registries describe the owner’s paperwork, not the machine). Then:
 
-Port clash with another project? `make setup` already picks free ports when it creates `.env`; to change them later, edit `API_HOST_PORT`, `WEB_HOST_PORT`, `CRDB_*_HOST_PORT` in `.env`.
+| Server location | Owner | Score |
+| :-- | :-- | :-: |
+| EU/EEA | EU/EEA | 1.00 |
+| EU/EEA | GDPR-adequate country (CH, GB, JP…) | 0.88 |
+| EU/EEA | not resolved by GLEIF | 0.78 |
+| EU/EEA | outside, as a CDN / as a tracker | 0.62 / 0.35 |
+| United States | first party on its own network / tracker | 0.55 / 0.10 |
+| Other non-adequate country | tracker | 0.00 |
+
+Grades: **S** ≥ 95 · **A** ≥ 85 · **B** ≥ 70 · **C** ≥ 55 · **D** ≥ 35 · **F** below. A site with no located server is shown as *not graded*. The full table lives in [`services/api/app/domain/scoring.py`](./services/api/app/domain/scoring.py), and the same function is formally verified (see [below](#a-formally-verified-core)).
+
+</details>
+
+<p align="center">
+  <img src="./docs/assets/readme/report.webp" alt="Full report for wallapop.com: score 39 D, jurisdiction split, traffic by role, and a table of every connection with its owner, network, role and consent outcome" width="100%" />
+</p>
+
+<p align="center"><sub><b>Full report.</b> Every connection with its city, IP, legal owner (with LEI), network, role and whether it survived “Reject all”. Exportable as JSON.</sub></p>
+
+---
+
+## Ranking
+
+<p align="center">
+  <img src="./docs/assets/readme/ranking.webp" alt="The ranking: filtering by grade, searching wallapop, opening its row and tracing it on the globe" width="100%" />
+</p>
+
+<p align="center"><sub>Filter by grade, search, open a row to see where the data goes and who receives it, and send it to the globe in one click.</sub></p>
+
+<p align="center">
+  <img src="./docs/assets/readme/day-night.webp" alt="The landing page split diagonally between the night theme with the Moon and the day theme with the Sun" width="100%" />
+</p>
+
+<p align="center"><sub><b>Night and day.</b> Click the Moon or the Sun to switch theme; the globe re-lights with it.</sub></p>
 
 ---
 
 ## Architecture
 
 ```mermaid
-flowchart TB
-    subgraph Browser
-      W["Next.js 16<br/>MapLibre globe · deck.gl · hand-built SVG Atlas"]
+flowchart LR
+    subgraph client["Browser"]
+      W["Next.js 16 · React 19<br/>MapLibre globe + deck.gl arcs"]
     end
 
     subgraph public_net["public network"]
-      API["FastAPI<br/>auth · analytics · ETL proxy · SSE"]
-      ING["Ingestion (gRPC)<br/>Playwright · ETL · scheduler"]
+      API["FastAPI gateway<br/>auth · RBAC · analytics · SSE · quantum jobs"]
+      ING["Ingestion service<br/>gRPC · Playwright · ETLs · scheduler"]
     end
 
-    subgraph internal_net["internal network (no host ports)"]
-      DB[("CockroachDB<br/>3-node Raft")]
-      VK[("Valkey 9.2<br/>cache · refresh tokens")]
+    subgraph internal_net["internal network · no host ports"]
+      DB1[("CockroachDB 1")]
+      DB2[("CockroachDB 2")]
+      DB3[("CockroachDB 3")]
+      VK[("Valkey<br/>cache · rate limits · tokens")]
     end
 
-    W -- "HTTPS + JWT" --> API
-    API -- "SQL" --> DB
-    API -- "cache" --> VK
-    API -- "gRPC + shared secret" --> ING
-    ING -- "upserts" --> DB
-    ING -- "cache" --> VK
-    ING -- "rate-limited, retried, circuit-broken" --> RIPE[(RIPEstat)]
+    W -- "HTTPS · JWT · SSE" --> API
+    API -- "gRPC + shared secret + deadlines" --> ING
+    API --> DB1
+    API --> VK
+    ING --> DB1
+    ING --> VK
+    DB1 <-. "Raft" .-> DB2
+    DB2 <-. "Raft" .-> DB3
+    DB3 <-. "Raft" .-> DB1
+    ING -- "rate-limited · retried · circuit-broken" --> RIPE[(RIPEstat)]
     ING --> GLEIF[(GLEIF)]
-    ING -- "headless Chromium" --> WEB[(Scanned websites)]
+    ING -- "headless Chromium" --> SITES[(Scanned websites)]
 ```
 
-Design rules worth knowing:
+- **Distributed by design.** Three CockroachDB nodes replicate every range with Raft, so the data survives a node going down (the services connect through `crdb-1`; stopping `crdb-2` or `crdb-3` is invisible to users). The browser never talks to ingestion: only the API can, over gRPC with a shared secret and deadlines on every call.
+- **Upstreams fail, the product does not.** RIPEstat and GLEIF calls have timeouts, jittered backoff only on timeouts/5xx/429, rate limits (RIPEstat under 6 concurrent, GLEIF ≤ 60/min) and a circuit breaker each. When one is down, stored data is served and flagged `stale` with its age.
+- **The browser is hostile.** Chromium runs unprivileged and every URL and sub-request is checked so a scanned page can never reach private networks (anti-SSRF, also formally verified).
+- **It fills itself.** On first start, ingestion scans the watchlist with RIPEstat and then resolves owners with GLEIF; both repeat on a schedule.
 
-- **The ingestion service is never published to the host.** Only the API can call it, and every call carries a shared secret.
-- **The browser is treated as hostile.** It runs as a non-root user, and every URL (and every sub-request) is checked so it can never reach private networks (anti-SSRF).
-- **Upstream failures degrade, they don't crash.** RIPEstat and GLEIF calls use timeouts, jittered backoff (only on timeouts/5xx/429), rate limits and circuit breakers. If one is down, stored data is still served and flagged `stale`.
-
-### What happens when you scan a site
-
-```mermaid
-sequenceDiagram
-    autonumber
-    actor User
-    participant Web as Web
-    participant API as API
-    participant Ing as Ingestion
-    participant Net as Chromium
-    participant Ext as RIPEstat / GLEIF
-    participant DB as CockroachDB
-
-    User->>Web: Scan example.com
-    Web->>API: POST /analytics/scan
-    API->>Ing: gRPC ScanDomain (idempotent)
-    API-->>Web: 202 run id
-    Web->>API: GET /etl/runs/{id}/stream (SSE)
-    Ing->>Net: Visit page, record hosts + IPs
-    Note over Net: phase 1: before any consent
-    Net->>Net: Click "Reject all" if a banner is recognised
-    Note over Net: phase 2: reload, record again
-    Ing->>Ext: IP → ASN → location, operator → legal parent
-    Ing->>DB: store scan (replaces that day's snapshot)
-    Ing-->>API: progress events
-    API-->>Web: live progress, then done
-    Web->>API: GET /analytics/domains/example.com/map
-    API->>DB: read + score
-    API-->>Web: report
-```
-
-### The score, explained
-
-No hidden penalties. For each server contacted **before consent** whose location is known:
-
-| Verdict | Weight |
-| :-- | :-: |
-| 🟢 EU/EEA server **and** EU/EEA owner confirmed by GLEIF | **1.0** |
-| 🟠 EU/EEA server, owner confirmed **outside** the EEA | **0.5** |
-| 🔵 EU/EEA server, owner **not resolved** (we make no claim either way) | **0.5** |
-| 🔴 Server outside the EEA | **0** |
-
-`score = 100 × (sum of weights) ÷ (number of located servers)` → grade **S** (≥95) · **A** (≥85) · **B** (≥70) · **C** (≥55) · **D** (≥35) · **F**.
-
-A server only counts as *located* when the geolocation reaches a **city**. Country-only fixes are shown as "approximate" and left out of the score: geolocation databases fall back to the country where the IP block is *registered*, which says where the owner is, not where the server is (e.g. Wikimedia's servers in Amsterdam come back as "United States"). A site with no located servers is shown as *not graded* rather than given a number.
-
-Consent behaviour is reported separately (how many third parties are *still* contacted after *Reject all*) and is shown as "not evaluated" when no cookie banner was recognised. Note that *not recognised* does not prove *absent*: custom banners and pay-or-consent walls with no reject button exist.
-
-### Data model
+<details>
+<summary><b>Data model</b></summary>
 
 ```mermaid
 erDiagram
-    domains ||--o{ scans : "daily snapshot"
+    domains ||--o{ scans : "one snapshot per day"
     scans ||--o{ scan_observations : contains
-    scan_observations }o--|| asns : "operated by"
+    scan_observations }o--|| asns : "network"
     asns }o--o| gleif_entities : "legal owner"
     etl_runs ||--o{ scans : produced
     users ||--o{ usage_events : makes
+    users ||--o{ quantum_jobs : submits
 
     domains { string domain PK string sector bool active }
-    scans { string domain PK date bucket PK string reject_outcome string cmp_name }
-    scan_observations { string host string ip int asn string country float lat float lon string phase }
+    scans { string domain PK date bucket PK string status string reject_outcome string cmp_name }
+    scan_observations { string target_domain string ip int asn string physical_city float lat float lon string phase }
     asns { int asn PK string holder }
-    gleif_entities { string holder_key PK string parent_name string parent_country string match }
-    etl_runs { uuid run_id PK string request_key UK string status }
+    gleif_entities { string holder_key PK string lei string parent_name string parent_country }
+    etl_runs { uuid run_id PK string request_key UK string trigger string status }
+    quantum_jobs { uuid id PK string status json request json result string backend }
 ```
+
+</details>
+
+<details>
+<summary><b>The internal gRPC contract</b></summary>
+
+[`proto/ingestion.proto`](./proto/ingestion.proto) is the single source of truth; stubs are generated (`make proto`), never edited.
+
+| RPC | Purpose |
+| :-- | :-- |
+| `StartRun` | Start a RIPEstat or GLEIF ETL; idempotent on its request key |
+| `ScanDomain` | Scan one URL on demand |
+| `WatchRun` | Server stream of progress events, relayed to the browser as SSE |
+| `GetRun` | Status and counters of a run |
+| `HealthCheck` | Overall status and the health of each upstream source, used by `/health` |
+
+</details>
 
 ---
 
-## Repository map
+## A formally verified core
 
-```text
-.
-├── apps/web/            Next.js app (landing, dashboard, per-site report, admin)
-├── services/
-│   ├── api/             FastAPI gateway: auth/RBAC, analytics, ETL proxy, health
-│   └── ingestion/       gRPC service: Playwright probe, RIPEstat + GLEIF ETLs, scheduler, CLI
-├── libs/
-│   ├── db/              Shared SQLAlchemy models + CockroachDB dialect
-│   └── verified-core/   Formally verified Rattle + AnTT x86-64 core (anti-SSRF, scoring, RTT)
-├── proto/               ingestion.proto: the internal API contract (single source of truth)
-├── scripts/             setup.sh (creates .env), smoke.sh (post-start check)
-├── loadtests/           k6 scenarios (local only, never against RIPEstat/GLEIF)
-├── docs/                architecture, AWS deployment, AI usage log
-└── docker-compose.yml   the whole stack
+The functions that guard the system and decide the grade are also written in **[Rattle](https://github.com/anthropics/rattle)** with proofs in its **AnTT** prover, compiled to a 204 KB x86-64 binary that the Python services call when it is present ([`libs/verified-core/`](./libs/verified-core/README.md)).
+
+| What is proved | Examples |
+| :-- | :-- |
+| **Anti-SSRF** | Loopback, RFC 1918, CGNAT, cloud metadata (`169.254/16`, also IPv4-mapped IPv6), IPv6 ULA and link-local can never pass `is_public_ip`. |
+| **Scoring** | Scores always stay in 0 to 100; a tracker never outscores a cookieless CDN; extra trackers, persisting services or a site’s own tracking hosts can never *raise* the consent score. |
+| **Physics** | Under 50 ms round trip to the US is always flagged as an anycast contradiction. |
+
+**24 machine-checked theorems**, **13,921 / 13,921** identical answers against the Python implementation in a differential test, and anti-SSRF checks **14.7× faster**. Docker and non-x86 hosts run the pure-Python path automatically (`EGRESSMAP_USE_RATTLE=0` forces it).
+
+---
+
+## Quantum: splitting sites by shared infrastructure
+
+<p align="center">
+  <img src="./docs/assets/readme/quantum.webp" alt="The quantum workbench: six sites split into two groups by QAOA, matching the exact optimum" width="100%" />
+</p>
+
+Which sites would fail together if one provider went down? EgressMap builds a graph whose edges say how *different* two sites’ networks and owners are, and splits it in two with **QAOA** (Qiskit 2.6, local simulator) so that the two groups share as little hosting as possible: the split you would want if one provider failed. Every run is checked against the exact brute-force optimum, and every run we recorded reached **100%** of it. Real IBM hardware is off by default and capped (`ENABLE_IBM_QUANTUM`).
+
+---
+
+## Admin
+
+<p align="center">
+  <img src="./docs/assets/readme/admin.webp" alt="Admin: health of CockroachDB, Valkey, ingestion, RIPEstat and GLEIF, and buttons to run the pipelines with live events" width="100%" />
+</p>
+
+Health of every dependency with live latency and circuit state, ETL runs with a live event stream, raw RIPEstat and GLEIF data, user and role management, and usage statistics per endpoint and user.
+
+---
+
+## Run it in two commands
+
+Requires Docker, nothing else.
+
+```bash
+make up      # creates .env with fresh secrets, builds and starts the whole stack
+make smoke   # in another terminal: health, admin login and analytics check
 ```
 
-## Everyday commands
+| What | Where |
+| :-- | :-- |
+| Web app | http://localhost:3000 |
+| API and interactive docs | http://localhost:8000/docs |
+| CockroachDB console | http://localhost:8081 |
+| Admin | `admin@egressmap.local`, password in `.env` (`BOOTSTRAP_ADMIN_PASSWORD`) |
+
+If a port is taken, `make setup` picks a free one when it writes `.env` and prints it.
+
+- **The data arrives by itself.** About 5 to 10 minutes after the first start the ranking is full: ingestion scans the 58 watchlist sites, then resolves their owners (`ETL_RUN_ON_START`).
+- **The admin always works.** Every start restores the `.env` admin (password, role, not deleted), so a demo cannot lock itself out (`BOOTSTRAP_ADMIN_ENFORCE`).
+- **Try it without an account.** Each visitor gets one free scan per IP; the limit lives in Valkey and stores only a keyed hash of the IP (`GUEST_SCAN_LIMIT`).
+
+<details>
+<summary><b>Everyday commands</b></summary>
 
 | Command | Does |
 | :-- | :-- |
 | `make up` / `make up-d` | Build and start everything (foreground / background) |
+| `make down` / `make logs` | Stop (keeps the data) / follow the logs |
 | `make smoke` | Health, admin login and analytics check |
-| `make down` | Stop (keeps the data volumes) |
-| `make proto` | Regenerate gRPC stubs (never hand-edit them) |
-| `make test-infra` | Start CockroachDB + Valkey for the integration tests |
-| `make test` | All Python test suites |
-| `make lint` / `make typecheck` | Ruff + Biome / ty + TypeScript |
-| `make vendor` | Download the pinned autoconsent bundle to run the probe outside Docker |
+| `make test-infra` then `make test` | Start CockroachDB and Valkey for tests, then run every Python suite |
+| `make lint` / `make typecheck` | Ruff and Biome / ty and TypeScript |
+| `make proto` | Regenerate the gRPC stubs |
+| `make gen-api` | Regenerate the typed web client from the API’s OpenAPI schema |
+| `make verified-core` / `make test-verified` | Build the Rattle binary / run the differential parity test |
+| `make vendor` | Fetch the pinned autoconsent bundle to run the probe outside Docker |
 
-Run a scan without the UI: `cd services/ingestion && uv run python -m app.cli scan https://example.com`
+Scan one site without the UI: `cd services/ingestion && uv run python -m app.cli scan https://example.com`
 
-## Formally verified core (Rattle + AnTT)
+</details>
 
-The security- and business-critical pure domain functions of EgressMap — the **anti-SSRF IPv4/IPv6 network filter** (`services/ingestion/app/net/ssrf.py`), the **3-pillar sovereignty scoring & GDPR Art. 45 tier engine** (`services/api/app/domain/scoring.py`, `regions.py`), and the **speed-of-light RTT guard** (`services/ingestion/app/probe/geo_hints.py`) — also ship as a formally verified native x86-64 crate in **[`libs/verified-core/`](./libs/verified-core/README.md)** written in Anthropic's [**Rattle**](https://github.com/anthropics/rattle) (dependently-typed Rust-like language + **AnTT** proof assistant).
+---
 
-- **Machine-checked theorems ([`libs/verified-core/core/proofs/Lib.antt`](./libs/verified-core/core/proofs/Lib.antt)):** **24 standalone AnTT theorems** + full function contracts (`requires`/`ensures`, `#![total]`, zero panics, zero integer overflow) verified down to x86-64 O3 machine code (`204 KB` static binary): proves that loopback (`127/8`, `::1`), RFC 1918 (`10/8`, `172.16/12`, `192.168/16`), CGNAT (`100.64/10`), cloud metadata (`169.254/16` and `::ffff:169.254.*.*`), IPv6 ULA/link-local/multicast, and IPv4 multicast/reserved ranges can never pass `is_public_ip`; that combined sovereignty scores are always in `[0, 100]`; that trackers never outscore cookieless CDNs; that extra pre-consent cookies, persisting cookieless CDNs (softer than generic 3P), persisting trackers, or a site's own tracking hosts can never improve the consent pillar; and that `< 50 ms` RTT to `US` is always flagged as an Anycast contradiction.
-- **Verified parity & real benchmark (`make test-verified`):** **100% differential parity across 13,921 test cases** (`6,080` IPv4/IPv6 SSRF + `4,732` GDPR tier & RTT cases across all 676 ISO codes + `3,109` exhaustive 3-pillar scoring combinations) and **14×–17.3× faster** on 20,000 IPv4 anti-SSRF checks (`~250 ms` Python vs `~14–17 ms` Rattle O3 batch).
-- **Zero-friction fallback:** Docker and non-x86-64 hosts (e.g. Apple Silicon) run pure Python automatically. On x86-64 Linux with `libs/verified-core/bin/egressmap_verified` built (`make verified-core`), `services/api` and `services/ingestion` delegate transparently to the verified binary (disable anytime with `EGRESSMAP_USE_RATTLE=0`).
+## Evidence
 
-## Quantum Infrastructure Diversification (Module F — QAOA Max-Cut)
+Everything below was measured on the running stack; the details and raw files are in [`docs/benchmarks-n1-n2-e3.md`](./docs/benchmarks-n1-n2-e3.md).
 
-EgressMap includes an asynchronous **Qiskit 2.6+** Quantum Approximate Optimization Algorithm (QAOA) service (`POST /quantum/jobs` → `202 Accepted`, `GET /quantum/jobs`, `GET /quantum/jobs/{job_id}`) with an interactive workbench at `/quantum`:
+| | Result |
+| :-- | :-- |
+| **N1 · resilience** | With `ingestion` stopped, analytics keep answering 200 from stored data, `/health` reports `degraded`, scans return a clean 503. It recovers on its own 5 s after a restart. |
+| **N2 · load (k6, 60 s per level)** | At 50 users, the Valkey cache takes the API from **24 to 484 requests/s** and p95 from **3.35 s to 56 ms**, 0% errors. |
+| **E3 · internal gRPC** | The extra hop costs about 13 to 17 ms at the median and stays at 213 ms p95 with 20 concurrent callers. |
+| **Tests** | API 125 and ingestion 114 tests against real CockroachDB and Valkey; Biome, TypeScript and a production build for the web. CI runs all of it on every PR. |
+| **Security** | No secrets in the repo, strict Pydantic validation, CORS limited to the UI, JSON logs with a `request_id` on every line and no passwords or tokens. |
 
-- Builds a weighted **infrastructure-dissimilarity graph** (`w_ij = 1 - |S_i ∩ S_j| / |S_i ∪ S_j|`) over observed RIPEstat ASNs and GLEIF ultimate legal parents across 4–10 monitored domains.
-- Optimizes variational QAOA parameters (`p ∈ {1, 2}`) locally via `StatevectorEstimator` + SciPy `COBYLA`, samples bitstrings via `StatevectorSampler` (`ENABLE_IBM_QUANTUM=false` default; safe fallback metadata if enabled without credentials), and verifies every run against the **classical exact brute-force optimum** to report the true approximation ratio.
+<details>
+<summary><b>Where each part of the assignment lives</b></summary>
 
-## Resilience, Load Testing & gRPC Benchmarks (N1 / N2 / E3)
+| Module | Where |
+| :-- | :-- |
+| **A** · ETLs from 2 public APIs (RIPEstat, GLEIF) | [`services/ingestion/app/etl/`](./services/ingestion/app/etl/), [`clients/`](./services/ingestion/app/clients/) |
+| **B1** · Auth and roles (JWT with refresh rotation, argon2) | [`services/api/app/routers/auth.py`](./services/api/app/routers/auth.py), [`users.py`](./services/api/app/routers/users.py) |
+| **B2** · Cross-source analytics, one error format | [`services/api/app/routers/analytics.py`](./services/api/app/routers/analytics.py) and `/docs` |
+| **C1** · User interface (globe, ranking, report, live scan) | [`apps/web/src/components/orbit/`](./apps/web/src/components/orbit/), [`ranking/`](./apps/web/src/components/ranking/) |
+| **C2** · Admin (users, raw data, ETLs live, usage, health) | [`apps/web/src/components/admin/`](./apps/web/src/components/admin/) |
+| **D** · Deployment plan | [`docs/deployment-aws.md`](./docs/deployment-aws.md) |
+| **E** · Internal gRPC service | [`proto/ingestion.proto`](./proto/ingestion.proto), [`services/ingestion/app/server.py`](./services/ingestion/app/server.py) |
+| **F** · Quantum QAOA job service | [`services/api/app/quantum/`](./services/api/app/quantum/), `/quantum` |
+| **N1 · N2 · N3** | [`docs/benchmarks-n1-n2-e3.md`](./docs/benchmarks-n1-n2-e3.md), [`loadtests/`](./loadtests/), [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) |
+| **Demo** | [`docs/demo-runbook.md`](./docs/demo-runbook.md), the 10-minute script |
 
-Full measured evidence (10 & 50 VU k6 benchmarks comparing Valkey cache OFF vs ON, E3 internal gRPC hop latency overhead, N1 ingestion-down degradation drill, and live Module F QAOA runs) lives in **[`docs/benchmarks-n1-n2-e3.md`](./docs/benchmarks-n1-n2-e3.md)**.
+</details>
 
-## Quality gates
+---
 
-CI (`.github/workflows/ci.yml`) runs on every PR: Buf lint, then for API and ingestion Ruff, ty and pytest against a **real CockroachDB and Valkey**, then web lint, typecheck and production build, then the Docker images. Integration tests use throw-away databases and skip cleanly when the stack is absent.
+## Repository
 
-## Deploying
+```text
+apps/web/              Next.js app: Orbit globe, ranking, report, quantum, admin
+services/api/          FastAPI gateway: auth, analytics, ETL proxy, quantum jobs, health
+services/ingestion/    gRPC service: Playwright probe, RIPEstat and GLEIF ETLs, scheduler
+libs/db/               shared SQLAlchemy models and the CockroachDB dialect
+libs/verified-core/    Rattle + AnTT verified core (anti-SSRF, scoring, RTT guard)
+proto/                 ingestion.proto, the internal contract
+loadtests/             k6 scenarios and their raw results (local stack only)
+docs/                  architecture, benchmarks, demo script, deployment, AI log
+```
 
-See **[docs/deployment-aws.md](./docs/deployment-aws.md)**: frontend on AWS Amplify Hosting, backend as containers on AWS.
+## Built with AI, in the open
 
-## Git workflow
+We built EgressMap with AI coding agents and logged every significant session: what we asked, what came out, and what we had to correct. Aleix runs **Claude Code** and **Antigravity (Gemini)** side by side in the **Herdr** terminal multiplexer, where the agents can see each other’s work and message each other; Bru works with Antigravity. Both follow the same rules ([`AGENTS.md`](./AGENTS.md)) and nothing reaches `main` without human review. The full record is in [`docs/ai-usage-log.md`](./docs/ai-usage-log.md).
 
-`main` holds verified releases. `development` is the integration branch: open feature PRs against it. Use Conventional Commits (`feat:`, `fix:`, `docs:`…).
+## Data and licences
 
-## More documentation
+RIPEstat Data API (RIPE NCC) and GLEIF Global LEI (CC0). Cookie banners are refused with [`@duckduckgo/autoconsent`](https://github.com/duckduckgo/autoconsent) (MPL-2.0), fetched at build time and used unmodified; none of DuckDuckGo’s tracker datasets are used. The README globe uses Natural Earth country outlines (public domain).
 
-[`CONTEXT.md`](./CONTEXT.md) product spec and rubric · [`AGENTS.md`](./AGENTS.md) engineering rules · [`docs/architecture.md`](./docs/architecture.md) · [`docs/benchmarks-n1-n2-e3.md`](./docs/benchmarks-n1-n2-e3.md) · [`docs/ai-usage-log.md`](./docs/ai-usage-log.md)
-
-## Data sources and licences
-
-RIPEstat Data API (RIPE NCC) and GLEIF Global LEI (CC0). Cookie-banner rejection uses `@duckduckgo/autoconsent` (MPL-2.0), fetched at build time and used unmodified; none of DuckDuckGo's tracker datasets are used.
+<p align="center"><sub><code>main</code> holds verified releases · <code>development</code> is the integration branch · Conventional Commits</sub></p>
