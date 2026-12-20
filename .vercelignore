@@ -1,0 +1,9 @@
+# Vercel only builds the web app (Root Directory: apps/web). Upload nothing else, and never secrets.
+/*
+!apps
+/apps/*
+!/apps/web
+**/.env
+**/.env.*
+**/node_modules
+**/.next

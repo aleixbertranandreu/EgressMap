@@ -40,3 +40,4 @@ idees_producte_2026.html
 
 # Third-party assets fetched by scripts/fetch_autoconsent.sh (MPL-2.0)
 services/ingestion/vendor/
+.vercel
