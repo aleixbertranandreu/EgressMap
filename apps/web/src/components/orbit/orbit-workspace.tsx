@@ -258,7 +258,7 @@ export function OrbitWorkspace({
           viewportPaddingRight={panelMode === "sidebar" ? 420 : 0}
           autoRotate={shouldRotate}
           orbitSpeedDegPerSec={0.8}
-          showCelestialBody={panelMode !== "expanded" && !ws.activeDomain}
+          showCelestialBody={panelMode !== "expanded"}
           interactiveCelestial={panelMode !== "expanded"}
           showAttribution={false}
           selectedArcId={ws.selectedArcId}
