@@ -4,6 +4,7 @@
 \usepackage[T1]{fontenc}
 \usepackage{lmodern}
 \usepackage{amsmath}
+\usepackage{amssymb}
 \usepackage[margin=2.3cm]{geometry}
 \usepackage{xcolor}
 \usepackage{graphicx}
@@ -118,7 +119,7 @@ The statement of Project 2 asks for a platform that combines at least two public
 
 Web privacy gave us that. A server's IP address tells RIPEstat \emph{where} the machine is; the company behind the network tells GLEIF \emph{who} legally owns it. Content delivery networks put servers inside the EU, so ``hosted in Europe'' is true for almost every site; but the company that receives the data is often subject to US law (the CLOUD Act) no matter where the server is. We call this gap the \textbf{anycast illusion}, and measuring it requires exactly the cross-source join the project asks for. A third source, a real browser, adds what users actually experience: which companies receive data before consent, and which keep receiving it after refusal.
 
-We designed EgressMap as if it were a real product from the first day: a monorepo with three services, typed contracts between them, continuous integration, and one rule book (\texttt{AGENTS.md}) followed both by us and by the AI agents we used. Aleix led the backend (ingestion, API, gRPC, the verified core, load tests and deployment) and the final Orbit and Ranking interface; Bru led the first globe, the admin dashboard and the visual identity. Work went through feature branches and pull requests into \texttt{development}, each reviewed by the other member, and \texttt{main} only receives verified releases.
+We designed EgressMap as if it were a real product from the first day: a monorepo with three services, typed contracts between them, continuous integration, and one rule book (\texttt{AGENTS.md}) followed both by us and by the AI agents we used. The work was shared across the whole stack. Aleix built the first backend (ingestion, API, gRPC and the data model), resilience and load tests, the verified core, the quantum service and the deployment, and the final Orbit trace and Ranking pages. Bru built the visual identity and most of the interface (the globe, the day and night themes, the site report, the admin dashboard and the account pages), and rebuilt the scoring and geolocation engine: the three-pillar score, GDPR adequacy tiers, CDN point-of-presence detection, the speed-of-light RTT check and GLEIF headquarters. Work went through feature branches and pull requests into \texttt{development}, each reviewed by the other member, and \texttt{main} only receives verified releases.
 
 % ======================== 2 ========================
 \section{System architecture}
@@ -485,31 +486,106 @@ The admin page shows the health of every dependency with live latency and circui
 % ======================== 11 ========================
 \section{A formally verified core}
 
-The two pieces of logic where a bug would hurt most are the anti-SSRF guard (a hostile page could otherwise reach our internal network) and the scoring (it decides every public grade). Besides the Python implementation, we wrote them in \textbf{Rattle}, Anthropic's research language with the \textbf{AnTT} prover, and proved properties about them.
+Two pieces of logic decide whether the platform is safe and fair: the anti-SSRF guard (a hostile page could otherwise make the probe reach our internal network or a cloud metadata service) and the scoring (it decides every public grade). Tests can only try examples; we wanted guarantees for \emph{every} input. We therefore rewrote both, plus the speed-of-light check, in \textbf{Rattle}, Anthropic's research language for verified systems code, and proved properties about them with its prover \textbf{AnTT}. The I/O-heavy parts (FastAPI, Playwright, gRPC, SQLAlchemy, Qiskit) stay in Python: only the pure, decisive logic moved.
 
 \input{figs/fig_rattle}
 
-\textbf{What was migrated and how.} The verified library (\texttt{libs/verified-core/core}) contains only total functions (\texttt{\#[total]}: they always terminate, never panic and never overflow) with \texttt{requires}/\texttt{ensures} contracts: IPv4 and IPv6 public-address checks and the port allow-list; jurisdiction tiers, endpoint score, consent pillar, pillar combination and grade, all in integer basis points (0 to 10{,}000) to avoid floating-point drift; and the speed-of-light RTT guard with times in hundredths of a millisecond. Rattle has no Python FFI, so a thin Rust-dialect binary wraps the library and speaks a line protocol over stdin and stdout; a persistent worker amortises process start-up. The binary is optional: it only builds for x86-64 Linux after a heavy one-time bootstrap, so Docker images, CI and other architectures use the identical Python path automatically (\texttt{EGRESSMAP\_USE\_RATTLE}).
+\subsection{What was migrated}
 
 \begin{table}[H]
 \centering
 \footnotesize
-\begin{tabularx}{\textwidth}{@{}p{3.6cm}cX@{}}
+\begin{tabularx}{\textwidth}{@{}p{4.6cm}p{3.7cm}X@{}}
 \toprule
-\textbf{Group} & \textbf{Theorems} & \textbf{What is guaranteed} \\
+\textbf{Rattle function} & \textbf{Python original} & \textbf{Why it matters} \\
 \midrule
-Anti-SSRF, IPv4 & 7 & Loopback, the three RFC\,1918 ranges, link-local and cloud metadata, CGNAT, multicast and reserved space are never public. \\
-Anti-SSRF, IPv6 & 6 & \texttt{::1}, IPv4-mapped metadata and loopback, ULA, link-local and multicast are never public. \\
-Scoring & 10 & EU-sovereign is the maximum; a tracker never outscores a CDN; a clean site scores the maximum consent; more pre-consent cookies, persisting trackers or own tracking hosts never raise the consent pillar; CDNs are penalised less than generic services; the total stays within 0--100. \\
-Physics & 1 & Any RTT under 50\,ms claiming the US is always flagged. \\
+\texttt{is\_public\_ipv4}, \texttt{is\_public\_ipv6}, \texttt{is\_allowed\_port} & \texttt{ingestion/app/}\newline\texttt{net/ssrf.py} & One wrong CIDR edge exposes loopback, RFC\,1918 or \texttt{169.254.169.254}, also through IPv4-mapped IPv6. \\
+\texttt{jurisdiction\_tier}, \texttt{endpoint\_score\_bp}, \texttt{consent\_pillar\_bp}, \texttt{combine\_pillars}, \texttt{grade\_code} & \texttt{api/app/domain/}\newline\texttt{regions.py}, \texttt{scoring.py} & Every public score and ranking; must stay in range and never reward trackers or pre-consent cookies. \\
+\texttt{is\_rtt\_contradicting\_country} & \texttt{ingestion/app/}\newline\texttt{probe/geo\_hints.py} & Flags the anycast illusion when a server answers too fast to be where it claims. \\
 \bottomrule
 \end{tabularx}
-\caption{The 24 machine-checked theorems (\texttt{core/proofs/Lib.antt}).}
+\caption{The verified core (\texttt{libs/verified-core}).}
 \end{table}
 
-\textbf{Evidence.} A differential test compares the binary with the Python reference on \textbf{13,921 cases}, all identical: 6,080 SSRF cases (curated boundaries and 6,000 seeded random addresses), 4,732 tier and RTT cases (every two-letter code) and 3,109 scoring cases (every combination of the scoring inputs). On 20,000 IPv4 checks the binary is \textbf{14.7$\times$} faster than Python's \texttt{ipaddress}, including the inter-process round trip.
+Every exported function is \texttt{\#[total]}: the compiler proves that it terminates, never panics and never overflows. Each one carries a contract: \texttt{ensures} states that the result equals a mathematical specification written in AnTT (\texttt{core/specs/Lib.antt}), and \texttt{requires} states what the caller must guarantee. Rattle's verified subset has no floating point, so scores are integer basis points (0 to 10{,}000) and round-trip times are hundredths of a millisecond; this also removes any rounding drift between runs. The score combination, exactly as compiled:
 
-\textbf{Contributing back.} Working with a research preview surfaced two compiler problems, which we reported upstream: \texttt{anthropics/rattle\#262} (calling a proved function with a \texttt{requires} clause from the Rust dialect needs boilerplate proofs) and \texttt{\#265} (valid Rust raw identifiers and raw lifetimes are rejected by the lexer). For the second we opened pull request \texttt{\#342}, with the fix proved in AnTT; both issues and the pull request were still open at the time of writing.
+\needspace{13\baselineskip}
+\begin{lstlisting}[literate={≤}{{$\le$}}1 {≡}{{$\equiv$}}1 {×}{{$\wedge$}}1 {ℕ}{{$\mathbb{N}$}}1 {→}{{$\to$}}1]
+pub fn combine_pillars(has_fp: bool, fp_bp: u32, has_tp: bool, tp_bp: u32,
+                       consent_bp: u32) -> u32
+    requires { (fp_bp ≤ 10000) × (tp_bp ≤ 10000) × (consent_bp ≤ 10000) }
+    ensures bound { result ≤ 100 }
+    ensures exact { result ≡ specs.combine_pillars has_fp fp_bp has_tp tp_bp consent_bp }
+{
+    if has_fp && has_tp { (35 * fp_bp + 40 * tp_bp + 25 * consent_bp + 5000) / 10000 }
+    else if has_fp      { (75 * fp_bp + 25 * consent_bp + 5000) / 10000 }
+    else if has_tp      { (75 * tp_bp + 25 * consent_bp + 5000) / 10000 }
+    else { 0 }
+}
+\end{lstlisting}
+
+On top of the contracts, 24 standalone theorems (\texttt{core/proofs/Lib.antt}) state the properties we care about as a product. AnTT discharges them automatically with \texttt{refl} or \texttt{grind}; for example, ``more pre-consent cookies never raise the consent pillar'', for any values of the other inputs:
+
+\begin{lstlisting}[literate={≤}{{$\le$}}1 {≡}{{$\equiv$}}1 {ℕ}{{$\mathbb{N}$}}1 {→}{{$\to$}}1]
+pub theorem_consent_more_cookies_never_helps :
+    (c1 c2 out pt tr cdn : ℕ) (ht : Bool) → c1 ≤ c2 →
+    consent_pillar_bp c2 out pt tr cdn ht ≤ consent_pillar_bp c1 out pt tr cdn ht
+theorem_consent_more_cookies_never_helps c1 c2 out pt tr cdn ht h = grind
+\end{lstlisting}
+
+\begin{table}[H]
+\centering
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}p{3.2cm}cX@{}}
+\toprule
+\textbf{Group} & \textbf{Theorems} & \textbf{What is guaranteed for every input} \\
+\midrule
+Anti-SSRF, IPv4 & 7 & \texttt{0/8}, loopback, the three RFC\,1918 ranges, link-local and cloud metadata, CGNAT, multicast and reserved space are never public. \\
+Anti-SSRF, IPv6 & 6 & \texttt{::1}, IPv4-mapped metadata and loopback, ULA, link-local and multicast are never public. \\
+Scoring & 10 & EU-sovereign is the maximum; a tracker never outscores a CDN; a clean site gets the maximum consent; more pre-consent cookies, persisting trackers or own tracking hosts never raise the consent pillar; CDNs are penalised less than generic services; the total stays within 0--100. \\
+Physics & 1 & Any RTT under 50\,ms that claims the US is always flagged. \\
+\bottomrule
+\end{tabularx}
+\caption{The 24 machine-checked theorems.}
+\end{table}
+
+\subsection{How Python calls it}
+
+Rattle builds standalone binaries and has no Python FFI, so the project has two Bazel targets: \texttt{//core:egressmap\_core}, the verified library, and \texttt{//cli:egressmap\_verified}, a thin Rust-dialect program that parses a line protocol on stdin and stdout (\texttt{V4}, \texttt{V6}, \texttt{PORT}, \texttt{TIER}, \texttt{RTT}, \texttt{EP}, \texttt{CONSENT}, \texttt{COMBINE}). The result is a 204\,KB static x86-64 binary built with \texttt{-O3}. On the Python side, \texttt{VerifiedCoreClient} keeps one warm worker process behind a lock, restarts it if it dies, closes it at exit and sends whole batches in one round trip.
+
+The services call it through the same functions they always used (\texttt{ssrf.py}, \texttt{regions.py}, \texttt{scoring.py}, \texttt{geo\_hints.py}). With \texttt{EGRESSMAP\_USE\_RATTLE=auto}, the default, they use the binary when it exists and is executable and otherwise run the identical Python code. This was a deliberate trade-off: building Rattle needs a one-time bootstrap of 4 to 6 hours on 12 cores and about 32\,GiB of RAM, and it only targets x86-64 Linux with AVX2. Making the binary optional keeps CI fast and lets the Docker images, macOS and ARM run unchanged.
+
+\subsection{Evidence}
+
+Proofs show that the Rattle code meets its specification; a differential test (\texttt{tests/test\_differential.py}) shows that the specification matches the Python we had. With \texttt{EGRESSMAP\_USE\_RATTLE=0} the test runs the pure Python code, and it compares every output with the binary:
+
+\begin{table}[H]
+\centering
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}lrX@{}}
+\toprule
+\textbf{Area} & \textbf{Cases} & \textbf{How they were chosen} \\
+\midrule
+Anti-SSRF & 6{,}080 & 42 curated IPv4 boundaries, 5{,}000 seeded random IPv4, 38 curated IPv6 edges (mapped, ULA, NAT64, documentation), 1{,}000 seeded random IPv6. \\
+Tiers and RTT & 4{,}732 & All 676 two-letter codes, and each of them at six RTTs around the 50\,ms threshold. \\
+Scoring & 3{,}109 & Every combination of the endpoint inputs (320), of the consent inputs (2{,}688) and every score from 0 to 100 with its grade (101). \\
+\midrule
+\textbf{Total} & \textbf{13{,}921} & \textbf{All identical.} \\
+\bottomrule
+\end{tabularx}
+\caption{Differential parity between the Rattle binary and the Python reference.}
+\end{table}
+
+Speed was a bonus rather than the goal: on 20{,}000 random IPv4 checks, Python's \texttt{ipaddress} takes about 250\,ms and the Rattle worker 14 to 17\,ms including the pipe round trip, a typical \textbf{14.7$\times$} speed-up with identical answers.
+
+\subsection{Limitations found and contributions upstream}
+
+Rattle is a research preview, and using it on a real project surfaced two compiler problems that we reported to \texttt{anthropics/rattle}:
+\begin{itemize}
+  \item \textbf{Issue \#262.} Calling a proved library function that has a \texttt{requires} clause (such as \texttt{combine\_pillars}) from the Rust dialect fails to compile unless the caller adds a boilerplate proofs file that re-exports the default tactic. We used that workaround in \texttt{cli/proofs/Lib.antt}.
+  \item \textbf{Issue \#265 and pull request \#342.} The lexer rejects valid Rust raw identifiers (\texttt{r\#ensures}) and raw lifetimes, so Rust code cannot escape Rattle's reserved words. We implemented the fix across the syntax, expansion, resolution and type-checking passes, proved it in AnTT, and opened \#342 with all 10 Bazel targets passing.
+\end{itemize}
+Both issues and the pull request were still open, awaiting review, at the time of writing.
 
 % ======================== 12 ========================
 \section{Module F: quantum job service}
@@ -580,49 +656,38 @@ The web app is on port 3000, the API and its documentation on 8000. The admin ac
 % ======================== 14 ========================
 \section{AI usage report}
 
-The statement encourages AI for the interface and asks us to declare it with tools and prompts. We used it for most of the project, under our direction and review; the full record, one entry per significant session, is \texttt{docs/ai-usage-log.md}.
+We used AI throughout the project, always under our direction and review. The tools were \textbf{Claude Code} (Claude Opus 5.5) and the \textbf{Antigravity CLI} (Gemini), run side by side in the \textbf{Herdr} terminal multiplexer, so one agent could read another's output and hand it work. Every agent followed the same \texttt{AGENTS.md} and package rules, and every change went through a pull request reviewed by the other member.
 
-\input{figs/fig_agents}
-
-\textbf{Tools.} Aleix ran \textbf{Claude Code} (Claude Opus 5.5) and the \textbf{Antigravity CLI} (Gemini) side by side as panes of the \textbf{Herdr} terminal multiplexer. Herdr let one agent read another's pane and send it messages, so work ran in parallel without collisions: for example, Claude Code polished the Orbit interface while Antigravity migrated the core to Rattle, and for this report Claude Code asked the Antigravity agent, through Herdr, for its notes on the Rattle work. Bru used the Antigravity CLI. All agents read the same \texttt{AGENTS.md}, the scoped rules of each package and the project skills.
-
-\textbf{Prompts and examples for the UI.}
-\begin{itemize}
-  \item \emph{Bru, 7 Dec, Antigravity:} ``Replace the initial light editorial scaffold with a minimalist full-viewport landing page showing a realistic Earth slowly orbiting in a serene starfield (MapLibre globe, Esri imagery, deck.gl arcs), and build the C1 views and the C2 admin control plane.'' The result became the first globe and admin.
-  \item \emph{Bru, 8 Dec, iterating in the browser:} we rejected the serif and monospace mix and the tinted boxes behind grades as ``too AI-made''; the agent introduced the S--F scale lit from the active segment, Geist typography and a tabbed admin.
-  \item \emph{Aleix, 19 Dec, Claude Code:} an editorial ``Atlas'' page the agent had built was rejected in review: ``the idea was simply a minimalist ranking''. The agent replaced it with the one-table Ranking in the globe's visual language, and removed every emoji and arrow glyph.
-  \item \emph{Aleix, 19 Dec, Claude Code:} ``Make tracing a site on the globe spectacular while keeping the serious, minimal tone.'' This produced the trace choreography and a custom deck.gl layer whose shader draws each arc progressively with a moving comet.
-\end{itemize}
-
-\textbf{What we corrected.} The agents' first UI proposals tended towards generic ``AI'' styling, which we rejected each time with concrete criteria. Several numbers and claims were wrong in drafts (a reversed explanation of what QAOA groups together, a node-failure claim we had not tested) and were corrected against the code or measurements. Running several agents on one Docker stack caused two collisions (a load test restarting the API mid-benchmark, and a test cache started during a deploy); since then an agent announces through Herdr before restarting shared containers. Agents never merge: every change went through a pull request reviewed by the other member.
+The statement asks us to declare the tools and prompts used. That record is \texttt{docs/ai-usage-log.md}: one entry per significant session, with the tool and model, the prompt, what changed and how we checked it.
 
 % ======================== 15 ========================
 \needspace{16\baselineskip}
 \section{Time spent}
 
-Approximate hours per member and module, reconstructed from the commit history (3--20 December 2026) and the AI usage log.
+Hours per member and module, estimated by each of us with the help of the commit history (3--20 December 2026). Reviewing each other's pull requests is counted as its own row.
 
 \begin{table}[H]
 \centering
 \footnotesize
-\begin{tabular}{@{}lrrl@{}}
+\begin{tabularx}{\textwidth}{@{}p{4.2cm}rrX@{}}
 \toprule
 \textbf{Module} & \textbf{Aleix} & \textbf{Bru} & \textbf{Main work} \\
 \midrule
-A. Sources and ingestion & 16 & 3 & Probe, RIPEstat and GLEIF ETLs, scheduler \\
-B. REST API, auth, analytics & 14 & 2 & Endpoints, scoring, JWT and roles \\
-C. User and admin interfaces & 12 & 30 & First globe, admin and identity (Bru); Orbit trace and Ranking (Aleix) \\
-D. Deployment & 4 & 0 & Compose, Vercel, Funnel, VM kit \\
+A. Sources and ingestion & 12 & 8 & Probe and ETLs (Aleix); geolocation fusion, CDN PoP, RTT check, GLEIF headquarters (Bru) \\
+B. REST API and analytics & 12 & 8 & Endpoints, auth and roles (Aleix); three-pillar scoring and adequacy tiers (Bru) \\
+C. User and admin interfaces & 12 & 30 & Globe, themes, report, admin and account (Bru); Orbit trace and Ranking (Aleix) \\
+D. Deployment & 4 & 1 & Compose, Vercel, Funnel \\
 E. gRPC service & 6 & 1 & Contract, errors, streaming \\
-F. Quantum & 3 & 0 & QAOA service and page \\
-N1--N3. Resilience, load, tests & 8 & 2 & Breakers, k6, CI \\
+F. Quantum & 4 & 0 & QAOA service and page \\
+N1--N3. Resilience, load, tests & 7 & 2 & Breakers, k6, CI \\
 Verified core (Rattle) & 6 & 0 & Migration, proofs, upstream issues \\
-Report and documentation & 6 & 3 & README, docs, this report \\
+Code review and integration & 4 & 5 & Pull request reviews, merges \\
+Report and documentation & 5 & 4 & README, docs, this report \\
 \midrule
-\textbf{Total} & \textbf{75} & \textbf{41} & \\
+\textbf{Total} & \textbf{72} & \textbf{59} & \\
 \bottomrule
-\end{tabular}
-\caption{Time spent per member and module (hours, approximate).}
+\end{tabularx}
+\caption{Time spent per member and module (hours).}
 \end{table}
 
 % ======================== 16 ========================
