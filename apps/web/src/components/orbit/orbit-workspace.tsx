@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Maximize2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Maximize2, RotateCcw, X } from "lucide-react";
 import dynamic from "next/dynamic";
 import {
   type FormEvent,
@@ -141,6 +141,15 @@ export function OrbitWorkspace({
     },
     [ws],
   );
+
+  function handleClearSearch() {
+    setQuery("");
+    setInputError(null);
+    setSearchOpen(false);
+    setActiveOption(-1);
+    setHoveredArcId(null);
+    ws.clearDomain();
+  }
 
   function trace(domain: string) {
     setInputError(null);
@@ -536,6 +545,23 @@ export function OrbitWorkspace({
                   : "text-[#f0f6fc] placeholder:text-[#8b949e]",
               )}
             />
+            {ws.activeDomain ? (
+              <button
+                type="button"
+                onClick={handleClearSearch}
+                aria-label={`Clear ${ws.activeDomain} search and arrows`}
+                title="Clear search and arrows"
+                className={cn(
+                  "inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-[6px] border px-2.5 py-1.5 text-xs font-medium transition-colors",
+                  isDay
+                    ? "border-[#141413]/15 text-[#424a53] hover:border-[#141413]/30 hover:bg-[#eef2f6] hover:text-[#1f2328]"
+                    : "border-[#30363D] text-[#8b949e] hover:border-[#484f58] hover:bg-[#161b22] hover:text-[#f0f6fc]",
+                )}
+              >
+                <RotateCcw className="size-3" aria-hidden="true" />
+                <span>Clear</span>
+              </button>
+            ) : null}
             <button
               type="submit"
               className={cn(
@@ -577,11 +603,11 @@ export function OrbitWorkspace({
         </form>
       </section>
 
-      {/* Reopen the panel of the traced site after closing it. */}
+      {/* Reopen the panel of the traced site after closing it, or clear its trace. */}
       {ws.activeDomain ? (
         <div
           className={cn(
-            "fixed top-1/2 right-0 z-30 -translate-y-1/2 transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
+            "fixed top-1/2 right-0 z-30 flex -translate-y-1/2 items-stretch overflow-hidden rounded-l-[8px] border border-r-0 border-border bg-canvas/95 transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
             panelMode === "collapsed"
               ? "translate-x-0 opacity-100"
               : "pointer-events-none translate-x-full opacity-0",
@@ -591,11 +617,20 @@ export function OrbitWorkspace({
             type="button"
             onClick={() => ws.setViewMode("sidebar")}
             aria-label={`Open the panel for ${ws.activeDomain}`}
-            className="flex cursor-pointer items-center gap-2 rounded-l-[8px] border border-r-0 border-border bg-canvas/95 px-3 py-2.5 font-mono text-[11px] text-ink transition-colors hover:border-border-strong hover:bg-subtle"
+            className="flex cursor-pointer items-center gap-2 px-3 py-2.5 font-mono text-[11px] text-ink transition-colors hover:bg-subtle"
           >
             <ChevronLeft className="size-4 text-muted" />
             <span className="max-w-[130px] truncate">{ws.activeDomain}</span>
             {activeGrade ? <GradeBadge grade={activeGrade} className="text-[11px]" /> : null}
+          </button>
+          <button
+            type="button"
+            onClick={handleClearSearch}
+            aria-label={`Clear ${ws.activeDomain} search`}
+            title="Clear search"
+            className="grid cursor-pointer place-items-center border-l border-border px-2.5 text-muted transition-colors hover:bg-subtle hover:text-ink"
+          >
+            <X className="size-3.5" />
           </button>
         </div>
       ) : null}
@@ -619,10 +654,7 @@ export function OrbitWorkspace({
               onClick={() => ws.setViewMode("collapsed")}
               aria-label="Collapse sidebar to Orbit"
               title="Collapse to Orbit"
-              className={cn(
-                "grid size-8 cursor-pointer place-items-center text-muted transition-colors hover:bg-subtle hover:text-ink",
-                ws.dossier && "border-b border-border",
-              )}
+              className="grid size-8 cursor-pointer place-items-center border-b border-border text-muted transition-colors hover:bg-subtle hover:text-ink"
             >
               <ChevronRight className="size-4" />
             </button>
@@ -632,11 +664,20 @@ export function OrbitWorkspace({
                 onClick={() => ws.setViewMode("expanded")}
                 aria-label="Expand to full screen"
                 title="Expand to full screen"
-                className="grid size-8 cursor-pointer place-items-center text-muted transition-colors hover:bg-subtle hover:text-ink"
+                className="grid size-8 cursor-pointer place-items-center border-b border-border text-muted transition-colors hover:bg-subtle hover:text-ink"
               >
                 <Maximize2 className="size-3.5" />
               </button>
             ) : null}
+            <button
+              type="button"
+              onClick={handleClearSearch}
+              aria-label="Clear search and arrows"
+              title="Clear search"
+              className="grid size-8 cursor-pointer place-items-center text-muted transition-colors hover:bg-subtle hover:text-ink"
+            >
+              <X className="size-3.5" />
+            </button>
           </div>
         ) : null}
         {panelMode === "expanded" ? (

@@ -855,6 +855,7 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
     const now = performance.now();
 
     if (traceKey !== tr.trace || replayToken !== tr.replay) {
+      const wasTracing = tr.trace !== null;
       tr.replay = replayToken;
       clearFit();
       startsRef.current.clear();
@@ -870,6 +871,24 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
       if (!traceKey) {
         ambientRef.current.epoch = now;
         ambientRef.current.version += 1;
+        setHoverInfo(null);
+        isHoveringArcRef.current = false;
+        if (wasTracing) {
+          const cfg = initialConfigRef.current;
+          if (reducedMotionRef.current) {
+            map.jumpTo({ center: cfg.center, zoom: cfg.zoom, pitch: 14, bearing: 0 });
+          } else {
+            map.flyTo({
+              center: cfg.center,
+              zoom: cfg.zoom,
+              pitch: 14,
+              bearing: 0,
+              duration: 950,
+              curve: 1.15,
+              essential: true,
+            });
+          }
+        }
       }
     } else if (revealKey !== tr.reveal) {
       startsRef.current.clear();
