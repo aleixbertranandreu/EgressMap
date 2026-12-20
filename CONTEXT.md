@@ -189,7 +189,7 @@ egressmap/
 │   ├── architecture.md             # Arquitectura i decisions de disseny
 │   ├── benchmarks-n1-n2-e3.md      # Proves N1 (fallada), N2 (càrrega), E3 (gRPC) i mòdul F
 │   ├── demo-runbook.md             # Guió de la demo de 10 minuts
-│   ├── deployment-aws.md           # Disseny del desplegament (Mòdul D)
+│   ├── deployment.md               # Desplegament en viu i pla AWS (Mòdul D)
 │   ├── mcp-setup.md                # Guia d'MCPs obligatoris i opcionals per a l'equip
 │   └── ai-usage-log.md             # Registre de declaració d'IA per a l'informe UdL
 ├── CONTEXT.md

@@ -282,6 +282,7 @@ function DissimilarityGraph({ job }: { job: QuantumJobResponse }) {
 
 export function QuantumWorkbench() {
   const session = useAuthSession();
+  const isAdmin = session?.role === "admin";
   const domainsQuery = useAnalyticsDomains(100);
 
   const availableDomains = useMemo(
@@ -377,7 +378,9 @@ export function QuantumWorkbench() {
         setErrorMessage(
           err.status === 401
             ? "Sign in to run a new job. Finished jobs stay visible to everyone."
-            : err.message,
+            : err.status === 403
+              ? "Only administrators can run new jobs. Finished jobs stay visible to everyone."
+              : err.message,
         );
       } else {
         setErrorMessage("Could not reach POST /quantum/jobs.");
@@ -478,7 +481,7 @@ export function QuantumWorkbench() {
           <div className="flex flex-col gap-2.5">
             <button
               type="button"
-              disabled={submitting || selected.length < 4 || !session}
+              disabled={submitting || selected.length < 4 || !isAdmin}
               onClick={handleSubmit}
               className="cursor-pointer rounded-[8px] bg-ink px-4 py-2.5 text-xs font-medium text-canvas transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
             >
@@ -493,6 +496,10 @@ export function QuantumWorkbench() {
                   Sign in
                 </Link>{" "}
                 to run a new job. Finished jobs stay visible to everyone.
+              </p>
+            ) : !isAdmin ? (
+              <p className="text-xs leading-relaxed text-muted">
+                Only administrators can run new jobs. Finished jobs stay visible to everyone.
               </p>
             ) : null}
           </div>

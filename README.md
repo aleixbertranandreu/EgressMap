@@ -11,6 +11,7 @@
   <img alt="Valkey" src="https://img.shields.io/badge/Valkey-9.2-1f2937?style=flat-square" />
   <img alt="gRPC" src="https://img.shields.io/badge/gRPC-internal-244C5A?style=flat-square" />
   <img alt="24 machine-checked theorems" src="https://img.shields.io/badge/AnTT-24_theorems-10b981?style=flat-square" />
+  <a href="https://egressmap.aleixbertran.work"><img alt="Live" src="https://img.shields.io/badge/live-egressmap.aleixbertran.work-10b981?style=flat-square" /></a>
 </p>
 
 <p align="center">
@@ -21,11 +22,16 @@
 </p>
 
 <p align="center">
+  <a href="https://egressmap.aleixbertran.work"><b>Open the live app → egressmap.aleixbertran.work</b></a>
+</p>
+
+<p align="center">
   <a href="#see-it">See it</a> ·
   <a href="#what-we-found">What we found</a> ·
   <a href="#how-a-scan-works">How a scan works</a> ·
   <a href="#the-score">The score</a> ·
   <a href="#architecture">Architecture</a> ·
+  <a href="#live-deployment">Live</a> ·
   <a href="#run-it-in-two-commands">Run it</a> ·
   <a href="#evidence">Evidence</a>
 </p>
@@ -284,6 +290,22 @@ Health of every dependency with live latency and circuit state, ETL runs with a 
 
 ---
 
+## Live deployment
+
+**https://egressmap.aleixbertran.work** runs on Vercel's free plan; the backend runs on our own machine and reaches the internet through a **Tailscale Funnel** with a fixed HTTPS address. Only the API is exposed: ingestion, CockroachDB and Valkey stay on private networks.
+
+```mermaid
+flowchart LR
+    U([Browser]) --> V["Vercel<br/>Next.js"]
+    U -- "REST + live events" --> F["Tailscale Funnel<br/>HTTPS"]
+    V --> F
+    F --> API["API"] --> P["ingestion · CockroachDB · Valkey<br/>private"]
+```
+
+No budget and no payment card: Azure for Students turned the account down, and AWS, Oracle and Google ask for a card. Vercel's free plan covers the frontend, and Funnel, unlike a Cloudflare quick tunnel, keeps a fixed URL and supports the server-sent events that live scans use. [`docs/deployment.md`](./docs/deployment.md) has the details, and [`deploy/`](./deploy/) has a one-command HTTPS deployment for any VM when there is a budget.
+
+---
+
 ## Run it in two commands
 
 Requires Docker, nothing else.
@@ -320,6 +342,7 @@ If a port is taken, `make setup` picks a free one when it writes `.env` and prin
 | `make gen-api` | Regenerate the typed web client from the API’s OpenAPI schema |
 | `make verified-core` / `make test-verified` | Build the Rattle binary / run the differential parity test |
 | `make vendor` | Fetch the pinned autoconsent bundle to run the probe outside Docker |
+| `make expose` | Publish the local API over HTTPS with Tailscale Funnel (the live deployment) |
 
 Scan one site without the UI: `cd services/ingestion && uv run python -m app.cli scan https://example.com`
 
@@ -329,7 +352,7 @@ Scan one site without the UI: `cd services/ingestion && uv run python -m app.cli
 
 ## Evidence
 
-Everything below was measured on the running stack; the details and raw files are in [`docs/benchmarks-n1-n2-e3.md`](./docs/benchmarks-n1-n2-e3.md).
+The full project report is [`docs/EgressMap-report.pdf`](./docs/EgressMap-report.pdf). Everything below was measured on the running stack; the details and raw files are in [`docs/benchmarks-n1-n2-e3.md`](./docs/benchmarks-n1-n2-e3.md).
 
 | | Result |
 | :-- | :-- |
@@ -349,10 +372,11 @@ Everything below was measured on the running stack; the details and raw files ar
 | **B2** · Cross-source analytics, one error format | [`services/api/app/routers/analytics.py`](./services/api/app/routers/analytics.py) and `/docs` |
 | **C1** · User interface (globe, ranking, report, live scan) | [`apps/web/src/components/orbit/`](./apps/web/src/components/orbit/), [`ranking/`](./apps/web/src/components/ranking/) |
 | **C2** · Admin (users, raw data, ETLs live, usage, health) | [`apps/web/src/components/admin/`](./apps/web/src/components/admin/) |
-| **D** · Deployment plan | [`docs/deployment-aws.md`](./docs/deployment-aws.md) |
+| **D** · Deployment (live) | [`docs/deployment.md`](./docs/deployment.md), [`deploy/`](./deploy/) |
 | **E** · Internal gRPC service | [`proto/ingestion.proto`](./proto/ingestion.proto), [`services/ingestion/app/server.py`](./services/ingestion/app/server.py) |
 | **F** · Quantum QAOA job service | [`services/api/app/quantum/`](./services/api/app/quantum/), `/quantum` |
 | **N1 · N2 · N3** | [`docs/benchmarks-n1-n2-e3.md`](./docs/benchmarks-n1-n2-e3.md), [`loadtests/`](./loadtests/), [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) |
+| **Report** | [`docs/EgressMap-report.pdf`](./docs/EgressMap-report.pdf), LaTeX source in [`docs/report/`](./docs/report/) |
 | **Demo** | [`docs/demo-runbook.md`](./docs/demo-runbook.md), the 10-minute script |
 
 </details>
@@ -368,8 +392,9 @@ services/ingestion/    gRPC service: Playwright probe, RIPEstat and GLEIF ETLs, 
 libs/db/               shared SQLAlchemy models and the CockroachDB dialect
 libs/verified-core/    Rattle + AnTT verified core (anti-SSRF, scoring, RTT guard)
 proto/                 ingestion.proto, the internal contract
+deploy/                live tunnel script, one-command VM deployment (Caddy + HTTPS)
 loadtests/             k6 scenarios and their raw results (local stack only)
-docs/                  architecture, benchmarks, demo script, deployment, AI log
+docs/                  report (PDF + LaTeX), architecture, benchmarks, demo script, deployment, AI log
 ```
 
 ## Built with AI, in the open

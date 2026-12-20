@@ -1,0 +1,20 @@
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  font=\sffamily\scriptsize,
+  state/.style={circle, draw=#1, thick, fill=#1!8, minimum size=1.55cm, align=center},
+  arr/.style={-{Stealth[length=2mm]}, semithick, draw=slate},
+  lab/.style={font=\sffamily\tiny, align=center, text=slate}
+]
+\node[state=emerald] (closed) at (0,0) {\textbf{closed}\\calls flow};
+\node[state=rose] (open) at (5.2,0) {\textbf{open}\\fail fast};
+\node[state=amber] (half) at (2.6,-2.6) {\textbf{half-open}\\one probe};
+\draw[arr] (closed) to[bend left=18] node[lab, above] {5 consecutive failures\\(after retries)} (open);
+\draw[arr] (open) to[bend left=18] node[lab, right=3pt] {60 s cooldown} (half);
+\draw[arr] (half) to[bend left=18] node[lab, left] {probe succeeds} (closed);
+\draw[arr] (half) to[bend right=40] node[lab, below right=2pt] {probe fails} (open);
+\draw[arr] (closed) to[loop left] node[lab, left] {retry: 3 times,\\full jitter,\\0.5 s $\to$ 8 s,\\only timeouts,\\5xx and 429} (closed);
+\end{tikzpicture}
+\caption{Retry and circuit breaker around each public API. Other 4xx errors are never retried. While a breaker is open, readers get the stored data with its age and a \texttt{stale} flag.}
+\label{fig:breaker}
+\end{figure}

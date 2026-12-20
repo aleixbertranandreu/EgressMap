@@ -82,3 +82,16 @@ def test_quantum_job_create_validates_bounds_and_deduplicates():
 
     ok = QuantumJobCreate(domains=["UDL.CAT", "gencat.cat", "elpais.com", "marca.com"])
     assert ok.domains[0] == "udl.cat"
+
+
+async def test_only_admins_can_submit_quantum_jobs(api, admin_headers):
+    body = {"domains": ["a.es", "b.es", "c.es", "d.es"], "depth": 1, "shots": 1024}
+    assert (await api.post("/quantum/jobs", json=body)).status_code == 401
+    tokens = (
+        await api.post(
+            "/auth/register", json={"email": "quantum@example.com", "password": "correct-horse-9"}
+        )
+    ).json()
+    user = {"Authorization": f"Bearer {tokens['access_token']}"}
+    denied = await api.post("/quantum/jobs", json=body, headers=user)
+    assert denied.status_code == 403

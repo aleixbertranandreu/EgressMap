@@ -1,0 +1,27 @@
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  font=\sffamily\tiny,
+  ent/.style={draw=slate, rectangle split, rectangle split parts=2, rounded corners=1.5pt, align=left, text width=2.75cm, fill=white, inner sep=2.6pt, rectangle split part fill={#1!12,white}},
+  rel/.style={semithick, draw=slate!70},
+  lab/.style={font=\sffamily\tiny\itshape, fill=white, inner sep=1pt, text=slate!80}
+]
+\node[ent=sky] (domains) at (0,0) {\textbf{domains}\nodepart{second}\underline{domain}\\sector, active};
+\node[ent=sky] (scans) at (4.2,0) {\textbf{scans}\nodepart{second}\underline{domain, scan\_bucket\_date}\\status, cmp\_name\\reject\_outcome, run\_id};
+\node[ent=sky] (obs) at (4.2,-3.0) {\textbf{scan\_observations}\nodepart{second}domain, scan\_bucket\_date, phase\\target\_domain, ip, asn\\physical\_country, physical\_city\\lat, lon, geo\_source, rtt\_ms\\requests, cookies\_set};
+\node[ent=emerald] (asns) at (8.6,-3.0) {\textbf{asns}\nodepart{second}\underline{asn}\\holder, holder\_key};
+\node[ent=amber] (gleif) at (8.6,-0.2) {\textbf{gleif\_entities}\nodepart{second}\underline{holder\_key}\\match, lei, legal\_name\\parent\_lei, parent\_name\\parent\_country, parent\_city};
+\node[ent=violet] (runs) at (0,-3.0) {\textbf{etl\_runs}\nodepart{second}\underline{run\_id}, request\_key (unique)\\source, trigger, status\\fetched, stored, errors};
+\node[ent=udl] (users) at (12.4,0) {\textbf{users}\nodepart{second}\underline{id}, email (unique)\\password\_hash (argon2id)\\role, deleted\_at};
+\node[ent=udl] (usage) at (12.4,-2.2) {\textbf{usage\_events}\nodepart{second}ts, method, endpoint\\status\_code, duration\_ms\\user\_id};
+\node[ent=rose] (qj) at (12.4,-4.3) {\textbf{quantum\_jobs}\nodepart{second}\underline{id}, status\\request (JSON), result (JSON)\\backend};
+\draw[rel] (domains) -- node[lab, above] {1 : N} node[lab, below] {one per day} (scans);
+\draw[rel] (scans) -- node[lab, right] {1 : N per phase} (obs);
+\draw[rel] (obs) -- node[lab, above] {N : 1} (asns);
+\draw[rel] (asns) -- node[lab, right] {holder\_key} (gleif);
+\draw[rel] (runs) -- node[lab, above, sloped] {produced} (scans);
+\draw[rel, dashed] (users) -- node[lab, right] {user\_id} (usage);
+\end{tikzpicture}
+\caption{Data model in CockroachDB. Scans are keyed by site and day, so re-running an ETL the same day overwrites instead of duplicating. A network is joined to its legal owner through a normalised holder key.}
+\label{fig:er}
+\end{figure}
