@@ -1,10 +1,11 @@
-.PHONY: help setup smoke up down logs proto lint typecheck test test-infra gen-api loadtest-10 loadtest-50 verified-core test-verified
+.PHONY: help setup smoke expose up down logs proto lint typecheck test test-infra gen-api loadtest-10 loadtest-50 verified-core test-verified
 
 help:
 	@echo "EgressMap Monorepo Commands:"
 	@echo "  make setup        - Create .env with fresh random secrets (idempotent)"
 	@echo "  make up / up-d    - Build and start the full stack (foreground / detached)"
 	@echo "  make smoke        - Health + login + analytics smoke test"
+	@echo "  make expose       - Publish the local API over HTTPS with Tailscale Funnel (live deployment)"
 	@echo "  make vendor       - Fetch the pinned autoconsent bundle for local probe runs"
 	@echo "  make down         - Stop stack (keeps CockroachDB volumes)"
 	@echo "  make proto        - Generate Python gRPC stubs from proto/ingestion.proto"
@@ -29,6 +30,9 @@ up-d: setup
 
 smoke:
 	@./scripts/smoke.sh
+
+expose:
+	@./deploy/expose.sh
 
 vendor:
 	cd services/ingestion && ./scripts/fetch_autoconsent.sh

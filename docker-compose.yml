@@ -37,7 +37,7 @@ services:
       interval: 5s
       timeout: 5s
       retries: 12
-
+    restart: unless-stopped
   crdb-2:
     image: cockroachdb/cockroach:v26.2.0
     command: >-
@@ -49,7 +49,7 @@ services:
       - crdb_2_data:/cockroach/cockroach-data
     networks:
       - internal_net
-
+    restart: unless-stopped
   crdb-3:
     image: cockroachdb/cockroach:v26.2.0
     command: >-
@@ -61,7 +61,7 @@ services:
       - crdb_3_data:/cockroach/cockroach-data
     networks:
       - internal_net
-
+    restart: unless-stopped
   crdb-init:
     image: cockroachdb/cockroach:v26.2.0
     depends_on:
@@ -95,6 +95,7 @@ services:
       retries: 5
 
   # --- Module E: Internal gRPC Ingestion Service (NOT exposed to host!) ---
+    restart: unless-stopped
   ingestion:
     build:
       context: .
