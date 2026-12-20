@@ -64,7 +64,8 @@ export function AdminUsers({ currentUserId }: { currentUserId: string }) {
         <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-border pb-2.5">
           <h3 className="text-sm font-semibold text-ink">Accounts</h3>
           <span className="font-mono text-[11px] text-muted tabular-nums">
-            {list.length} accounts · {admins} admin{admins === 1 ? "" : "s"}
+            {list.length} account{list.length === 1 ? "" : "s"} · {admins} admin
+            {admins === 1 ? "" : "s"}
           </span>
         </div>
         {error ? (

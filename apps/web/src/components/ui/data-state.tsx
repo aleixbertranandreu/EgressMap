@@ -32,17 +32,28 @@ export function DataNotice({ kind, title, children, action, className }: DataNot
 
 /** Inline provenance notice shown when upstream sources are stale or incomplete. */
 export function FreshnessNotice({ meta, className }: { meta: DataMeta; className?: string }) {
-  if (!meta.stale && meta.incompleteSources.length === 0) return null;
-  const parts: string[] = [];
-  if (meta.stale && meta.dataAgeSeconds != null) {
-    parts.push(`Updated ${formatAge(meta.dataAgeSeconds)} ago`);
-  }
-  if (meta.incompleteSources.length > 0) {
-    parts.push(`Partial sources: ${meta.incompleteSources.join(", ")}`);
-  }
-  if (parts.length === 0) return null;
+  const stale = meta.stale && meta.dataAgeSeconds != null;
+  // Across dozens of sites a few locations are always approximate or an owner unresolved: say what
+  // that means in plain words, quietly. Only stale data is a warning.
+  const gaps: string[] = [];
+  if (meta.incompleteSources.includes("ripestat"))
+    gaps.push("some server locations are approximate");
+  if (meta.incompleteSources.includes("gleif")) gaps.push("some network owners are not in GLEIF");
+  if (!stale && gaps.length === 0) return null;
 
-  return <span className={cn("text-xs text-amber-ink", className)}>{parts.join(" · ")}</span>;
+  return (
+    <span className={cn("text-xs", className)}>
+      {stale ? (
+        <span className="text-amber-ink">Updated {formatAge(meta.dataAgeSeconds ?? 0)} ago</span>
+      ) : null}
+      {stale && gaps.length > 0 ? <span className="text-muted"> · </span> : null}
+      {gaps.length > 0 ? (
+        <span className="text-muted">
+          {gaps.join(" and ").replace(/^./, (c) => c.toUpperCase())}.
+        </span>
+      ) : null}
+    </span>
+  );
 }
 
 function formatAge(seconds: number): string {
