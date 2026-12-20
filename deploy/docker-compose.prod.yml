@@ -1,0 +1,55 @@
+# Production override for a single cloud VM:
+#   docker compose -f docker-compose.yml -f deploy/docker-compose.prod.yml up -d --build
+# Caddy terminates HTTPS on 80/443 and is the only service with public ports.
+# Memory is capped so the whole stack fits a 4 GB VM: each CockroachDB node gets a fixed cache
+# instead of a share of the host's RAM (three nodes on one host would otherwise take most of it).
+services:
+  crdb-1:
+    command: >-
+      start --insecure
+      --advertise-addr=crdb-1
+      --http-addr=0.0.0.0:8080
+      --join=crdb-1,crdb-2,crdb-3
+      --cache=128MiB --max-sql-memory=192MiB
+    ports: !reset []
+  crdb-2:
+    command: >-
+      start --insecure
+      --advertise-addr=crdb-2
+      --http-addr=0.0.0.0:8080
+      --join=crdb-1,crdb-2,crdb-3
+      --cache=128MiB --max-sql-memory=192MiB
+  crdb-3:
+    command: >-
+      start --insecure
+      --advertise-addr=crdb-3
+      --http-addr=0.0.0.0:8080
+      --join=crdb-1,crdb-2,crdb-3
+      --cache=128MiB --max-sql-memory=192MiB
+  api:
+    ports: !reset []
+  web:
+    ports: !reset []
+  caddy:
+    image: caddy:2.10-alpine
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      WEB_DOMAIN: ${WEB_DOMAIN:?set WEB_DOMAIN in .env}
+      API_DOMAIN: ${API_DOMAIN:?set API_DOMAIN in .env}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - web
+      - api
+    networks:
+      - public_net
+    restart: unless-stopped
+
+volumes:
+  caddy_data:
+  caddy_config:
