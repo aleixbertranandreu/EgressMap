@@ -16,9 +16,9 @@ the speed-of-light RTT guard are reported as incomplete rather than guessed.
 
 from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Literal
+from typing import Literal, cast
 
-from app.domain.regions import is_eea, is_gdpr_adequate, jurisdiction_tier
+from app.domain.regions import is_eea, is_gdpr_adequate, jurisdiction_tier, verified_client
 from app.domain.reputation import ServiceRole
 
 Category = Literal["EU_SOVEREIGN", "EU_EDGE_US_PARENT", "EU_EDGE_UNCONFIRMED", "NON_EU_DIRECT"]
@@ -74,6 +74,17 @@ def endpoint_score(
     """
     if not physical_country:
         return None
+    if (client := verified_client()) is not None:
+        return cast(
+            float | None,
+            client.endpoint_score(
+                physical_country=physical_country,
+                parent_country=parent_country,
+                parent_known=parent_known,
+                role=role,
+                coherent=coherent,
+            ),
+        )
 
     phys_tier = jurisdiction_tier(physical_country)
     parent_cc = parent_country if parent_known else None
@@ -136,6 +147,16 @@ def consent_pillar_score(
     has_third_party_trackers: bool,
 ) -> float:
     """0.0-1.0 score measuring real consent & cookie compliance."""
+    if (client := verified_client()) is not None:
+        return float(
+            client.consent_pillar_score(
+                pre_cookie_third_parties=pre_cookie_third_parties,
+                reject_outcome=reject_outcome,
+                persisting_third_parties=persisting_third_parties,
+                persisting_trackers=persisting_trackers,
+                has_third_party_trackers=has_third_party_trackers,
+            )
+        )
     score = 1.0
     score -= 0.12 * pre_cookie_third_parties
 
@@ -161,6 +182,8 @@ def sovereignty_score(categories: Iterable[Category | None]) -> int | None:
 
 
 def grade(value: int) -> Grade:
+    if (client := verified_client()) is not None:
+        return cast(Grade, client.grade(value))
     for threshold, letter in GRADE_THRESHOLDS:
         if value >= threshold:
             return letter

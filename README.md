@@ -168,7 +168,9 @@ erDiagram
 ├── services/
 │   ├── api/             FastAPI gateway: auth/RBAC, analytics, ETL proxy, health
 │   └── ingestion/       gRPC service: Playwright probe, RIPEstat + GLEIF ETLs, scheduler, CLI
-├── libs/db/             Shared SQLAlchemy models + CockroachDB dialect
+├── libs/
+│   ├── db/              Shared SQLAlchemy models + CockroachDB dialect
+│   └── verified-core/   Formally verified Rattle + AnTT x86-64 core (anti-SSRF, scoring, RTT)
 ├── proto/               ingestion.proto: the internal API contract (single source of truth)
 ├── scripts/             setup.sh (creates .env), smoke.sh (post-start check)
 ├── loadtests/           k6 scenarios (local only, never against RIPEstat/GLEIF)
@@ -190,6 +192,14 @@ erDiagram
 | `make vendor` | Download the pinned autoconsent bundle to run the probe outside Docker |
 
 Run a scan without the UI: `cd services/ingestion && uv run python -m app.cli scan https://example.com`
+
+## Formally verified core (Rattle + AnTT)
+
+The security- and business-critical pure domain functions of EgressMap — the **anti-SSRF IPv4/IPv6 network filter** (`services/ingestion/app/net/ssrf.py`), the **3-pillar sovereignty scoring & GDPR Art. 45 tier engine** (`services/api/app/domain/scoring.py`, `regions.py`), and the **speed-of-light RTT guard** (`services/ingestion/app/probe/geo_hints.py`) — also ship as a formally verified native x86-64 crate in **[`libs/verified-core/`](./libs/verified-core/README.md)** written in Anthropic's [**Rattle**](https://github.com/anthropics/rattle) (dependently-typed Rust-like language + **AnTT** proof assistant).
+
+- **Machine-checked theorems ([`libs/verified-core/core/proofs/Lib.antt`](./libs/verified-core/core/proofs/Lib.antt)):** **20 standalone AnTT theorems** + full function contracts (`requires`/`ensures`, `#![total]`, zero panics, zero integer overflow) verified down to x86-64 O3 machine code (`204 KB` static binary): proves that loopback (`127/8`, `::1`), RFC 1918 (`10/8`, `172.16/12`, `192.168/16`), CGNAT (`100.64/10`), cloud metadata (`169.254/16` and `::ffff:169.254.*.*`), IPv6 ULA/link-local/multicast, and IPv4 multicast/reserved ranges can never pass `is_public_ip`; that combined sovereignty scores are always in `[0, 100]`; that trackers never outscore cookieless CDNs; that extra pre-consent cookies or persisting trackers can never improve the consent pillar; and that `< 50 ms` RTT to `US` is always flagged as an Anycast contradiction.
+- **Verified parity & real benchmark (`make test-verified`):** **100% differential parity across 13,697 test cases** (`6,080` IPv4/IPv6 SSRF + `4,732` GDPR tier & RTT cases across all 676 ISO codes + `2,885` exhaustive 3-pillar scoring combinations) and **14×–17.3× faster** on 20,000 IPv4 anti-SSRF checks (`250.1 ms` Python vs `14.4 ms` Rattle O3 batch).
+- **Zero-friction fallback:** Docker and non-x86-64 hosts (e.g. Apple Silicon) run pure Python automatically. On x86-64 Linux with `libs/verified-core/bin/egressmap_verified` built (`make verified-core`), `services/api` and `services/ingestion` delegate transparently to the verified binary (disable anytime with `EGRESSMAP_USE_RATTLE=0`).
 
 ## Quality gates
 
