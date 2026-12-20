@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Archivo, Geist, Geist_Mono } from "next/font/google";
+import Script from "next/script";
 import type { ReactNode } from "react";
 import { TopNav } from "@/components/layout/top-nav";
 import { QueryProvider } from "@/components/providers/query-provider";
@@ -48,6 +49,12 @@ export default function RootLayout({ children }: RootLayoutProps) {
       suppressHydrationWarning
       className={`${geist.variable} ${geistMono.variable} ${archivo.variable}`}
     >
+      <head>
+        {/* Apply the saved theme before the first paint: otherwise day mode flashes dark on load. */}
+        <Script id="theme-init" strategy="beforeInteractive">
+          {`try{var t=localStorage.getItem("egressmap_theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}`}
+        </Script>
+      </head>
       <body className="min-h-screen bg-canvas font-sans text-[14px] leading-relaxed text-body antialiased selection:bg-cobalt-bg selection:text-ink">
         <ThemeProvider>
           <QueryProvider>

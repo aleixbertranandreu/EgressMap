@@ -2,11 +2,12 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import Image from "next/image";
+import type { MouseEvent } from "react";
 import { cn } from "@/lib/utils";
 
 interface CelestialOrbProps {
   mode: "day" | "night";
-  onToggle?: () => void;
+  onToggle?: (event: MouseEvent<HTMLButtonElement>) => void;
   interactive?: boolean;
   className?: string;
 }
