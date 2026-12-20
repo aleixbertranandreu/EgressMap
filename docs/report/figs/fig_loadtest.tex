@@ -1,0 +1,32 @@
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  name=thr, width=0.47\textwidth, height=5.2cm, ybar, bar width=11pt,
+  symbolic x coords={10 users,50 users}, xtick=data, enlarge x limits=0.45,
+  ylabel={requests / s}, ymin=0, ymax=560,
+  nodes near coords, every node near coord/.append style={font=\sffamily\tiny},
+  legend style={font=\sffamily\tiny, at={(0.03,0.97)}, anchor=north west, draw=none, fill=none},
+  tick label style={font=\sffamily\scriptsize}, label style={font=\sffamily\scriptsize},
+  title={\sffamily\scriptsize Throughput}, axis line style={slate!60}
+]
+\addplot[fill=rose!70, draw=rose] coordinates {(10 users,23.9) (50 users,24.1)};
+\addplot[fill=emerald!70, draw=emerald] coordinates {(10 users,140.8) (50 users,483.7)};
+\legend{cache off, Valkey cache}
+\end{axis}
+\begin{axis}[
+  at={(thr.east)}, anchor=west, xshift=1.6cm,
+  width=0.47\textwidth, height=5.2cm, ybar, bar width=11pt, ymode=log, log origin=infty,
+  symbolic x coords={10 users,50 users}, xtick=data, enlarge x limits=0.45,
+  ylabel={p95 latency (ms, log)}, ymin=1, ymax=20000,
+  nodes near coords, point meta=rawy, every node near coord/.append style={font=\sffamily\tiny},
+  tick label style={font=\sffamily\scriptsize}, label style={font=\sffamily\scriptsize},
+  title={\sffamily\scriptsize p95 latency}, axis line style={slate!60}
+]
+\addplot[fill=rose!70, draw=rose] coordinates {(10 users,562.9) (50 users,3353.3)};
+\addplot[fill=emerald!70, draw=emerald] coordinates {(10 users,6.0) (50 users,56.1)};
+\end{axis}
+\end{tikzpicture}
+\caption{N2 load test, 60 s per level, three heavy analytics endpoints, 0\,\% errors in every run. Without the cache the single API worker saturates at about 24 requests per second; with it, 50 users get 484 requests per second at 56 ms p95.}
+\label{fig:loadtest}
+\end{figure}

@@ -1,0 +1,22 @@
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  font=\sffamily\scriptsize,
+  st/.style={draw=slate, rounded corners=2pt, align=center, text width=2.0cm, minimum height=1.55cm, fill=white, inner sep=3pt},
+  arr/.style={-{Stealth[length=2mm]}, semithick, draw=slate},
+  num/.style={circle, fill=#1, text=white, font=\sffamily\tiny\bfseries, inner sep=1.4pt}
+]
+\node[st, draw=sky, thick] (s1) at (0,0) {\textbf{Load}\\Chromium opens the site, no consent given};
+\node[st, draw=sky, thick] (s2) at (2.55,0) {\textbf{Pre-consent}\\record every request, IP and cookie};
+\node[st, draw=rose, thick] (s3) at (5.1,0) {\textbf{Reject all}\\autoconsent finds the banner and refuses};
+\node[st, draw=rose, thick] (s4) at (7.65,0) {\textbf{Post-reject}\\reload, record what still flows};
+\node[st, draw=emerald, thick] (s5) at (10.2,0) {\textbf{Locate}\\RIPEstat: ASN, holder, city; RTT guard};
+\node[st, draw=amber, thick] (s6) at (12.75,0) {\textbf{Own}\\GLEIF: legal entity and ultimate parent};
+\foreach \a/\b in {s1/s2,s2/s3,s3/s4,s4/s5,s5/s6} \draw[arr] (\a) -- (\b);
+\foreach \n/\c/\k in {s1/sky/1,s2/sky/2,s3/rose/3,s4/rose/4,s5/emerald/5,s6/amber/6} \node[num=\c] at (\n.north west) {\k};
+\draw[decorate, decoration={brace, amplitude=5pt, mirror}, slate!70] ([yshift=-3pt]s1.south west) -- ([yshift=-3pt]s4.south east) node[midway, below=6pt, font=\sffamily\tiny, text=slate] {Playwright probe (two phases, anti-SSRF on every request)};
+\draw[decorate, decoration={brace, amplitude=5pt, mirror}, slate!70] ([yshift=-3pt]s5.south west) -- ([yshift=-3pt]s6.south east) node[midway, below=6pt, font=\sffamily\tiny, text=slate] {ETLs, cached in Valkey};
+\end{tikzpicture}
+\caption{One scan. The probe measures the site twice, before any consent and after refusing it; RIPEstat then places each server and GLEIF names the company that legally owns it. The analytics layer scores the stored result on read.}
+\label{fig:scan}
+\end{figure}

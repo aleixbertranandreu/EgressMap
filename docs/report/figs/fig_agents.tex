@@ -1,0 +1,26 @@
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  font=\sffamily\scriptsize,
+  box/.style={draw=slate, rounded corners=2pt, align=center, fill=white, inner sep=4pt},
+  arr/.style={-{Stealth[length=2mm]}, semithick, draw=slate},
+  lab/.style={font=\sffamily\tiny, fill=white, inner sep=1pt, text=slate!80}
+]
+\node[box, draw=udl, thick, text width=2.9cm] (cc) at (0,0) {\textbf{Claude Code}\\Claude Opus 5.5\\lead: plans, debugging, tests, review};
+\node[box, draw=violet, thick, text width=2.9cm] (ag) at (0,-2.5) {\textbf{Antigravity CLI}\\Gemini\\bulk work: Rattle core, quantum};
+\node[box, draw=sky, thick, text width=2.9cm] (bru) at (0,-5.0) {\textbf{Bru + Antigravity}\\globe, panels, theming};
+\node[box, text width=2.3cm] (rules) at (-4.4,-2.5) {\textbf{Shared rules}\\\texttt{AGENTS.md}\\scoped rules, skills};
+\node[box, text width=2.4cm] (br) at (4.7,-1.25) {feature branches};
+\node[box, draw=emerald, thick, text width=2.4cm] (dev) at (8.4,-1.25) {\texttt{development}\\PR + human review};
+\node[box, draw=emerald, thick, text width=1.6cm] (main) at (11.4,-1.25) {\texttt{main}\\releases};
+\draw[{Stealth[length=1.6mm]}-{Stealth[length=1.6mm]}, semithick, violet] (cc) -- node[lab, right=4pt, align=left] {Herdr: read panes,\\send messages} (ag);
+\draw[arr] (rules) -- (cc.west); \draw[arr] (rules) -- (ag.west); \draw[arr] (rules) -- (bru.west);
+\draw[arr] (cc.east) -- (br); \draw[arr] (ag.east) -- (br); \draw[arr] (bru.east) -- (br);
+\draw[arr] (br) -- (dev); \draw[arr] (dev) -- (main);
+\begin{scope}[on background layer]
+\node[draw=violet!50, dashed, rounded corners=4pt, fill=violet!3, fit=(cc)(ag), inner sep=6pt, label={[font=\sffamily\tiny, text=violet]above:Aleix's Herdr workspace}] {};
+\end{scope}
+\end{tikzpicture}
+\caption{How we worked with AI agents. Agents never merge: every change reaches \texttt{development} through a pull request reviewed by the other team member.}
+\label{fig:agents}
+\end{figure}
