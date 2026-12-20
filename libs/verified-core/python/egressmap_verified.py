@@ -169,12 +169,14 @@ class VerifiedCoreClient:
         persisting_third_parties: int,
         persisting_trackers: int,
         has_third_party_trackers: bool,
+        persisting_cdn_infra: int = 0,
     ) -> float:
         out_code = _REJECT_TO_CODE.get(reject_outcome, 3)
         bp = int(
             self._query(
                 f"CONSENT {max(0, pre_cookie_third_parties)} {out_code} "
                 f"{max(0, persisting_third_parties)} {max(0, persisting_trackers)} "
+                f"{max(0, persisting_cdn_infra)} "
                 f"{1 if has_third_party_trackers else 0}"
             )
         )

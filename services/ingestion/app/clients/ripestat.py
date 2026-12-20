@@ -54,9 +54,15 @@ def parse_geoloc(
 ) -> tuple[str | None, str | None, float | None, float | None]:
     """Parse RIPEstat `/geoloc/data.json` (OpenIPMap + active latency geolocation).
 
-    Prefers city-level entries with highest coverage over country-only entries.
+    RIPEstat returns `data.located_resources[].locations[]` (matching `maxmind-geo-lite`),
+    with a fallback to flat `data.locations[]` for legacy/test payloads. Prefers city-level
+    entries with highest coverage over country-only entries.
     """
-    locations = (payload.get("data") or {}).get("locations") or []
+    data = payload.get("data") or {}
+    resources = data.get("located_resources") or []
+    locations = [loc for res in resources for loc in (res.get("locations") or [])]
+    if not locations:
+        locations = data.get("locations") or []
     valid: list[tuple[bool, float, str, str | None, float, float]] = []
     for loc in locations:
         country = str(loc.get("country") or "").upper()

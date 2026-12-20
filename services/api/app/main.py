@@ -12,9 +12,8 @@ from app.grpc.client import IngestionClient
 from app.grpc.errors import status_of
 from app.logging import configure_logging, get_logger
 from app.middleware import RequestContextMiddleware
-from app.repositories import users as users_repo
-from app.routers import admin, analytics, auth, etl, health, users
-from app.security import hash_password
+from app.routers import admin, analytics, auth, etl, health, quantum, users
+from app.services.bootstrap import ensure_bootstrap_admin
 from app.usage import UsageSink
 
 CIRCUIT_STATES = {"closed", "open", "half_open"}
@@ -81,14 +80,14 @@ async def lifespan(app: FastAPI):
     sink.start()
     if settings.bootstrap_admin_password:
         async with factory.begin() as db:
-            if not await users_repo.email_taken(db, settings.bootstrap_admin_email):
-                await users_repo.create(
-                    db,
-                    settings.bootstrap_admin_email,
-                    hash_password(settings.bootstrap_admin_password),
-                    role="admin",
-                )
-                log.info("bootstrap_admin_created", email=settings.bootstrap_admin_email)
+            outcome = await ensure_bootstrap_admin(
+                db,
+                settings.bootstrap_admin_email,
+                settings.bootstrap_admin_password,
+                enforce=settings.bootstrap_admin_enforce,
+            )
+        if outcome != "unchanged":
+            log.info(f"bootstrap_admin_{outcome}", email=settings.bootstrap_admin_email)
     log.info("startup", env=settings.app_env)
     try:
         yield
@@ -125,6 +124,7 @@ def create_app() -> FastAPI:
     app.include_router(analytics.router)
     app.include_router(etl.router)
     app.include_router(admin.router)
+    app.include_router(quantum.router)
     return app
 
 

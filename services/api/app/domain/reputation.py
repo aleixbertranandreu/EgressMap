@@ -140,8 +140,36 @@ _CDN_OPERATOR_TOKENS = (
 )
 
 
+# Consent Management Platform (CMP) hosts strictly required to store/enforce a user's
+# "Reject all" decision on reload. Exempted from post-reject leak penalties so compliant sites
+# using standard CMPs are not penalized for remembering the user's refusal.
+_CMP_HOST_DOMAINS = (
+    "cookielaw.org",
+    "onetrust.com",
+    "cookiebot.com",
+    "privacy-center.org",
+    "didomi.io",
+    "sp-prod.net",
+    "sourcepoint.net",
+    "consensu.org",
+    "usercentrics.eu",
+    "trustarc.com",
+    "osano.com",
+    "civiccomputing.com",
+    "iubenda.com",
+    "cookieyes.com",
+    "termly.io",
+)
+
+
 def _matches_domain(host: str, suffix: str) -> bool:
     return host == suffix or host.endswith("." + suffix)
+
+
+def is_cmp_host(host: str) -> bool:
+    """True when `host` belongs to a known Consent Management Platform."""
+    h = host.lower().rstrip(".")
+    return any(_matches_domain(h, dom) for dom in _CMP_HOST_DOMAINS)
 
 
 def classify_service_role(

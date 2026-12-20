@@ -57,6 +57,8 @@ export interface EgressArc {
   category: SovereigntyCategory | null;
   jurisdictionTier?: JurisdictionTier | null;
   serviceRole?: ServiceRole | null;
+  /** One of the site's own subdomains whose name says it collects data. */
+  firstPartyTracking?: boolean;
   coherent?: boolean;
   requests: number;
   cookiesSet: number;
@@ -117,6 +119,8 @@ export interface DossierSummary {
   persistingCount: number | null;
   persistingHosts: string[];
   afterReject: string;
+  /** The site's own subdomains named for tracking, contacted before consent. */
+  firstPartyTracking?: string[];
 }
 
 export interface DataStatus {

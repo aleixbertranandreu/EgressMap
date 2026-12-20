@@ -38,6 +38,8 @@ class Settings(BaseSettings):
 
     bootstrap_admin_email: str = "admin@egressmap.local"
     bootstrap_admin_password: str = ""
+    # Restore that account from .env on every start (password, role, not deleted).
+    bootstrap_admin_enforce: bool = True
 
     ingestion_grpc_target: str = "ingestion:50051"
     internal_grpc_secret: str = ""

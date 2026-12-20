@@ -354,7 +354,8 @@ export function useOrbitWorkspace({
     };
     for (const arc of visibleGlobeArcs) {
       const role = arc.serviceRole;
-      if (role === "analytics_tracker") {
+      // The site's own hosts named for tracking collect data like a tracker, wherever they live.
+      if (role === "analytics_tracker" || arc.firstPartyTracking) {
         buckets.analytics.requests += arc.requests;
         buckets.analytics.endpoints += 1;
       } else if (role === "cdn_infra") {
@@ -378,7 +379,7 @@ export function useOrbitWorkspace({
     return [
       {
         key: "analytics",
-        label: "Analytics & Trackers",
+        label: "Analytics and tracking",
         requests: buckets.analytics.requests,
         endpoints: buckets.analytics.endpoints,
         sharePct: Math.round((100 * buckets.analytics.requests) / totalReqs),
@@ -386,7 +387,7 @@ export function useOrbitWorkspace({
       },
       {
         key: "cdn",
-        label: "CDN & Static Edge",
+        label: "CDN and static files",
         requests: buckets.cdn.requests,
         endpoints: buckets.cdn.endpoints,
         sharePct: Math.round((100 * buckets.cdn.requests) / totalReqs),
@@ -394,7 +395,7 @@ export function useOrbitWorkspace({
       },
       {
         key: "hosting",
-        label: "Hosting & First-Party",
+        label: "Own hosting",
         requests: buckets.hosting.requests,
         endpoints: buckets.hosting.endpoints,
         sharePct: Math.round((100 * buckets.hosting.requests) / totalReqs),
@@ -402,7 +403,7 @@ export function useOrbitWorkspace({
       },
       {
         key: "other",
-        label: "Other Services",
+        label: "Other services",
         requests: buckets.other.requests,
         endpoints: buckets.other.endpoints,
         sharePct: Math.round((100 * buckets.other.requests) / totalReqs),

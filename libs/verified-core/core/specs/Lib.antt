@@ -107,15 +107,18 @@ endpoint_score_bp phys_tier parent_known parent_tier role coherent =
     cond (eqb role 2) 2500 (
     cond (eqb role 4) 0 1200))))))
 
-abbrev pub consent_pillar_bp : ℕ → ℕ → ℕ → ℕ → Bool → ℕ
-consent_pillar_bp pre_cookies reject_outcome persisting_total persisting_trackers has_trackers =
+abbrev pub consent_pillar_bp : ℕ → ℕ → ℕ → ℕ → ℕ → Bool → ℕ
+consent_pillar_bp pre_cookies reject_outcome persisting_total persisting_trackers persisting_cdn has_trackers =
     let pre_pen = cond (leb 9 pre_cookies) 10000 (pre_cookies * 1200) in
     let base = 10000 - pre_pen in
     cond (eqb reject_outcome 0) (
         let nt = persisting_total - persisting_trackers in
-        let nt_pen = cond (leb 6 nt) 10000 (nt * 1800) in
+        let cdn = cond (leb persisting_cdn nt) persisting_cdn nt in
+        let gen = nt - cdn in
+        let cdn_pen = cond (leb 20 cdn) 10000 (cdn * 500) in
+        let nt_pen = cond (leb 6 gen) 10000 (gen * 1800) in
         let tr_pen = cond (leb 4 persisting_trackers) 10000 (persisting_trackers * 2800) in
-        (base - nt_pen) - tr_pen) (
+        ((base - cdn_pen) - nt_pen) - tr_pen) (
     cond (eqb reject_outcome 2 && has_trackers) (base - 1500) (
     cond (eqb reject_outcome 1 && ltb 0 pre_cookies) (base - 1500) base))
 

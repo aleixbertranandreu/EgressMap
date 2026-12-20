@@ -8,7 +8,7 @@ from Rattle.egressmap_core.specs use
     combine_pillars, consent_pillar_bp, endpoint_score_bp, grade_code, is_public_ipv4,
     is_public_ipv6, is_rtt_contradicting_country
 from RattleGenerated.Prelude use
-    Bool, false, refl, true, ℕ, ◌*◌, ◌+◌, ◌<◌, ◌≡◌, ◌≤◌
+    Bool, false, refl, true, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌≡◌, ◌≤◌
 
 pub ruleset default_tactic = (auto)
 
@@ -77,18 +77,43 @@ pub theorem_tracker_never_beats_cdn :
     endpoint_score_bp pt pk prt 4 coh ≤ endpoint_score_bp pt pk prt 2 coh
 theorem_tracker_never_beats_cdn pt prt pk coh = grind
 
-pub theorem_consent_clean_is_maximum : consent_pillar_bp 0 1 0 0 false ≡ 10000
+pub theorem_consent_clean_is_maximum : consent_pillar_bp 0 1 0 0 0 false ≡ 10000
 theorem_consent_clean_is_maximum = refl
 
 pub theorem_consent_more_cookies_never_helps :
-    (c1 c2 out pt tr : ℕ) (ht : Bool) → c1 ≤ c2 →
-    consent_pillar_bp c2 out pt tr ht ≤ consent_pillar_bp c1 out pt tr ht
-theorem_consent_more_cookies_never_helps c1 c2 out pt tr ht h = grind
+    (c1 c2 out pt tr cdn : ℕ) (ht : Bool) → c1 ≤ c2 →
+    consent_pillar_bp c2 out pt tr cdn ht ≤ consent_pillar_bp c1 out pt tr cdn ht
+theorem_consent_more_cookies_never_helps c1 c2 out pt tr cdn ht h = grind
 
 pub theorem_consent_persisting_trackers_never_helps :
-    (pre pt tr1 tr2 : ℕ) (ht : Bool) → tr1 ≤ tr2 → tr2 ≤ pt →
-    consent_pillar_bp pre 0 pt tr2 ht ≤ consent_pillar_bp pre 0 pt tr1 ht
-theorem_consent_persisting_trackers_never_helps pre pt tr1 tr2 ht h1 h2 = grind
+    (pre pt tr1 tr2 cdn : ℕ) (ht : Bool) → tr1 ≤ tr2 → tr2 ≤ pt →
+    consent_pillar_bp pre 0 pt tr2 cdn ht ≤ consent_pillar_bp pre 0 pt tr1 cdn ht
+theorem_consent_persisting_trackers_never_helps pre pt tr1 tr2 cdn ht h1 h2 = grind
+
+-- A site's own tracking hosts (adtk-eu.temu.com) enter the pillar as pre-consent trackers:
+-- however many there are, they can only lower the score.
+pub theorem_consent_own_trackers_never_help :
+    (pre own out pt tr cdn : ℕ) (ht : Bool) →
+    consent_pillar_bp (pre + own) out pt tr cdn ht ≤ consent_pillar_bp pre out pt tr cdn ht
+theorem_consent_own_trackers_never_help pre own out pt tr cdn ht = grind
+
+-- An own tracking host still contacted after Reject all is a persisting tracker: it never helps.
+pub theorem_consent_persisting_own_trackers_never_help :
+    (pre pt tr own cdn : ℕ) (ht : Bool) → tr ≤ pt →
+    consent_pillar_bp pre 0 (pt + own) (tr + own) cdn ht ≤ consent_pillar_bp pre 0 pt tr cdn ht
+theorem_consent_persisting_own_trackers_never_help pre pt tr own cdn ht h = grind
+
+-- Cookieless CDN/font hosts persisting after Reject are penalized more softly than generic 3P.
+pub theorem_consent_cdn_softer_than_generic :
+    (pre pt tr cdn1 cdn2 : ℕ) (ht : Bool) → cdn1 ≤ cdn2 →
+    consent_pillar_bp pre 0 pt tr cdn1 ht ≤ consent_pillar_bp pre 0 pt tr cdn2 ht
+theorem_consent_cdn_softer_than_generic pre pt tr cdn1 cdn2 ht h = grind
+
+-- Adding another persisting cookieless CDN host still never improves the consent pillar.
+pub theorem_consent_persisting_cdn_never_helps :
+    (pre pt tr cdn extra : ℕ) (ht : Bool) → tr ≤ pt → cdn ≤ pt - tr →
+    consent_pillar_bp pre 0 (pt + extra) tr (cdn + extra) ht ≤ consent_pillar_bp pre 0 pt tr cdn ht
+theorem_consent_persisting_cdn_never_helps pre pt tr cdn extra ht h1 h2 = grind
 
 pub theorem_combine_pillars_bounded :
     (hfp : Bool) (fp : ℕ) (htp : Bool) (tp con : ℕ) →

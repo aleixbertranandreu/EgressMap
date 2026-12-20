@@ -1,7 +1,8 @@
 "use client";
 
 import { type FormEvent, useMemo, useState } from "react";
-import { GradeSpectrumBar } from "@/components/ui/grade-scale";
+import { CountUp } from "@/components/ui/count-up";
+import { GradeBadge, GradeSpectrumBar } from "@/components/ui/grade-scale";
 import {
   type ConsentFilter,
   type JurisdictionSplit,
@@ -11,15 +12,16 @@ import {
   type TrafficCategoryStat,
 } from "@/hooks/use-orbit-workspace";
 import { GRADE_META } from "@/lib/grades";
+import { ownLabel, ownTrackingNote, receiverOf } from "@/lib/receiver";
 import type { DomainDossier, EgressArc } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const PURPOSE_LABELS: Record<string, string> = {
-  first_party: "Hosting / First-Party",
-  public_academic: "Public / Academic",
-  cdn_infra: "CDN / Static Edge",
-  analytics_tracker: "Analytics / Tracker",
-  third_party: "Third-Party Service",
+  first_party: "Own hosting",
+  public_academic: "Public or academic",
+  cdn_infra: "CDN",
+  analytics_tracker: "Analytics or tracking",
+  third_party: "Third-party service",
 };
 
 const GEO_SOURCE_LABELS: Record<string, string> = {
@@ -125,7 +127,7 @@ export function OrbitPanelExpanded({
             <button
               type="button"
               onClick={onBackToOrbit}
-              className="shrink-0 cursor-pointer rounded-[8px] border border-border-strong px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:bg-subtle"
+              className="shrink-0 cursor-pointer text-xs font-medium text-ink transition-colors hover:text-body"
             >
               Back to Orbit
             </button>
@@ -135,7 +137,7 @@ export function OrbitPanelExpanded({
               onClick={onCollapseToGlobe}
               className="hidden shrink-0 cursor-pointer text-xs text-muted transition-colors hover:text-ink sm:inline"
             >
-              Full Globe
+              Full globe
             </button>
 
             <span aria-hidden="true" className="h-4 w-px shrink-0 bg-border" />
@@ -145,24 +147,19 @@ export function OrbitPanelExpanded({
                 <h1 className="truncate font-mono text-sm font-semibold text-ink">
                   {dossier?.domain ?? activeDomain ?? "Select a domain"}
                 </h1>
-                {dossier ? (
-                  <span
-                    className={cn(
-                      "shrink-0 rounded-[6px] border px-2 py-0.5 font-mono text-[10px] font-medium",
-                      dossier.stale
-                        ? "border-amber-border bg-amber-bg text-amber-ink"
-                        : "border-eu-border bg-eu-bg text-eu-ink",
-                    )}
-                  >
-                    {dossier.stale ? "Stale" : "Live analysis"}
-                  </span>
+                {dossier?.stale ? (
+                  <span className="shrink-0 text-[11px] text-amber-ink">Stale data</span>
                 ) : null}
               </div>
               {dossier ? (
                 <p className="mt-0.5 truncate text-[11px] text-muted">
-                  {dossier.sector}
-                  {placeLine ? ` · ${placeLine}` : ""}
-                  {dossier.cmpName ? ` · CMP: ${dossier.cmpName}` : ""}
+                  {[
+                    dossier.sector,
+                    placeLine,
+                    dossier.cmpName ? `consent banner by ${dossier.cmpName}` : null,
+                  ]
+                    .filter(Boolean)
+                    .join(", ")}
                 </p>
               ) : null}
             </div>
@@ -177,8 +174,8 @@ export function OrbitPanelExpanded({
                   setSearchInput(e.target.value);
                   if (searchError) setSearchError(null);
                 }}
-                placeholder="Trace another domain…"
-                aria-label="Trace another domain"
+                placeholder="Trace another site"
+                aria-label="Trace another site"
                 className="w-44 rounded-[8px] border border-border bg-subtle px-3 py-1.5 font-mono text-xs text-ink placeholder:font-sans placeholder:text-muted focus:border-border-strong focus:outline-none xl:w-52"
               />
               <button
@@ -247,7 +244,7 @@ export function OrbitPanelExpanded({
                     onClick={onRunScan}
                     className="cursor-pointer rounded-[8px] bg-ink px-3 py-1.5 text-xs font-medium text-canvas transition-opacity hover:opacity-90 disabled:opacity-45"
                   >
-                    {scan.running ? "Scanning…" : "Rescan"}
+                    {scan.running ? "Scanning" : "Scan again"}
                   </button>
                 ) : null}
                 <button
@@ -255,7 +252,7 @@ export function OrbitPanelExpanded({
                   onClick={onExportJson}
                   className="cursor-pointer rounded-[8px] border border-border-strong px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:bg-subtle"
                 >
-                  JSON
+                  Export JSON
                 </button>
               </div>
             ) : null}
@@ -280,49 +277,64 @@ export function OrbitPanelExpanded({
             <section className="grid divide-y divide-border border-b border-border lg:grid-cols-3 lg:divide-x lg:divide-y-0">
               {/* Col 1: Privacy Grade */}
               <div className="space-y-4 px-6 py-7 lg:px-8">
-                <p className="text-xs font-semibold text-ink">Privacy Grade</p>
+                <p className="text-xs font-semibold text-ink">Score</p>
                 {dossier.score !== null && dossier.grade && gradeMeta ? (
                   <>
                     <div className="flex items-baseline justify-between gap-4">
                       <div className="flex items-baseline gap-2 font-mono tabular-nums">
-                        <span className="text-4xl leading-none font-semibold tracking-[-0.03em] text-ink">
-                          {dossier.score}
-                        </span>
+                        <CountUp
+                          value={dossier.score}
+                          className="text-4xl leading-none font-semibold tracking-[-0.04em] text-ink"
+                        />
                         <span className="text-sm text-muted">/ 100</span>
                       </div>
-                      <span
-                        className={cn(
-                          "rounded-[6px] border border-border-strong bg-subtle px-2.5 py-1 font-mono text-xs font-semibold",
-                          gradeMeta.textClass,
-                        )}
-                      >
-                        GRADE {dossier.grade} · {gradeMeta.label}
-                      </span>
+                      <div className="flex items-baseline gap-2">
+                        <span className={cn("text-[12px] font-medium", gradeMeta.textClass)}>
+                          {gradeMeta.label}
+                        </span>
+                        <GradeBadge grade={dossier.grade} className="text-[30px] leading-none" />
+                      </div>
                     </div>
 
                     <GradeSpectrumBar grade={dossier.grade} />
 
                     <dl className="grid grid-cols-3 gap-4 border-t border-border pt-4 font-mono text-xs tabular-nums">
                       <div>
-                        <dt className="font-sans text-[11px] text-muted">Own infra (35%)</dt>
+                        <dt className="font-sans text-[11px] text-muted">Own servers 35%</dt>
                         <dd className="mt-1 text-ink">
-                          {dossier.breakdown.infrastructureScore ?? "—"}
+                          {dossier.breakdown.infrastructureScore == null ? (
+                            "—"
+                          ) : (
+                            <CountUp value={dossier.breakdown.infrastructureScore} />
+                          )}
                         </dd>
                       </div>
                       <div>
-                        <dt className="font-sans text-[11px] text-muted">Third parties (40%)</dt>
+                        <dt className="font-sans text-[11px] text-muted">Third parties 40%</dt>
                         <dd className="mt-1 text-ink">
-                          {dossier.breakdown.thirdPartyScore ?? "—"}
+                          {dossier.breakdown.thirdPartyScore == null ? (
+                            "—"
+                          ) : (
+                            <CountUp value={dossier.breakdown.thirdPartyScore} />
+                          )}
                         </dd>
                       </div>
                       <div>
-                        <dt className="font-sans text-[11px] text-muted">Consent (25%)</dt>
-                        <dd className="mt-1 text-ink">{dossier.breakdown.consentScore ?? "—"}</dd>
+                        <dt className="font-sans text-[11px] text-muted">Consent 25%</dt>
+                        <dd className="mt-1 text-ink">
+                          {dossier.breakdown.consentScore == null ? (
+                            "—"
+                          ) : (
+                            <CountUp value={dossier.breakdown.consentScore} />
+                          )}
+                        </dd>
                       </div>
                     </dl>
                   </>
                 ) : (
-                  <p className="text-xs text-muted">Not graded (no city-resolved servers).</p>
+                  <p className="text-xs text-muted">
+                    Not graded: none of its servers could be located.
+                  </p>
                 )}
 
                 {dossier.breakdown.coherenceNote ? (
@@ -335,11 +347,9 @@ export function OrbitPanelExpanded({
               {/* Col 2: Jurisdiction & Legal Compliance */}
               <div className="space-y-4 px-6 py-7 lg:px-8">
                 <div className="flex items-baseline justify-between gap-2">
-                  <p className="text-xs font-semibold text-ink">
-                    Jurisdiction &amp; Legal Compliance
-                  </p>
+                  <p className="text-xs font-semibold text-ink">Jurisdiction</p>
                   <span className="font-mono text-[11px] text-muted tabular-nums">
-                    {jurisdictionSplit.total} active servers
+                    {jurisdictionSplit.total} located servers
                   </span>
                 </div>
 
@@ -360,38 +370,39 @@ export function OrbitPanelExpanded({
                   </div>
                   <div className="flex items-center justify-between font-mono text-xs tabular-nums">
                     <span className="text-eu-ink">
-                      EU {jurisdictionSplit.euPct}% ({jurisdictionSplit.euCount})
+                      EU <CountUp value={jurisdictionSplit.euPct} />% ({jurisdictionSplit.euCount})
                     </span>
                     <span className="text-amber-ink">
-                      US {jurisdictionSplit.usPct}% ({jurisdictionSplit.usCount})
+                      US <CountUp value={jurisdictionSplit.usPct} />% ({jurisdictionSplit.usCount})
                     </span>
                     <span className="text-slate-ink">
-                      Other {jurisdictionSplit.otherPct}% ({jurisdictionSplit.otherCount})
+                      Other <CountUp value={jurisdictionSplit.otherPct} />% (
+                      {jurisdictionSplit.otherCount})
                     </span>
                   </div>
                 </div>
 
                 <dl className="grid grid-cols-2 gap-x-6 gap-y-2.5 border-t border-border pt-4 text-xs">
                   <div className="flex items-baseline justify-between">
-                    <dt className="text-muted">EU Sovereign</dt>
+                    <dt className="text-muted">EU owned</dt>
                     <dd className="font-mono text-eu-ink tabular-nums">
                       {dossier.breakdown.euSovereign}
                     </dd>
                   </div>
                   <div className="flex items-baseline justify-between">
-                    <dt className="text-muted">EU Edge · Non-EU</dt>
+                    <dt className="text-muted">EU edge, non-EU owner</dt>
                     <dd className="font-mono text-amber-ink tabular-nums">
                       {dossier.breakdown.euEdgeUsParent}
                     </dd>
                   </div>
                   <div className="flex items-baseline justify-between">
-                    <dt className="text-muted">GDPR Art. 45</dt>
+                    <dt className="text-muted">GDPR adequate</dt>
                     <dd className="font-mono text-eu-ink tabular-nums">
                       {dossier.breakdown.gdprAdequateEndpoints ?? 0}
                     </dd>
                   </div>
                   <div className="flex items-baseline justify-between">
-                    <dt className="text-muted">Non-EU Direct</dt>
+                    <dt className="text-muted">Outside the EU</dt>
                     <dd className="font-mono text-crimson-ink tabular-nums">
                       {dossier.breakdown.nonEuDirect}
                     </dd>
@@ -406,14 +417,19 @@ export function OrbitPanelExpanded({
                 >
                   {dossier.summary.afterReject}
                 </p>
+                {ownTrackingNote(dossier) ? (
+                  <p className="text-xs leading-relaxed text-amber-ink">
+                    {ownTrackingNote(dossier)}
+                  </p>
+                ) : null}
               </div>
 
               {/* Col 3: Traffic Summary */}
               <div className="space-y-4 px-6 py-7 lg:px-8">
                 <div className="flex items-baseline justify-between gap-2">
-                  <p className="text-xs font-semibold text-ink">Traffic Summary</p>
+                  <p className="text-xs font-semibold text-ink">Traffic</p>
                   <span className="font-mono text-[11px] text-muted tabular-nums">
-                    {dossier.summary.contacted} 3P hosts
+                    {dossier.summary.contacted} third-party hosts
                   </span>
                 </div>
 
@@ -441,18 +457,18 @@ export function OrbitPanelExpanded({
               </div>
             </section>
 
-            {/* Detailed Data Egress Trail Table */}
+            {/* Every connection */}
             <section className="px-6 py-7 lg:px-8">
               <div className="flex flex-wrap items-center justify-between gap-4 pb-4">
-                <h2 className="text-sm font-semibold text-ink">Detailed Data Egress Trail</h2>
+                <h2 className="text-sm font-semibold text-ink">Every connection</h2>
 
                 <div className="flex items-center gap-3">
                   <input
                     type="search"
                     value={tableFilter}
                     onChange={(e) => setTableFilter(e.target.value)}
-                    placeholder="Filter host, entity, ASN…"
-                    aria-label="Filter egress trail"
+                    placeholder="Filter by host, owner or network"
+                    aria-label="Filter connections"
                     className="w-56 rounded-[8px] border border-border bg-subtle px-3 py-1.5 font-mono text-xs text-ink placeholder:font-sans placeholder:text-muted focus:border-border-strong focus:outline-none"
                   />
                   <span className="font-mono text-xs text-muted tabular-nums">
@@ -466,8 +482,8 @@ export function OrbitPanelExpanded({
                 {(
                   [
                     ["all", "All phases"],
-                    ["pre", "Pre-cookie"],
-                    ["post", "After Reject"],
+                    ["pre", "Before consent"],
+                    ["post", "After Reject all"],
                     ["non_eu", "Outside EU"],
                   ] as const
                 ).map(([id, label]) => (
@@ -491,14 +507,14 @@ export function OrbitPanelExpanded({
                 <table className="w-full border-collapse text-left text-xs">
                   <thead>
                     <tr className="border-b border-border text-[11px] text-muted">
-                      <th className="py-2.5 pr-3 font-medium">Hop</th>
+                      <th className="py-2.5 pr-3 font-medium">#</th>
                       <th className="px-3 py-2.5 font-medium">Country</th>
-                      <th className="px-3 py-2.5 font-medium">Domain / Endpoint</th>
-                      <th className="px-3 py-2.5 font-medium">Entity / Corporate Parent (GLEIF)</th>
-                      <th className="px-3 py-2.5 font-medium">ASN / Network</th>
+                      <th className="px-3 py-2.5 font-medium">Host</th>
+                      <th className="px-3 py-2.5 font-medium">Receiver (GLEIF owner)</th>
+                      <th className="px-3 py-2.5 font-medium">Network</th>
                       <th className="px-3 py-2.5 text-right font-medium">Requests</th>
-                      <th className="px-3 py-2.5 font-medium">Purpose / Type</th>
-                      <th className="py-2.5 pl-3 text-right font-medium">Consent Condition</th>
+                      <th className="px-3 py-2.5 font-medium">Role</th>
+                      <th className="py-2.5 pl-3 text-right font-medium">Consent</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
@@ -521,6 +537,7 @@ export function OrbitPanelExpanded({
                         const hqText = arc.ownerCity
                           ? `${arc.ownerCity}, ${arc.ownerCountry}`
                           : arc.ownerCountry;
+                        const receiver = receiverOf(arc);
                         return (
                           <tr key={arc.id} className="transition-colors hover:bg-subtle/60">
                             <td className="py-3 pr-3 font-mono text-[11px] text-muted tabular-nums">
@@ -551,9 +568,23 @@ export function OrbitPanelExpanded({
                             </td>
                             <td className="max-w-[250px] px-3 py-3">
                               <span className="block truncate font-medium text-ink">
-                                {arc.legalParent ?? "Unconfirmed owner"}
+                                {receiver.own
+                                  ? receiver.name
+                                  : (arc.legalParent ?? "Unconfirmed owner")}
+                                {receiver.own ? (
+                                  <span
+                                    className={cn(
+                                      "font-normal",
+                                      receiver.tracking ? "text-amber-ink" : "text-muted",
+                                    )}
+                                  >
+                                    {" "}
+                                    · {ownLabel(receiver)}
+                                  </span>
+                                ) : null}
                               </span>
                               <span className="mt-0.5 block truncate font-mono text-[10.5px] text-muted">
+                                {receiver.own && receiver.host ? `on ${receiver.host}, ` : ""}
                                 {hqText ?? "—"}
                                 {arc.lei ? ` · ${arc.lei}` : ""}
                               </span>
@@ -573,28 +604,24 @@ export function OrbitPanelExpanded({
                               ) : null}
                             </td>
                             <td className="px-3 py-3 whitespace-nowrap text-body">
-                              {arc.serviceRole
-                                ? (PURPOSE_LABELS[arc.serviceRole] ?? arc.serviceRole)
-                                : "Third-Party Service"}
+                              {arc.firstPartyTracking
+                                ? "Own tracking"
+                                : arc.serviceRole
+                                  ? (PURPOSE_LABELS[arc.serviceRole] ?? arc.serviceRole)
+                                  : "Third-party service"}
                             </td>
                             <td className="py-3 pl-3 text-right font-mono text-[11px] whitespace-nowrap">
                               <span
                                 className={cn(
-                                  "rounded-[4px] border px-2 py-0.5 font-medium",
+                                  "font-medium",
                                   persists
-                                    ? "border-amber-border bg-amber-bg text-amber-ink"
+                                    ? "text-amber-ink"
                                     : stopped
-                                      ? "border-eu-border bg-eu-bg text-eu-ink"
-                                      : "border-cobalt-border bg-cobalt-bg text-cobalt-ink",
+                                      ? "text-eu-ink"
+                                      : "text-cobalt-ink",
                                 )}
                               >
-                                {arc.phase === "post_reject"
-                                  ? "After Reject"
-                                  : persists
-                                    ? "Pre · Persists"
-                                    : stopped
-                                      ? "Pre · Stopped"
-                                      : "Pre-cookie"}
+                                {persists ? "Persists" : stopped ? "Stopped" : "Before consent"}
                               </span>
                             </td>
                           </tr>

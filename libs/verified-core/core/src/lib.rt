@@ -396,6 +396,7 @@ pub fn consent_pillar_bp(
     reject_outcome: u8,
     persisting_third_parties: u32,
     persisting_trackers: u32,
+    persisting_cdn_infra: u32,
     has_third_party_trackers: bool,
 ) -> u32
     ensures bound { result ≤ 10000 }
@@ -405,6 +406,7 @@ pub fn consent_pillar_bp(
             reject_outcome
             persisting_third_parties
             persisting_trackers
+            persisting_cdn_infra
             has_third_party_trackers
     }
 {
@@ -417,16 +419,28 @@ pub fn consent_pillar_bp(
 
     if reject_outcome == REJECT_CLICKED {
         let non_tracker = sat_sub(persisting_third_parties, persisting_trackers);
-        let nt_pen = if non_tracker >= 6 {
+        let cdn_count = if persisting_cdn_infra <= non_tracker {
+            persisting_cdn_infra
+        } else {
+            non_tracker
+        };
+        let generic_other = sat_sub(non_tracker, cdn_count);
+        let cdn_pen = if cdn_count >= 20 {
             10000
         } else {
-            non_tracker * 1800
+            cdn_count * 500
+        };
+        let nt_pen = if generic_other >= 6 {
+            10000
+        } else {
+            generic_other * 1800
         };
         let tr_pen = if persisting_trackers >= 4 {
             10000
         } else {
             persisting_trackers * 2800
         };
+        score = sat_sub(score, cdn_pen);
         score = sat_sub(score, nt_pen);
         score = sat_sub(score, tr_pen);
     } else if reject_outcome == REJECT_FAILED && has_third_party_trackers {
@@ -508,7 +522,8 @@ fn scoring_and_tiers_match_spec() {
     assert!(jurisdiction_tier(85, 83) == TIER_TRANSFER_FRAMEWORK); // US
     assert!(jurisdiction_tier(67, 78) == TIER_THIRD_COUNTRY); // CN
     assert!(endpoint_score_bp(TIER_EEA, true, TIER_EEA, ROLE_FIRST_PARTY, true) == 10000);
-    assert!(consent_pillar_bp(0, REJECT_NO_BANNER, 0, 0, false) == 10000);
+    assert!(consent_pillar_bp(0, REJECT_NO_BANNER, 0, 0, 0, false) == 10000);
+    assert!(consent_pillar_bp(0, REJECT_CLICKED, 2, 0, 2, false) == 9000);
     assert!(combine_pillars(true, 10000, true, 10000, 10000) == 100);
     assert!(grade_code(95) == 83); // 'S'
     assert!(grade_code(34) == 70); // 'F'

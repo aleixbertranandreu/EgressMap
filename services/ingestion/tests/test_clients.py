@@ -281,6 +281,27 @@ async def test_ripestat_rdns_and_geoloc_refinement_endpoints():
     fix = parse_rdns(rdns_payload)
     assert fix is not None and (fix.country, fix.city, fix.code) == ("ES", "Madrid", "MAD")
     assert parse_geoloc(geoloc_payload)[:2] == ("DE", "Frankfurt")
+    # Real RIPEstat /geoloc/data.json wraps locations inside `located_resources`
+    located_payload = {
+        "status": "ok",
+        "data": {
+            "located_resources": [
+                {
+                    "resource": "193.144.12.1/32",
+                    "locations": [
+                        {
+                            "country": "ES",
+                            "city": "Lleida",
+                            "latitude": 41.6233,
+                            "longitude": 0.6439,
+                            "covered_percentage": 100.0,
+                        }
+                    ],
+                }
+            ]
+        },
+    }
+    assert parse_geoloc(located_payload)[:2] == ("ES", "Lleida")
 
     respx.get("https://stat.ripe.net/data/reverse-dns-ip/data.json").mock(
         return_value=httpx.Response(200, json=rdns_payload)

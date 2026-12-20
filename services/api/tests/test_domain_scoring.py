@@ -327,3 +327,107 @@ def test_domain_score_deduplicates_providers_and_rewards_clean_eu_cdn_mix():
 def test_public_eu_operator_counts_as_confirmed_sovereign():
     c = replace(conn("uab.cat", "ES", "ES", match="public_eu"), parent_name="CSUC")
     assert c.parent_known and c.category == "EU_SOVEREIGN"
+
+
+def test_own_tracking_hosts_count_in_the_consent_pillar():
+    base = [conn("shop.com", "ES", "ES", asn=1), conn("img.shop.com", "ES", "ES", asn=1)]
+    tracked = [*base, conn("adtk-eu.shop.com", "IE", "US", asn=2)]
+    renamed = [*base, conn("static-eu.shop.com", "IE", "US", asn=2)]
+
+    clean = domain_score_pillars("shop.com", renamed, sector="Retail", reject_outcome="no_banner")
+    own = domain_score_pillars("shop.com", tracked, sector="Retail", reject_outcome="no_banner")
+    assert clean is not None and own is not None
+    # Same servers and owners: only the tracking name differs, and only consent moves.
+    assert clean.consent == 100
+    assert own.consent == 100 - 12 - 15  # one pre-consent tracker, no banner detected
+    assert own.infrastructure == clean.infrastructure
+    assert own.total < clean.total
+
+
+def test_own_tracking_still_contacted_after_reject_counts_as_persisting():
+    pre = [conn("shop.com", "ES", "ES", asn=1), conn("pixel.shop.com", "ES", "ES", asn=1)]
+    stopped = analyse(
+        "shop.com", "Retail", [*pre, conn("shop.com", "ES", "ES", asn=1, phase="post_reject")],
+        cmp_name="didomi", reject_outcome="clicked",
+    )  # fmt: skip
+    persists = analyse(
+        "shop.com", "Retail",
+        [*pre, conn("shop.com", "ES", "ES", asn=1, phase="post_reject"),
+         conn("pixel.shop.com", "ES", "ES", asn=1, phase="post_reject")],
+        cmp_name="didomi", reject_outcome="clicked",
+    )  # fmt: skip
+    assert stopped.score is not None and persists.score is not None
+    assert persists.score < stopped.score
+
+
+def test_cmp_hosts_exempt_and_cookieless_cdn_penalized_softly_after_reject():
+    # A clean university site using OneTrust + cookieless Google Fonts should keep a high consent
+    # score after clicking "Reject all" instead of collapsing to 0 like an adtech-heavy site.
+    base_pre = [
+        conn("udl.cat", "ES", "ES", asn=766, parent_name="Red.es"),
+        conn("cdn.cookielaw.org", "ES", "US", asn=13335, parent_name="Cloudflare, Inc."),
+        conn("fonts.gstatic.com", "IT", "US", asn=15169, parent_name="Alphabet Inc."),
+    ]
+    base_post = [
+        conn("udl.cat", "ES", "ES", asn=766, parent_name="Red.es", phase="post_reject"),
+        conn(
+            "cdn.cookielaw.org",
+            "ES",
+            "US",
+            asn=13335,
+            parent_name="Cloudflare, Inc.",
+            phase="post_reject",
+        ),
+        conn(
+            "fonts.gstatic.com",
+            "IT",
+            "US",
+            asn=15169,
+            parent_name="Alphabet Inc.",
+            phase="post_reject",
+        ),
+    ]
+    clean_uni = analyse(
+        "udl.cat",
+        "Education",
+        [*base_pre, *base_post],
+        cmp_name="onetrust",
+        reject_outcome="clicked",
+    )
+    assert clean_uni.consent_score == 95  # CMP exempt (0), cookieless CDN soft (-5)
+    assert clean_uni.score is not None and clean_uni.score >= 80
+
+    # Compare against an adtech tracker persisting after Reject all -> heavy consent drop
+    leaky_media = analyse(
+        "news.es",
+        "Media",
+        [
+            conn("news.es", "ES", "ES", asn=1),
+            conn("doubleclick.net", "DE", "US", asn=15169, parent_name="Alphabet Inc.", cookies=2),
+            conn("criteo.com", "FR", "US", asn=2, parent_name="Criteo", cookies=1),
+            conn("news.es", "ES", "ES", asn=1, phase="post_reject"),
+            conn(
+                "doubleclick.net",
+                "DE",
+                "US",
+                asn=15169,
+                parent_name="Alphabet Inc.",
+                phase="post_reject",
+            ),
+            conn("criteo.com", "FR", "US", asn=2, parent_name="Criteo", phase="post_reject"),
+        ],
+        cmp_name="onetrust",
+        reject_outcome="clicked",
+    )
+    assert leaky_media.consent_score is not None and clean_uni.consent_score is not None
+    assert leaky_media.consent_score < 30
+    assert clean_uni.score > (leaky_media.score or 0) + 25
+
+
+def test_a_loaded_consent_manager_without_a_banner_is_named():
+    from app.domain.labels import build_summary
+
+    cons = [conn("news.es", "ES", "ES"), conn("ads.net", "US", "US", asn=2, cookies=1)]
+    a = analyse("news.es", "Media", cons, cmp_name="didomi", reject_outcome="no_banner")
+    s = build_summary(a, cons, "ES")
+    assert "didomi consent manager" in s.after_reject and "could not be tested" in s.after_reject

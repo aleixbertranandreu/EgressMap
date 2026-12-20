@@ -152,6 +152,11 @@ async def serve() -> None:
     await service.start()
     scheduler = build_scheduler(service)
     scheduler.start()
+    warm_start = (
+        asyncio.create_task(service.warm_start(), name="etl-warm-start")
+        if settings.etl_run_on_start
+        else None
+    )
     server = build_server(service, settings)
     server.add_insecure_port(settings.ingestion_grpc_bind)
     await server.start()
@@ -164,6 +169,8 @@ async def serve() -> None:
     await stop.wait()
     log.info("shutting_down")
     scheduler.shutdown(wait=False)
+    if warm_start and not warm_start.done():
+        warm_start.cancel()
     await server.stop(grace=10)
     await service.stop()
 

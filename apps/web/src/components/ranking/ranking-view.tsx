@@ -4,9 +4,11 @@ import Link from "next/link";
 import { useDeferredValue, useState } from "react";
 import { DataNotice, FreshnessNotice } from "@/components/ui/data-state";
 import { GradeBadge } from "@/components/ui/grade-scale";
-import { useAnalyticsDomains, useAnalyticsSummary } from "@/lib/api/hooks";
+import { SelectField } from "@/components/ui/select-field";
+import { useAnalyticsDomains, useAnalyticsSummary, useDomainDossier } from "@/lib/api/hooks";
 import { GRADE_META, GRADES, type SovereigntyGrade, scoreToGrade } from "@/lib/grades";
-import type { DomainSummaryRow, RejectOutcome } from "@/lib/types";
+import { ownTrackingNote, receiverOf } from "@/lib/receiver";
+import type { DomainDossier, DomainSummaryRow, RejectOutcome } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 type SortKey = "score" | "domain" | "gap" | "before" | "after";
@@ -21,7 +23,7 @@ const COLUMNS =
 
 const NO_REJECT: Record<RejectOutcome, string> = {
   clicked: "",
-  no_banner: "No banner",
+  no_banner: "No banner seen",
   failed: "Not tested",
   not_attempted: "Not tested",
 };
@@ -65,6 +67,7 @@ export function RankingView() {
   const [sector, setSector] = useState("all");
   const [grade, setGrade] = useState<SovereigntyGrade | null>(null);
   const [sort, setSort] = useState<{ key: SortKey; dir: SortDir }>({ key: "score", dir: "desc" });
+  const [openDomain, setOpenDomain] = useState<string | null>(null);
   const search = useDeferredValue(query.trim().toLowerCase());
 
   const ranked: Ranked[] = (domains.data ?? [])
@@ -148,8 +151,8 @@ export function RankingView() {
         <div>
           <h1 className="text-[22px] font-semibold tracking-[-0.03em] text-ink">Ranking</h1>
           <p className="mt-1 text-[13px] text-muted">
-            <span className="font-mono text-ink tabular-nums">{ranked.length}</span> European sites,
-            scored by where their visitors&rsquo; data goes. Select a site to trace it on Orbit.
+            <span className="font-mono text-ink tabular-nums">{ranked.length}</span> European sites
+            scored by where your data goes.
           </p>
         </div>
         <div className="flex flex-col gap-1 text-[11.5px] text-muted sm:items-end">
@@ -157,6 +160,8 @@ export function RankingView() {
           {summary.data ? <FreshnessNotice meta={summary.data} /> : null}
         </div>
       </header>
+
+      <Finding rows={ranked} />
 
       <SummaryStrip rows={ranked} avgScore={summary.data?.avgScore ?? null} />
 
@@ -176,19 +181,16 @@ export function RankingView() {
           spellCheck={false}
           className="w-full rounded-[8px] border border-border bg-subtle px-3 py-2 font-mono text-xs text-ink placeholder:font-sans placeholder:text-muted focus:border-border-strong focus:outline-none sm:w-64"
         />
-        <select
+        <SelectField
+          label="Filter by sector"
           value={sector}
-          onChange={(e) => setSector(e.target.value)}
-          aria-label="Filter by sector"
-          className="cursor-pointer rounded-[8px] border border-border bg-subtle py-2 pr-8 pl-3 text-xs text-ink focus:border-border-strong focus:outline-none"
-        >
-          <option value="all">All sectors</option>
-          {sectors.map((s) => (
-            <option key={s} value={s}>
-              {s}
-            </option>
-          ))}
-        </select>
+          onChange={setSector}
+          options={[
+            { value: "all", label: "All sectors" },
+            ...sectors.map((s) => ({ value: s, label: s })),
+          ]}
+          className="min-w-[150px]"
+        />
         {filtered ? (
           <button
             type="button"
@@ -208,14 +210,14 @@ export function RankingView() {
       </div>
 
       <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1 text-[11px] text-muted">
-        <span className="font-medium text-body">EU share of located servers:</span>
+        <span className="font-medium text-body">In the EU:</span>
         <span className="inline-flex items-center gap-1.5">
-          <span aria-hidden="true" className="h-[6px] w-3 rounded-[1px] bg-cobalt-ink/35" />
-          where they are (RIPEstat)
+          <span aria-hidden="true" className="h-[3px] w-3 rounded-[1px] bg-cobalt-ink/60" />
+          servers
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span aria-hidden="true" className="h-[6px] w-3 rounded-[1px] bg-eu-ink" />
-          who owns them (GLEIF)
+          <span aria-hidden="true" className="h-[3px] w-3 rounded-[1px] bg-eu-ink" />
+          owners
         </span>
       </div>
 
@@ -229,7 +231,7 @@ export function RankingView() {
           <span>#</span>
           <SortHeader label="Site" k="domain" sort={sort} onSort={toggleSort} />
           <SortHeader label="Score" k="score" sort={sort} onSort={toggleSort} />
-          <SortHeader label="EU location vs ownership" k="gap" sort={sort} onSort={toggleSort} />
+          <SortHeader label="In the EU: servers / owners" k="gap" sort={sort} onSort={toggleSort} />
           <SortHeader
             label="Before consent"
             k="before"
@@ -253,7 +255,12 @@ export function RankingView() {
         ) : (
           <ol className="divide-y divide-border">
             {visible.map((row) => (
-              <RankRow key={row.domain} row={row} />
+              <RankRow
+                key={row.domain}
+                row={row}
+                open={openDomain === row.domain}
+                onToggle={() => setOpenDomain((prev) => (prev === row.domain ? null : row.domain))}
+              />
             ))}
           </ol>
         )}
@@ -327,7 +334,7 @@ function SortHeader({
   );
 }
 
-function RankRow({ row }: { row: Ranked }) {
+function RankRow({ row, open, onToggle }: { row: Ranked; open: boolean; onToggle: () => void }) {
   const grade = row.grade ?? scoreToGrade(row.score ?? 0);
   const score = row.score ?? 0;
   const physical = row.physicalEuPct;
@@ -335,11 +342,14 @@ function RankRow({ row }: { row: Ranked }) {
   const after = row.postRejectPersisting;
 
   return (
-    <li>
-      <Link
-        href={`/domains/${encodeURIComponent(row.domain)}`}
+    <li className={cn(open && "bg-subtle/45")}>
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        aria-controls={`rank-detail-${row.domain}`}
         className={cn(
-          "grid grid-cols-[2.25rem_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-4 py-3 transition-colors hover:bg-subtle/80 focus-visible:bg-subtle focus-visible:outline-none md:gap-y-0",
+          "grid w-full cursor-pointer grid-cols-[2.25rem_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-4 py-3 text-left transition-colors hover:bg-subtle/80 focus-visible:bg-subtle focus-visible:outline-none md:gap-y-0",
           COLUMNS,
         )}
       >
@@ -373,16 +383,17 @@ function RankRow({ row }: { row: Ranked }) {
               <span
                 role="img"
                 aria-label={`${physical}% of servers in the EU, ${legal}% owned by EU companies`}
-                className="relative h-[6px] flex-1 overflow-hidden rounded-[2px] bg-subtle"
+                className="flex flex-1 flex-col gap-[3px]"
               >
-                <span
-                  className="absolute inset-y-0 left-0 bg-cobalt-ink/35"
-                  style={{ width: `${physical}%` }}
-                />
-                <span
-                  className="absolute inset-y-0 left-0 bg-eu-ink"
-                  style={{ width: `${legal}%` }}
-                />
+                <span className="block h-[3px] overflow-hidden rounded-[1px] bg-subtle">
+                  <span
+                    className="block h-full bg-cobalt-ink/60"
+                    style={{ width: `${physical}%` }}
+                  />
+                </span>
+                <span className="block h-[3px] overflow-hidden rounded-[1px] bg-subtle">
+                  <span className="block h-full bg-eu-ink" style={{ width: `${legal}%` }} />
+                </span>
               </span>
               <span className="w-[4.25rem] text-right font-mono text-[11px] text-muted tabular-nums">
                 <span className="text-body">{physical}</span> / {legal}
@@ -422,9 +433,184 @@ function RankRow({ row }: { row: Ranked }) {
             </>
           )}
         </span>
-      </Link>
+      </button>
+      {open ? <RowDetail domain={row.domain} /> : null}
     </li>
   );
+}
+
+/** The ranking's main finding in one sentence, recomputed from the scored sites. */
+function Finding({ rows }: { rows: Ranked[] }) {
+  const physical = mean(rows.map((r) => r.physicalEuPct));
+  const legal = mean(rows.map((r) => r.legalEuPct));
+  const tested = rows.filter((r) => r.postRejectPersisting !== null);
+  const persisting = tested.filter((r) => (r.postRejectPersisting ?? 0) > 0).length;
+  if (physical === null || legal === null) return null;
+  return (
+    <p className="mb-6 max-w-3xl text-[15px] leading-relaxed text-body">
+      On average <span className="font-medium text-ink">{physical}%</span> of a site&rsquo;s servers
+      are in the EU, but only <span className="font-medium text-amber-ink">{legal}%</span> belong to
+      European companies.
+      {tested.length > 0 ? (
+        <>
+          {" "}
+          Of the {tested.length} sites whose cookie banner could be refused,{" "}
+          <span className="font-medium text-amber-ink">{persisting}</span> keep sending data to
+          third parties after Reject all.
+        </>
+      ) : null}
+    </p>
+  );
+}
+
+/** Where one site's data goes and who receives it, loaded when its row is opened. */
+function RowDetail({ domain }: { domain: string }) {
+  const dossier = useDomainDossier(domain);
+  const data = dossier.data;
+  const href = `/?domain=${encodeURIComponent(domain)}`;
+
+  return (
+    <div
+      id={`rank-detail-${domain}`}
+      className="animate-[rank-open_220ms_ease-out] px-4 pt-1 pb-5 md:pl-[4.25rem]"
+    >
+      {dossier.isLoading ? (
+        <div className="grid animate-pulse gap-6 md:grid-cols-3">
+          {[0, 1, 2].map((k) => (
+            <div key={k} className="space-y-2">
+              <div className="h-3 w-24 rounded-[3px] bg-subtle" />
+              <div className="h-3 w-full rounded-[3px] bg-subtle" />
+              <div className="h-3 w-4/5 rounded-[3px] bg-subtle" />
+            </div>
+          ))}
+        </div>
+      ) : !data ? (
+        <p className="text-xs text-muted">The measurements for {domain} could not be loaded.</p>
+      ) : (
+        <div className="grid gap-x-10 gap-y-6 md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,1fr)]">
+          <div className="space-y-3">
+            <p className="text-[12.5px] leading-relaxed text-body">{data.summary.headline}</p>
+            <p
+              className={cn(
+                "text-[12px] leading-relaxed",
+                data.summary.persistingCount ? "text-amber-ink" : "text-muted",
+              )}
+            >
+              {data.summary.afterReject}
+            </p>
+            {ownTrackingNote(data) ? (
+              <p className="text-[12px] leading-relaxed text-amber-ink">{ownTrackingNote(data)}</p>
+            ) : null}
+            <div className="flex items-center gap-4 pt-1">
+              <Link
+                href={`${href}&mode=sidebar`}
+                className="rounded-[8px] bg-ink px-3 py-1.5 text-xs font-medium text-canvas transition-opacity hover:opacity-90"
+              >
+                Trace on Orbit
+              </Link>
+              <Link
+                href={`${href}&mode=expanded`}
+                className="text-xs font-medium text-muted underline-offset-4 transition-colors hover:text-ink hover:underline"
+              >
+                Full report
+              </Link>
+            </div>
+          </div>
+          <Breakdown title="Where its data goes" rows={countriesOf(data)} unit="host" />
+          <Breakdown title="Who receives it" rows={ownersOf(data)} unit="request" />
+        </div>
+      )}
+    </div>
+  );
+}
+
+interface BreakdownRow {
+  key: string;
+  label: string;
+  tag: string | null;
+  value: number;
+}
+
+function Breakdown({ title, rows, unit }: { title: string; rows: BreakdownRow[]; unit: string }) {
+  const max = Math.max(1, ...rows.map((r) => r.value));
+  return (
+    <div>
+      <p className="mb-2.5 text-[11.5px] font-medium text-ink">{title}</p>
+      {rows.length === 0 ? (
+        <p className="text-[11.5px] text-muted">No located connections.</p>
+      ) : (
+        <ul className="space-y-2">
+          {rows.map((row) => (
+            <li key={row.key} className="space-y-1">
+              <div className="flex items-baseline justify-between gap-3 text-[11.5px]">
+                <span className="flex min-w-0 items-baseline gap-2">
+                  {row.tag ? (
+                    <span className="w-5 shrink-0 font-mono text-[10.5px] text-muted">
+                      {row.tag}
+                    </span>
+                  ) : null}
+                  <span className="truncate text-body">{row.label}</span>
+                </span>
+                <span className="shrink-0 font-mono text-[11px] text-muted tabular-nums">
+                  {row.value} {row.value === 1 ? unit : `${unit}s`}
+                </span>
+              </div>
+              <span className="block h-[2px] overflow-hidden rounded-[1px] bg-subtle">
+                <span
+                  className="block h-full bg-ink/55"
+                  style={{ width: `${(row.value / max) * 100}%` }}
+                />
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+const REGION_NAMES =
+  typeof Intl !== "undefined" && "DisplayNames" in Intl
+    ? new Intl.DisplayNames(["en"], { type: "region" })
+    : null;
+
+function countryName(code: string): string {
+  try {
+    return REGION_NAMES?.of(code) ?? code;
+  } catch {
+    return code;
+  }
+}
+
+/** Distinct third-party hosts per server country, busiest five. */
+function countriesOf(dossier: DomainDossier): BreakdownRow[] {
+  const hosts = new Map<string, Set<string>>();
+  for (const arc of dossier.arcs) {
+    const set = hosts.get(arc.physicalCountry) ?? new Set<string>();
+    set.add(arc.targetDomain);
+    hosts.set(arc.physicalCountry, set);
+  }
+  return [...hosts.entries()]
+    .map(([code, set]) => ({ key: code, label: countryName(code), tag: code, value: set.size }))
+    .sort((a, b) => b.value - a.value || a.label.localeCompare(b.label))
+    .slice(0, 5);
+}
+
+/** Requests per receiver (the site itself for its own hosts, else the legal owner), busiest five. */
+function ownersOf(dossier: DomainDossier): BreakdownRow[] {
+  const owners = new Map<string, { tag: string | null; value: number }>();
+  for (const arc of dossier.arcs) {
+    const receiver = receiverOf(arc);
+    const name = receiver.own ? `${receiver.name}, itself` : receiver.name;
+    const tag = receiver.own ? dossier.originCountry : arc.ownerCountry;
+    const entry = owners.get(name) ?? { tag, value: 0 };
+    entry.value += arc.requests;
+    owners.set(name, entry);
+  }
+  return [...owners.entries()]
+    .map(([name, v]) => ({ key: name, label: name, tag: v.tag, value: v.value }))
+    .sort((a, b) => b.value - a.value || a.label.localeCompare(b.label))
+    .slice(0, 5);
 }
 
 function SummaryStrip({ rows, avgScore }: { rows: Ranked[]; avgScore: number | null }) {

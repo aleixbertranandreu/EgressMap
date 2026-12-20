@@ -35,6 +35,15 @@ log = structlog.get_logger("egressmap.ingestion.service")
 
 SOURCES = ("ripestat", "gleif")
 
+
+def is_stale(last_finished: datetime | None, interval_minutes: int, now: datetime) -> bool:
+    """A source needs a run on start when it never finished one or the last is older than its
+    interval. An interval of 0 disables the schedule, and with it the start-up run."""
+    if interval_minutes <= 0:
+        return False
+    return last_finished is None or now - last_finished > timedelta(minutes=interval_minutes)
+
+
 Work = Callable[[Counters], Awaitable[None]]
 
 
@@ -175,6 +184,33 @@ class IngestionService:
         async with self._sessions.begin() as db:
             added = await repo.ensure_domains(db, load_watchlist())
         log.info("service_started", watchlist_added=added)
+
+    async def warm_start(self, now: datetime | None = None) -> list[str]:
+        """Start the ETLs whose last full run is older than their interval: RIPEstat first, then
+        GLEIF once RIPEstat has finished (GLEIF resolves the network holders RIPEstat found).
+
+        Returns the sources started. A run already in progress is left alone.
+        """
+        now = now or datetime.now(UTC)
+        started: list[str] = []
+        for source, minutes in (
+            ("ripestat", self.settings.etl_ripestat_interval_minutes),
+            ("gleif", self.settings.etl_gleif_interval_minutes),
+        ):
+            async with self._sessions() as db:
+                last = await repo.last_full_run_finished(db, source)
+            if not is_stale(last, minutes, now):
+                continue
+            try:
+                run = await self.start_run(source, f"startup:{source}:{now:%Y%m%dT%H%M}", "startup")
+            except RunConflictError:
+                continue
+            started.append(source)
+            log.info("startup_run_started", source=source, run_id=run.run_id, last_finished=last)
+            async for event in self.watch_run(run.run_id):
+                if event.finished:
+                    break
+        return started
 
     async def stop(self) -> None:
         for task in list(self._tasks):

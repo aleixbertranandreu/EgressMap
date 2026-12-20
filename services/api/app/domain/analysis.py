@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Literal
 
+from app.domain.first_party import is_first_party_tracking
 from app.domain.regions import (
     country_centroid,
     is_eea,
@@ -20,6 +21,7 @@ from app.domain.reputation import (
     ServiceRole,
     assess_coherence,
     classify_service_role,
+    is_cmp_host,
 )
 from app.domain.scoring import (
     Category,
@@ -177,9 +179,10 @@ def _coherence_note(domain: str, sector: str, fp: list[Connection], tp: list[Con
     if incoherent_fp and eu_site:
         return "European site hosting core servers outside EEA/GDPR-adequate jurisdictions."
     if coherent_non_eu_fp and not eu_site:
-        return "Global/non-EU native site hosted coherently in its home jurisdiction."
+        return "Non-EU site: its own servers outside the EU are not counted as incoherent."
     if adequate > 0:
-        return f"Includes {adequate} endpoint(s) in GDPR Art. 45 adequate countries."
+        noun = "server" if adequate == 1 else "servers"
+        return f"Includes {adequate} {noun} in GDPR Art. 45 adequate countries."
     return "Servers align with European data-residency expectations."
 
 
@@ -203,24 +206,35 @@ def domain_score_pillars(
 
     # Consent & cookie pillar (25% of total score)
     pre_tp = [c for c in pre_connections if not is_first_party(c.host, domain)]
-    pre_cookie_hosts = {c.host for c in pre_tp if c.cookies > 0}
+    pre_cookie_hosts = {c.host for c in pre_tp if c.cookies > 0 and not is_cmp_host(c.host)}
     pre_tp_roles = {c.host: role_of(domain, c) for c in pre_tp}
-    has_trackers = any(r == "analytics_tracker" for r in pre_tp_roles.values())
+    # The site's own subdomains named for tracking (adtk-eu.temu.com) collect data like a
+    # third-party tracker does, so the consent pillar counts them as one.
+    own_trackers = {c.host for c in pre_connections if is_first_party_tracking(c.host, domain)}
+    has_trackers = bool(own_trackers) or any(
+        r == "analytics_tracker" and not is_cmp_host(h) for h, r in pre_tp_roles.items()
+    )
 
     persisting_hosts: set[str] = set()
+    persisting_own: set[str] = set()
     if reject_outcome == "clicked" and post_connections is not None:
         post_tp_hosts = {c.host for c in post_connections if not is_first_party(c.host, domain)}
-        persisting_hosts = set(pre_tp_roles) & post_tp_hosts
+        # Exempt CMP hosts strictly required to remember the user's Reject All choice on reload.
+        persisting_hosts = {h for h in (set(pre_tp_roles) & post_tp_hosts) if not is_cmp_host(h)}
+        persisting_own = own_trackers & {c.host for c in post_connections}
 
-    persisting_trackers = sum(
+    persisting_trackers = len(persisting_own) + sum(
         1 for h in persisting_hosts if pre_tp_roles.get(h) == "analytics_tracker"
     )
+    persisting_cdn_infra = sum(1 for h in persisting_hosts if pre_tp_roles.get(h) == "cdn_infra")
     consent = consent_pillar_score(
-        pre_cookie_third_parties=len(pre_cookie_hosts),
+        # Trackers seen before consent: cookie-setting third parties plus own tracking hosts.
+        pre_cookie_third_parties=len(pre_cookie_hosts) + len(own_trackers),
         reject_outcome=reject_outcome,
-        persisting_third_parties=len(persisting_hosts),
+        persisting_third_parties=len(persisting_hosts) + len(persisting_own),
         persisting_trackers=persisting_trackers,
         has_third_party_trackers=has_trackers,
+        persisting_cdn_infra=persisting_cdn_infra,
     )
 
     if fp_mean is not None and tp_mean is not None:

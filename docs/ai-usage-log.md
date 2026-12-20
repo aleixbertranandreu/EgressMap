@@ -168,3 +168,86 @@
 - **Evaluation (What Worked / What Did Not):**
   - *Diagnosis:* six sites drew no visible arc because every connection ends in the site's own city or only resolves to a country; `www.` input looked up a dossier that is stored without it; flicker was confirmed with per-frame crops during a drag and gone after the lift.
   - *Verification:* `services/api` `ruff`, `ty`, `pytest` (111 passed); `apps/web` `biome`, `tsc`, production `next build`; live scan of a new site typed as `www.abc.es` filmed from search to final framing; traces of five sites on the production build with no console errors.
+
+### 2026-12-19 — Orbit polish and expanded panel (Aleix + Claude Code)
+- **Tool & Model:** Claude Code (Claude Opus 5.5)
+- **Skills / MCPs Used:** `egressmap-frontend-craft`; headless Chrome over CDP (burst captures, emulated geolocation, 390 px and 1280 px viewports).
+- **Prompt Summary:** The new globe tags sometimes overlapped; improve the app on our own judgement across every screen, minimal and without AI-looking UI.
+- **Changes:**
+  - Globe: tags placed on the outer side of their points, pushed apart vertically when they meet and kept inside the view; Replay; a short Reject all beat that dims what stops after rejecting and shows how many services still receive data; panel hover highlights an arc; camera zoom follows screen width; cancelled imagery tiles no longer logged as errors.
+  - Orbit: shorter legend that fits at 1280 px, `/` and Escape shortcuts, bottom-sheet panel on phones with the globe above it.
+  - Expanded panel restyled to the sidebar's language (no pill or boxed grade badges, sentence-case headings, count-ups, plain consent labels); ranking sector filter moved to a Base UI select; API note pluralised.
+- **Evaluation (What Worked / What Did Not):**
+  - *Caught during review:* the Base UI select indicator drew its default check next to ours; the phone layout hid the globe entirely once a site was traced; at 1280 px the legend ran under the panel.
+  - *Verification:* `services/api` `ruff`, `ty`, `pytest` (111 passed); `apps/web` `biome`, `tsc`, production `next build`; screenshots of every screen on the production build, with no console errors.
+
+### 2026-12-19 — Connection travel and ranking detail (Aleix + Claude Code)
+- **Tool & Model:** Claude Code (Claude Opus 5.5)
+- **Skills / MCPs Used:** `egressmap-frontend-craft`; headless Chrome over CDP (burst captures, synthetic clicks near arcs).
+- **Prompt Summary:** Clicking an arc should take you to where it goes with an animation, arcs were hard to click, and the ranking should become easier to understand while staying minimal.
+- **Changes:**
+  - `orbital-globe.tsx`: travel sequence for a selected connection (camera flight timed to a light running along the arc, arrival pulse, then the owner's headquarters framed); `pickingRadius` 10 px, clickable server dots, pointer cursor, hover card cleared on click and restyled without pills.
+  - `ranking-view.tsx`: one-sentence finding, EU servers and EU owners as two labelled bars, rows that open in place with the verdict, destination countries and receiving companies loaded from the dossier.
+- **Evaluation (What Worked / What Did Not):**
+  - *Caught during review:* the hover card stayed over the globe after a click moved the camera.
+  - *Verification:* `apps/web` `biome`, `tsc`, production `next build`; a click 6 px away from a server dot selected its connection and played the travel; ranking row opened with its breakdown; all routes 200, no console errors.
+
+### 2026-12-19 — Receiver vs host and first-party tracking flag (Aleix + Claude Code)
+- **Tool & Model:** Claude Code (Claude Opus 5.5)
+- **Skills / MCPs Used:** `egressmap-fastapi-crdb`, `egressmap-frontend-craft`; headless Chrome over CDP.
+- **Prompt Summary:** temu.com looked as if it only sent data to the UK/Ireland and scored B; find out why, fix what can be fixed now and write a proposal for the backend parts under the Rattle migration.
+- **Changes:**
+  - `services/api`: new `app/domain/first_party.py` (own naming list, no tracker dataset); `first_party_tracking` on arcs and in the dossier summary; honest wording when no consent banner is detected. Score unchanged.
+  - `apps/web`: `lib/receiver.ts`; sidebar, selected connection card, hover card, full report and ranking show the site as receiver of its own hosts and the GLEIF company as host, plus an amber note for own tracking hosts contacted before consent.
+  - `docs/proposals/first-party-tracking-and-consent.md`: scoring, no-banner and thin-scan changes to apply after the verified-core migration.
+- **Evaluation (What Worked / What Did Not):**
+  - *Finding:* the arcs were right (Spain and Dublin), the grade was not: tracking served from `*.temu.com` is first party for the score, and an undetected banner counts as a pass.
+  - *Verification:* `services/api` ruff, ty, pytest (114 passed); `apps/web` biome, tsc, production build; temu.com checked on Orbit and in the ranking.
+
+### 2026-12-19 — Formally Verified Rattle + AnTT Core (`libs/verified-core/`) (Aleix)
+- **Tool & Model:** Antigravity CLI
+- **Prompt Summary:** Migrate EgressMap's pure security- and domain-critical logic (anti-SSRF IPv4/IPv6 filter, GDPR Art. 45 jurisdiction tiers, 3-pillar integer basis-point scoring engine, and RTT speed-of-light guard) to a formally verified Rattle + AnTT native x86-64 crate with machine-checked theorems, transparent Python delegation with graceful fallback, differential equivalence tests, and benchmark documentation.
+- **Generated Artifacts / Code:** `libs/verified-core/{MODULE.bazel,BUILD.bazel,build.sh,README.md,core/{src/lib.rt,specs/Lib.antt,proofs/Lib.antt},cli/{src/main.rt,proofs/Lib.antt},python/egressmap_verified.py,tests/test_differential.py}`, `services/ingestion/app/net/ssrf.py`, `services/ingestion/app/probe/geo_hints.py`, `services/api/app/domain/{regions.py,scoring.py}`, `Makefile`, `README.md`.
+- **Verification:** Bootstrapped Rattle (`Stages 0–5`, Stage 4 == Stage 5 deterministic O3 build); passed `bazel build //core:egressmap_core //cli:egressmap_verified` + `bazel test //core:egressmap_core_test` (204 KB static O3 binary, 20 standalone AnTT theorems, full O3 verdict); passed `make test-verified` (100% parity across 13,697 cases, 14×–17.3× speedup on 20,000 IPv4 anti-SSRF checks); passed `ruff`, `ty`, and `pytest` across `services/api` and `services/ingestion` running live against the compiled Rattle binary.
+
+### 2026-12-20 — Own tracking hosts in the consent pillar, CI checkout (Aleix + Claude Code)
+- **Tool & Model:** Claude Code (Claude Opus 5.5)
+- **Skills / MCPs Used:** `egressmap-fastapi-crdb`; local Rattle toolchain (`bazel build //core:egressmap_core`, `bazel test //core:egressmap_core_test`).
+- **Prompt Summary:** With the verified core merged, apply the proposal in `docs/proposals/first-party-tracking-and-consent.md` and check how close the application is to delivery.
+- **Changes:**
+  - `analysis.py`: own tracking hosts enter the consent pillar as pre-consent trackers and, after Reject all, as persisting trackers. The verified `consent_pillar_bp` is reused unchanged.
+  - `core/proofs/Lib.antt`: two theorems, own trackers before consent and after Reject all can never raise the pillar (22 in total).
+  - `first_party.py`: dropped `insights` and `events` after `insights.alibaba.com` (a content section) was flagged.
+  - `.github/workflows/ci.yml`: manual SHA-256 checkout; `actions/checkout` failed every job on this SHA-256 repository.
+- **Evaluation (What Worked / What Did Not):**
+  - *Verification:* a deliberately false theorem was rejected by `grind` before the two real ones were accepted; differential parity 13,697/13,697; `services/api` ruff, ty, pytest (117 passed, Rattle binary active and with `EGRESSMAP_USE_RATTLE=0`). Score changes on stored data: 7 sites, all with a genuine own tracking host (for example `collector.github.com`, `smetrics.elpais.com`, `tags.caixabank.es`).
+
+### 2026-12-20 — N2 load test and demo runbook (Aleix + Claude Code)
+- **Tool & Model:** Claude Code (Claude Opus 5.5)
+- **Skills / MCPs Used:** `egressmap-resilience-loadtest`; k6 v2.4.0 in Docker against the local API only.
+- **Prompt Summary:** Run and document the mandatory N2 load test, and prepare the class demo.
+- **Changes:** `loadtests/k6_suite.js` (dossier endpoint, per-endpoint metrics), `loadtests/run.sh` (cache off/on × 10/50 VUs), `loadtests/results/*.json`, `docs/loadtest-n2.md`, `docs/demo-runbook.md`.
+- **Evaluation (What Worked / What Did Not):**
+  - *Result:* 24 → 484 requests/s and p95 3,353 → 56 ms at 50 VUs with the Valkey cache; 0 failed requests in all runs.
+  - *Caught during review:* the first run lost its JSON summaries (k6 container user could not write to the mount); the cache invalidation was first described as automatic on every run, but it only happens when a client follows the run to its end.
+  - *Caveat:* k6 shares the host with the stack; the bottleneck without cache is re-scoring every site in one uvicorn worker, not CockroachDB.
+
+### 2026-12-20 — Geo/Consent Calibration, Module F Quantum QAOA, N1/N2/E3 Benchmarks & Minimalist Copy Trim (Aleix)
+- **Tool & Model:** Antigravity CLI (interactive `/grill-me` + `/goal`)
+- **Skills / MCPs Used:** `egressmap-quantum-qaoa`, `egressmap-resilience-loadtest`, `egressmap-frontend-craft`, `chrome-devtools` MCP
+- **Prompt Summary:** Identify real high-impact upgrades before the UdL deadline, implement them cleanly inside PR #14 without breaking Rattle parity, run full N1/N2/E3 verification, trim technical copy from end-user UI screens (landing subtitle, ranking legend, sidebar copy), and explain everything clearly for teammate review.
+- **Changes:**
+  - **Geo & Consent Calibration:** Fixed `parse_geoloc()` in `services/ingestion/app/clients/ripestat.py` for real `data.located_resources[].locations[]` responses; switched HTTPS RTT capture in `services/ingestion/app/probe/browser.py` to pure TCP 1-RTT (`secureConnectionStart - connectStart`); exempted CMP consent hosts (`is_cmp_host`) from pre-consent/post-reject penalties and added soft `-0.05` penalty for cookieless CDNs persisting after Reject all (`services/api/app/domain/{reputation,scoring,analysis}.py`). Replicated in `libs/verified-core/` with 2 new AnTT theorems (**24 standalone theorems**, **13,921/13,921** parity cases, **14.73×** anti-SSRF speedup).
+  - **Module F Quantum QAOA:** Added Qiskit 2.6.3 QAOA Max-Cut solver (`services/api/app/quantum/solver.py`), schemas, repository, async REST endpoints (`POST /quantum/jobs` → 202, `GET /quantum/jobs`, `GET /quantum/jobs/{job_id}`), unit tests, and minimalist `/quantum` workbench (`apps/web/src/app/quantum/`, `apps/web/src/components/quantum/`, `TopNav` link).
+  - **N1/N2/E3 Benchmarks & Minimalist UI Polish:** Documented real 60 s `k6` load tests (`24.1 → 483.7 req/s`, `3,353 → 56.05 ms` p95 with Valkey 9.2 at 50 VUs), E3 gRPC hop latency, N1 `ingestion` stop/start drill (`4.95 s` auto-recovery), and live 6- & 8-domain QAOA runs (100% approximation ratio) in `docs/benchmarks-n1-n2-e3.md`; trimmed technical jargon from landing hero, ranking legend, and sidebar empty state.
+- **Evaluation (What Worked / What Did Not):**
+  - *Caught empirically:* Live RIPEstat `/geoloc` inspection revealed the nested `located_resources[].locations[]` schema that had silently yielded 0 OpenIPMap fixes. Concurrent k6 execution by another agent momentarily restarted `api` and distorted an earlier benchmark pass; waiting for the clean 60 s run produced consistent 0.00%-error metrics.
+  - *Verification:* `ruff`, `ty`, `pytest` (both `EGRESSMAP_USE_RATTLE=1` and `0` in `services/api` & `services/ingestion`), `make test-verified` (13,921/13,921), `biome check`, `tsc --noEmit`, Docker rebuild, and Chrome DevTools live audit across `/`, `/ranking`, and `/quantum`.
+
+### 2026-12-20 — Pre-delivery review of the integrated branch (Aleix + Claude Code)
+- **Tool & Model:** Claude Code (Claude Opus 5.5)
+- **Skills / MCPs Used:** `egressmap-frontend-craft`; headless Chrome over CDP on the production containers.
+- **Prompt Summary:** With Rattle and the quantum module merged, bring the whole stack up, look for bugs and say what is missing.
+- **Checks:** API ruff, ty, pytest 123 (with and without the Rattle binary); ingestion 111; web biome, tsc, build; AnTT build and test with 24 theorems; differential parity 13,921/13,921; every route without console errors; a new site (eldiario.es) scanned end to end in 13.6 s.
+- **Fixed:** contradictory banner sentence when a consent manager loads without a banner (6 sites); unmeasured "home jurisdiction" claim; own tracking shown as 0 % tracking in the traffic split; quantum page restyled to the house style; top bar overflow at 390 px; production console errors from cancelled tiles.
+- **Found, not changed:** the bootstrap admin password in `.env` no longer matches the stored hash, so the admin cannot sign in locally.

@@ -25,6 +25,7 @@ from app.domain.analysis import (
     origin_of,
     role_of,
 )
+from app.domain.first_party import is_first_party_tracking
 from app.domain.labels import build_status, build_summary
 from app.domain.regions import country_centroid, hq_coords, is_eea, jurisdiction_tier
 from app.domain.scoring import grade
@@ -199,6 +200,7 @@ class AnalyticsService:
             category=category,
             jurisdiction_tier=jurisdiction_tier(c.country),
             service_role=role,
+            first_party_tracking=is_first_party_tracking(c.host, domain),
             coherent=coherence_of(domain, sector, c),
             requests=c.requests,
             cookies_set=c.cookies,

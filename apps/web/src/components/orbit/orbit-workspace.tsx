@@ -1,13 +1,22 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { type FormEvent, type KeyboardEvent, useCallback, useMemo, useRef, useState } from "react";
+import {
+  type FormEvent,
+  type KeyboardEvent,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { OrbitalGlobeDynamic } from "@/components/globe/orbital-globe-dynamic";
 import { OrbitPanelSidebar } from "@/components/orbit/orbit-panel-sidebar";
 import { useTheme } from "@/components/providers/theme-provider";
 import { GradeBadge } from "@/components/ui/grade-scale";
 import { parseSiteInput, useOrbitWorkspace, type ViewMode } from "@/hooks/use-orbit-workspace";
 import { useFlows } from "@/lib/api/hooks";
+import { receiverOf } from "@/lib/receiver";
 import type { EgressArc } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useDeviceLocation } from "@/lib/viewer-location";
@@ -58,6 +67,30 @@ export function OrbitWorkspace({
   const [searchOpen, setSearchOpen] = useState(false);
   const [activeOption, setActiveOption] = useState(-1);
   const [orbiting, setOrbiting] = useState(true);
+  const [hoveredArcId, setHoveredArcId] = useState<string | null>(null);
+  const [replayToken, setReplayToken] = useState(0);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const selectedArcIdRef = useRef(ws.selectedArcId);
+  selectedArcIdRef.current = ws.selectedArcId;
+  const clearSelectionRef = useRef(() => ws.setSelectedArcId(null));
+  clearSelectionRef.current = () => ws.setSelectedArcId(null);
+
+  // "/" jumps to search from anywhere on the page; Escape lets go of a selected connection.
+  useEffect(() => {
+    function onKey(event: globalThis.KeyboardEvent) {
+      const target = event.target as HTMLElement | null;
+      const typing =
+        target?.tagName === "INPUT" || target?.tagName === "TEXTAREA" || target?.isContentEditable;
+      if (event.key === "/" && !typing && !event.metaKey && !event.ctrlKey) {
+        event.preventDefault();
+        searchInputRef.current?.focus();
+      } else if (event.key === "Escape" && !typing && selectedArcIdRef.current) {
+        clearSelectionRef.current();
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   const coordsElRef = useRef<HTMLDivElement | null>(null);
   const traceReadoutRef = useRef<HTMLSpanElement | null>(null);
 
@@ -161,6 +194,15 @@ export function OrbitWorkspace({
   const activeGrade = ws.dossier?.grade ?? ws.activeWatchlistRow?.grade ?? null;
   const placeLine = [ws.dossier?.originCity, ws.dossier?.originCountry].filter(Boolean).join(", ");
 
+  const persistingCount = ws.dossier?.summary.persistingCount ?? 0;
+  const rejectNote =
+    ws.consentFilter === "all" &&
+    ws.dossier?.domain === ws.activeDomain &&
+    ws.dossier?.rejectOutcome === "clicked" &&
+    persistingCount > 0
+      ? `After Reject all, ${persistingCount} still receive data`
+      : null;
+
   // Rotate only on the landing view: a traced site keeps the camera where the trace put it.
   // While a new site is being scanned the globe keeps turning until there is something to draw.
   const awaitingTrace =
@@ -184,7 +226,13 @@ export function OrbitWorkspace({
       )}
     >
       {/* PERSISTENT 3D GLOBE — permanently mounted in the background across all 3 viewModes */}
-      <div className="fixed inset-0 z-0">
+      {/* On phones the panel is a bottom sheet, so the globe moves up to stay in view. */}
+      <div
+        className={cn(
+          "fixed inset-0 z-0 transition-transform duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)]",
+          panelMode === "sidebar" && "max-sm:-translate-y-[27dvh]",
+        )}
+      >
         <OrbitalGlobeDynamic
           arcs={ws.visibleGlobeArcs}
           traceKey={ws.activeDomain}
@@ -201,6 +249,9 @@ export function OrbitWorkspace({
               : undefined
           }
           originPlace={ws.dossier?.domain === ws.activeDomain ? placeLine : undefined}
+          rejectNote={rejectNote}
+          replayToken={replayToken}
+          highlightArcId={hoveredArcId}
           initialCenter={LANDING_CENTER}
           initialZoom={2.25}
           viewportPaddingBottom={200}
@@ -284,6 +335,21 @@ export function OrbitWorkspace({
                 {phaseLabel}
               </span>
             </span>
+            {ws.visibleGlobeArcs.length > 0 ? (
+              <button
+                type="button"
+                onClick={() => {
+                  ws.setSelectedArcId(null);
+                  setReplayToken((n) => n + 1);
+                }}
+                className={cn(
+                  "pointer-events-auto cursor-pointer transition-colors",
+                  isDay ? "hover:text-[#141413]" : "hover:text-white",
+                )}
+              >
+                Replay
+              </button>
+            ) : null}
             {panelMode === "collapsed" ? (
               <button
                 type="button"
@@ -298,14 +364,22 @@ export function OrbitWorkspace({
             ) : (
               <span
                 className={cn(
-                  "hidden items-center gap-3 border-l pl-3 text-[10.5px] lg:flex",
+                  "hidden items-center gap-3 border-l pl-3 text-[10.5px] xl:flex",
                   isDay ? "border-[#141413]/20" : "border-white/15",
                 )}
               >
-                <Swatch className="bg-[#10b981]" label="EU" />
-                <Swatch className="bg-[#38bdf8]" label="EU edge, owner unconfirmed" />
-                <Swatch className="bg-[#f59e0b]" label="US owner or persists" />
-                <Swatch className="bg-[#ef4444]" label="Outside the EU" />
+                <Swatch className="bg-[#10b981]" label="EU" title="Server and owner in the EU" />
+                <Swatch
+                  className="bg-[#38bdf8]"
+                  label="EU edge"
+                  title="Server in the EU, owner not confirmed"
+                />
+                <Swatch
+                  className="bg-[#f59e0b]"
+                  label="US or persists"
+                  title="US owner, or still contacted after Reject all"
+                />
+                <Swatch className="bg-[#ef4444]" label="Non-EU" title="Server outside the EU" />
               </span>
             )}
           </>
@@ -323,23 +397,19 @@ export function OrbitWorkspace({
         )}
       </div>
 
-      {/* Bottom-right on the landing view: what the faint flows are, and where the camera is. */}
+      {/* Bottom-right on the landing view: ambient flow summary. */}
       <div
         className={cn(
-          "pointer-events-none fixed right-6 bottom-4 z-20 hidden flex-col items-end gap-1 font-mono text-[11px] tabular-nums transition-opacity duration-300 sm:flex",
+          "pointer-events-none fixed right-6 bottom-4 z-20 hidden font-mono text-[11px] tabular-nums transition-opacity duration-300 sm:flex",
           isDay ? "text-[#4f545e]" : "text-white/55",
           panelMode === "collapsed" && !ws.activeDomain ? "opacity-100" : "opacity-0",
         )}
       >
         {flows.data ? (
           <span>
-            {flows.data.connections} connections before consent, from {flows.data.scannedDomains}{" "}
-            sites
+            {flows.data.scannedDomains} sites · {flows.data.connections} flows
           </span>
         ) : null}
-        <span ref={coordsElRef} aria-hidden="true">
-          {formatCoord(LANDING_CENTER[1], "N", "S")} {formatCoord(LANDING_CENTER[0], "E", "W")}
-        </span>
       </div>
 
       {/* Landing search. Once a site is traced only the search stays, so the trace is visible. */}
@@ -357,12 +427,9 @@ export function OrbitWorkspace({
               showSuggestions ? "opacity-0" : "opacity-100",
             )}
           >
-            <p className={cn("text-xs font-medium", isDay ? "text-[#4c515c]" : "text-white/60")}>
-              European web data observatory
-            </p>
             <h1
               className={cn(
-                "mt-2 font-sans text-[clamp(1.85rem,3.8vw,2.75rem)] leading-[1.08] font-medium tracking-[-0.035em]",
+                "font-sans text-[clamp(1.85rem,3.8vw,2.75rem)] leading-[1.08] font-medium tracking-[-0.035em]",
                 isDay ? "text-[#141413]" : "text-white",
               )}
             >
@@ -370,12 +437,11 @@ export function OrbitWorkspace({
             </h1>
             <p
               className={cn(
-                "mt-2.5 max-w-[490px] text-[13px] leading-relaxed",
+                "mt-2 max-w-[440px] text-[13px] leading-relaxed",
                 isDay ? "text-[#383c44]" : "text-white/70",
               )}
             >
-              Physical server location via RIPEstat and edge PoP headers. Corporate parent via
-              GLEIF. Measured before consent and after Reject all.
+              Where every server sits, who owns it, and what stays after Reject all.
             </p>
           </div>
         )}
@@ -443,6 +509,7 @@ export function OrbitWorkspace({
             </label>
             <input
               id="orbit-domain-input"
+              ref={searchInputRef}
               type="text"
               role="combobox"
               aria-expanded={showSuggestions}
@@ -543,7 +610,7 @@ export function OrbitWorkspace({
           panelMode === "expanded"
             ? "top-0 z-50 h-dvh w-screen translate-x-0 border-l-0 opacity-100"
             : panelMode === "sidebar"
-              ? "top-12 z-30 h-[calc(100dvh-48px)] w-full translate-x-0 border-l border-border opacity-100 sm:w-[420px]"
+              ? "top-[46dvh] z-30 h-[54dvh] w-full translate-x-0 overflow-hidden rounded-t-[12px] border-t border-border opacity-100 sm:top-12 sm:h-[calc(100dvh-48px)] sm:w-[420px] sm:rounded-none sm:border-t-0 sm:border-l"
               : "pointer-events-none top-12 z-30 h-[calc(100dvh-48px)] w-[420px] translate-x-full border-l border-border opacity-0",
         )}
       >
@@ -594,6 +661,7 @@ export function OrbitWorkspace({
             onConsentChange={ws.setConsentFilter}
             onRegionChange={ws.setRegionFilter}
             onSelectArc={ws.setSelectedArcId}
+            onHoverArc={setHoveredArcId}
             onToggleAllOwnerLegs={() => ws.setShowAllOwnerLegs((v) => !v)}
             onRunScan={() => void ws.runScan()}
             onRetry={ws.dossierQuery.refetch}
@@ -604,9 +672,9 @@ export function OrbitWorkspace({
   );
 }
 
-function Swatch({ className, label }: { className: string; label: string }) {
+function Swatch({ className, label, title }: { className: string; label: string; title: string }) {
   return (
-    <span className="inline-flex items-center gap-1.5">
+    <span className="inline-flex items-center gap-1.5" title={title}>
       <span aria-hidden="true" className={cn("size-1.5 rounded-full", className)} />
       {label}
     </span>
@@ -621,6 +689,7 @@ function SelectedConnection({ arc, onClear }: { arc: EgressArc; onClear: () => v
   const ownerPlace = arc.ownerCity
     ? `${arc.ownerCity}, ${arc.ownerCountry}`
     : (arc.ownerCountry ?? null);
+  const receiver = receiverOf(arc);
   return (
     <div className="pointer-events-auto w-[320px] rounded-[8px] border border-border-strong bg-canvas/92 px-3.5 py-3 text-xs">
       <div className="flex items-start justify-between gap-3">
@@ -641,7 +710,18 @@ function SelectedConnection({ arc, onClear }: { arc: EgressArc; onClear: () => v
           {server}
           {arc.edgePop ? <span className="text-muted"> ({arc.edgePop})</span> : null}
         </dd>
-        <dt className="text-muted">Owner</dt>
+        {receiver.own ? (
+          <>
+            <dt className="text-muted">Receiver</dt>
+            <dd className="text-body">
+              <span className="text-ink">{receiver.name}</span>
+              <span className={receiver.tracking ? "text-amber-ink" : "text-muted"}>
+                , {receiver.tracking ? "its own tracking" : "its own server"}
+              </span>
+            </dd>
+          </>
+        ) : null}
+        <dt className="text-muted">{receiver.own ? "Hosted by" : "Owner"}</dt>
         <dd className="text-body">
           {arc.legalParent ? (
             <>
@@ -660,7 +740,9 @@ function SelectedConnection({ arc, onClear }: { arc: EgressArc; onClear: () => v
       {arc.legalParent && arc.ownerCountry && arc.ownerCountry !== arc.physicalCountry ? (
         <p className="mt-2.5 flex items-center gap-2 text-[11px] text-muted">
           <span aria-hidden="true" className="h-px w-4 bg-[#14b8a6]" />
-          The teal line on the globe joins the server to its owner&rsquo;s headquarters.
+          {receiver.own
+            ? "The teal line on the globe joins the server to its host’s headquarters."
+            : "The teal line on the globe joins the server to its owner’s headquarters."}
         </p>
       ) : null}
     </div>

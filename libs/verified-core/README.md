@@ -11,7 +11,7 @@ The pure security-critical and business-critical core of EgressMap is implemente
    - Machine-checked AnTT theorems proving loopback (`127.0.0.0/8`, `::1`), RFC 1918 (`10/8`, `172.16/12`, `192.168/16`), CGNAT (`100.64/10`), cloud metadata / link-local (`169.254/16`), multicast/reserved (`224/4`), and IPv4-mapped metadata (`::ffff:169.254.*.*`) can **never** return `true`.
 2. **3-Pillar Sovereignty & Privacy Scoring Engine** (`jurisdiction_tier`, `endpoint_score_bp`, `consent_pillar_bp`, `combine_pillars`, `grade_code`)
    - Exact integer basis-point arithmetic (`0..=10000`, zero floating-point drift) matching `services/api/app/domain/scoring.py` and `regions.py`.
-   - Machine-checked theorems proving `0 <= score <= 100`, EU sovereign maximum (`10000`), clean-consent maximum (`10000`), and monotonicity under additional pre-consent cookies.
+   - Machine-checked theorems proving `0 <= score <= 100`, EU sovereign maximum (`10000`), clean-consent maximum (`10000`), and monotonicity under additional pre-consent cookies, persisting cookieless CDNs (`-0.05` soft penalty vs `-0.18` generic 3P), and the site's own tracking hosts before consent and after Reject all.
 3. **Speed-of-Light RTT Guard** (`is_rtt_contradicting_country`)
    - Exact match of `services/ingestion/app/probe/geo_hints.py`, with a theorem proving `< 50 ms` RTT to `US` is always rejected as an Anycast contradiction.
 
@@ -24,7 +24,7 @@ libs/verified-core/
 │   ├── BUILD.bazel         rattle_library(:egressmap_core) + rattle_test
 │   ├── src/lib.rt          Pure #![total] Rattle implementation + proved #[test]s
 │   ├── specs/Lib.antt      Mathematical AnTT specifications
-│   └── proofs/Lib.antt     Default tactic + 20 standalone AnTT theorems
+│   └── proofs/Lib.antt     Default tactic + 24 standalone AnTT theorems
 ├── cli/
 │   ├── BUILD.bazel         rattle_binary(:egressmap_verified, o3 = True)
 │   ├── proofs/Lib.antt     Precondition tactic for CLI shell
@@ -32,15 +32,15 @@ libs/verified-core/
 ├── python/
 │   └── egressmap_verified.py   Thread-safe persistent Python client (graceful fallback)
 ├── tests/
-│   └── test_differential.py    Differential parity suite (13,697 cases) + benchmark
+│   └── test_differential.py    Differential parity suite (13,921 cases) + benchmark
 └── build.sh                Verify proofs, run Rattle tests, install bin/egressmap_verified
 ```
 
 ## Measured Verification & Benchmark Results
 
-- **Formal proofs:** `bazel build //core:egressmap_core //cli:egressmap_verified` + `bazel test //core:egressmap_core_test` → **PASSED** (all contracts + 20 standalone AnTT theorems + full O3 verdict, `204 KB` static x86-64 Linux binary).
-- **Differential equivalence (`python3 libs/verified-core/tests/test_differential.py`):** **13,697 / 13,697 cases (100% parity)** (`6,080` IPv4/IPv6 SSRF + `4,732` GDPR tier & RTT cases + `2,885` scoring/consent/grade combinations).
-- **Throughput benchmark (20,000 IPv4 anti-SSRF checks):** Python `ipaddress` `250.1 ms` vs. Rattle O3 batch `14.4 ms` (**17.32× faster**, including IPC).
+- **Formal proofs:** `bazel build //core:egressmap_core //cli:egressmap_verified` + `bazel test //core:egressmap_core_test` → **PASSED** (all contracts + 24 standalone AnTT theorems + full O3 verdict, `204 KB` static x86-64 Linux binary).
+- **Differential equivalence (`python3 libs/verified-core/tests/test_differential.py`):** **13,921 / 13,921 cases (100% parity)** (`6,080` IPv4/IPv6 SSRF + `4,732` GDPR tier & RTT cases + `3,109` scoring/consent/grade combinations).
+- **Throughput benchmark (20,000 IPv4 anti-SSRF checks):** Python `ipaddress` `~250 ms` vs. Rattle O3 batch `~14–17 ms` (**14×–17.3× faster**, including IPC).
 
 ## Build & Verify (x86-64 Linux + AVX2)
 

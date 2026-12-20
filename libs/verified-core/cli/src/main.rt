@@ -120,14 +120,15 @@ fn handle_line(line: &str, out: &mut impl Write) -> io::Result<bool> {
             }
         }
         "CONSENT" => {
-            if let (Some(pre), Some(out_code), Some(ptot), Some(ptrk), Some(ht)) = (
+            if let (Some(pre), Some(out_code), Some(ptot), Some(ptrk), Some(pcdn), Some(ht)) = (
                 parse_u32(parts.next()),
                 parse_u8(parts.next()),
                 parse_u32(parts.next()),
                 parse_u32(parts.next()),
+                parse_u32(parts.next()),
                 parse_bool(parts.next()),
             ) {
-                let bp = egressmap_core::consent_pillar_bp(pre, out_code, ptot, ptrk, ht);
+                let bp = egressmap_core::consent_pillar_bp(pre, out_code, ptot, ptrk, pcdn, ht);
                 writeln!(out, "{}", bp)?;
             } else {
                 writeln!(out, "ERR")?;

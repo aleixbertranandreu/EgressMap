@@ -12,6 +12,7 @@ import type {
   ScanState,
 } from "@/hooks/use-orbit-workspace";
 import { GRADE_META } from "@/lib/grades";
+import { ownLabel, ownTrackingNote, receiverOf } from "@/lib/receiver";
 import type { DomainDossier, EgressArc } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -55,6 +56,8 @@ interface OrbitPanelSidebarProps {
   onConsentChange: (next: ConsentFilter) => void;
   onRegionChange: (next: RegionFilter) => void;
   onSelectArc: (arcId: string | null) => void;
+  /** A row under the pointer, highlighted on the globe. */
+  onHoverArc?: (arcId: string | null) => void;
   onToggleAllOwnerLegs: () => void;
   onRunScan: () => void;
   onRetry: () => void;
@@ -95,6 +98,7 @@ export function OrbitPanelSidebar({
   onConsentChange,
   onRegionChange,
   onSelectArc,
+  onHoverArc,
   onToggleAllOwnerLegs,
   onRunScan,
   onRetry,
@@ -176,9 +180,8 @@ export function OrbitPanelSidebar({
               <div>
                 <h3 className="text-sm font-semibold text-ink">Not measured yet</h3>
                 <p className="mt-1 leading-relaxed text-muted">
-                  A live scan opens the site in an isolated browser, records every connection before
-                  the cookie banner is answered and after Reject all, then locates and identifies
-                  each server. The globe draws them as they are stored.
+                  Run a live scan to see every server and company this site contacts before and
+                  after Reject all.
                 </p>
               </div>
               {scan.running || scan.log.length > 0 ? <ScanLog scan={scan} /> : null}
@@ -231,6 +234,8 @@ export function OrbitPanelSidebar({
       </div>
     );
   }
+
+  const ownTracking = ownTrackingNote(dossier);
 
   const gradeMeta = dossier.grade ? GRADE_META[dossier.grade] : null;
   const pillars = [
@@ -344,6 +349,9 @@ export function OrbitPanelSidebar({
           >
             {dossier.summary.afterReject}
           </p>
+          {ownTracking ? (
+            <p className="text-[11.5px] leading-relaxed text-amber-ink">{ownTracking}</p>
+          ) : null}
         </section>
 
         {/* 4. Horizontal Stacked Jurisdiction Bar */}
@@ -429,7 +437,7 @@ export function OrbitPanelSidebar({
               const persists = arc.phase === "post_reject" || persistingHosts.has(arc.targetDomain);
               const stopped =
                 !persists && dossier.rejectOutcome === "clicked" && arc.phase === "pre_consent";
-              const providerLabel = arc.legalParent ?? arc.targetDomain;
+              const receiver = receiverOf(arc);
               const cityLabel = arc.physicalCity
                 ? `${arc.physicalCity}${arc.edgePop ? ` (${arc.edgePop})` : ""}`
                 : "Country approx.";
@@ -440,6 +448,10 @@ export function OrbitPanelSidebar({
                     type="button"
                     aria-expanded={isSelected}
                     onClick={() => onSelectArc(isSelected ? null : arc.id)}
+                    onMouseEnter={() => onHoverArc?.(arc.id)}
+                    onMouseLeave={() => onHoverArc?.(null)}
+                    onFocus={() => onHoverArc?.(arc.id)}
+                    onBlur={() => onHoverArc?.(null)}
                     className={cn(
                       "grid w-full cursor-pointer grid-cols-[36px_minmax(0,1fr)_auto] items-center gap-3 px-5 py-3 text-left transition-colors hover:bg-subtle/75",
                       isSelected && "bg-subtle",
@@ -450,9 +462,23 @@ export function OrbitPanelSidebar({
                     </span>
 
                     <div className="min-w-0">
-                      <div className="truncate text-xs font-medium text-ink">{providerLabel}</div>
+                      <div className="truncate text-xs font-medium text-ink">
+                        {receiver.name}
+                        {receiver.own ? (
+                          <span
+                            className={cn(
+                              "font-normal",
+                              receiver.tracking ? "text-amber-ink" : "text-muted",
+                            )}
+                          >
+                            {" "}
+                            · {ownLabel(receiver)}
+                          </span>
+                        ) : null}
+                      </div>
                       <div className="mt-0.5 truncate font-mono text-[10.5px] text-muted">
                         {arc.targetDomain} · {cityLabel}
+                        {receiver.host ? ` · on ${receiver.host}` : ""}
                       </div>
                     </div>
 
@@ -487,7 +513,9 @@ export function OrbitPanelSidebar({
                           {arc.asn ? <span className="ml-1.5 text-muted">{arc.asn}</span> : null}
                         </div>
                         <div>
-                          <span className="block font-sans text-[10px] text-muted">HQ / Role</span>
+                          <span className="block font-sans text-[10px] text-muted">
+                            {receiver.own ? "Host HQ / Role" : "HQ / Role"}
+                          </span>
                           <span className="mt-0.5 block text-ink">
                             {arc.ownerCity
                               ? `${arc.ownerCity}, ${arc.ownerCountry}`

@@ -13,6 +13,7 @@ import { CelestialOrb } from "@/components/globe/celestial-orb";
 import { FlowArcLayer } from "@/components/globe/flow-arc-layer";
 import { Starfield } from "@/components/globe/starfield";
 import { useTheme } from "@/components/providers/theme-provider";
+import { receiverOf } from "@/lib/receiver";
 import type { EgressArc, FlowEdge, RejectOutcome, SovereigntyCategory } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -49,25 +50,25 @@ function consentVerdict(
 ): { label: string; toneClass: string } {
   if (arc.phase === "post_reject") {
     return {
-      label: "After Reject · Persists",
-      toneClass: "border-[#f59e0b]/40 bg-[#f59e0b]/12 text-[#f59e0b]",
+      label: "Persists after Reject all",
+      toneClass: "text-[#f59e0b]",
     };
   }
   if (persistingHosts?.has(arc.targetDomain)) {
     return {
-      label: "Pre-cookie · Persists after Reject",
-      toneClass: "border-[#f59e0b]/40 bg-[#f59e0b]/12 text-[#f59e0b]",
+      label: "Before consent, persists after Reject all",
+      toneClass: "text-[#f59e0b]",
     };
   }
   if (rejectOutcome === "clicked") {
     return {
-      label: "Pre-cookie · Stopped on Reject",
-      toneClass: "border-[#10b981]/40 bg-[#10b981]/12 text-[#10b981]",
+      label: "Before consent, stops after Reject all",
+      toneClass: "text-[#10b981]",
     };
   }
   return {
-    label: "Pre-cookie · No banner",
-    toneClass: "border-[#38bdf8]/40 bg-[#38bdf8]/12 text-[#38bdf8]",
+    label: "Before consent, no banner detected",
+    toneClass: "text-[#38bdf8]",
   };
 }
 
@@ -237,6 +238,12 @@ function alongGreatCircle(a: [number, number], b: [number, number], t: number): 
   return [Math.atan2(y, x) / rad, Math.atan2(z, Math.hypot(x, y)) / rad];
 }
 
+/** Arcs that persist after Reject all fly highest, then those leaving the EU. */
+function arcHeight(arc: EgressArc, persisting?: ReadonlySet<string>): number {
+  if (arc.phase === "post_reject" || persisting?.has(arc.targetDomain)) return 0.42;
+  return arc.category === "NON_EU_DIRECT" ? 0.36 : 0.25;
+}
+
 function distanceSq(a: [number, number], b: [number, number]): number {
   const dx = a[0] - b[0];
   const dy = a[1] - b[1];
@@ -286,6 +293,12 @@ export interface OrbitalGlobeProps {
   showAllOwnerLegs?: boolean;
   persistingHosts?: ReadonlySet<string>;
   rejectOutcome?: RejectOutcome;
+  /** Shown on the site's tag once the trace is drawn, while what stops after Reject all dims. */
+  rejectNote?: string | null;
+  /** Bump to play the traced site's sequence again. */
+  replayToken?: number;
+  /** A connection hovered in the panel, highlighted on the globe. */
+  highlightArcId?: string | null;
   paused?: boolean;
   onSelectArc?: (arc: EgressArc) => void;
   onCenterChange?: (center: [number, number]) => void;
@@ -323,6 +336,9 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
   showAllOwnerLegs = false,
   persistingHosts,
   rejectOutcome,
+  rejectNote = null,
+  replayToken = 0,
+  highlightArcId = null,
   paused = false,
   onSelectArc,
   onCenterChange,
@@ -375,23 +391,39 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
     version: 0,
     /** When the traced site last changed, to tell a slow scan from a quick load. */
     keyAt: 0,
+    replay: 0,
   });
   const ambientRef = useRef({ epoch: 0, version: 0, opacity: 1, frameAt: 0 });
   const progressRef = useRef({ drawn: -1, total: -1, local: -1 });
   const renderRef = useRef<((now: number) => void) | null>(null);
   const originTagRef = useRef<HTMLDivElement | null>(null);
   const viewerTagRef = useRef<HTMLDivElement | null>(null);
+  /** A selected connection being travelled: light runs along it while the camera follows. */
+  const travelRef = useRef({ id: null as string | null, start: 0, duration: 0 });
   const sceneRef = useRef<{
     arcs: DrawableArc[];
     ownerArcs: (EgressArc & { ownerCoords: [number, number] })[];
     viewerLegs: ViewerLeg[];
     cityNodes: CityNode[];
     selectedArcId: string | null;
+    highlightArcId: string | null;
     persistingHosts?: ReadonlySet<string>;
+    persistingArcIds: ReadonlySet<string>;
+    rejectNote: string | null;
     ambientFlows: FlowEdge[];
     traceKey: string | null;
   } | null>(null);
   const [styleReady, setStyleReady] = useState(false);
+  const persistingArcIds = useMemo(
+    () =>
+      new Set(
+        arcs
+          .filter((a) => a.phase === "post_reject" || persistingHosts?.has(a.targetDomain))
+          .map((a) => a.id),
+      ),
+    [arcs, persistingHosts],
+  );
+  const rejectNoteRef = useRef<HTMLSpanElement | null>(null);
 
   const ownerArcs = useMemo(
     () =>
@@ -526,6 +558,8 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
 
     const overlay = new MapLibreOverlay({
       interleaved: true,
+      // Arcs are a pixel or two wide: pick anything within reach of the pointer.
+      pickingRadius: 10,
       layers: [],
     });
 
@@ -549,6 +583,16 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
     };
 
     map.on("style.load", handleStyleReady);
+    // Imagery tiles fail or get cancelled while the camera moves; MapLibre retries them and
+    // otherwise prints each one as a console error. Anything else is still reported.
+    map.on("error", (event) => {
+      // Satellite or night tiles that failed or were cancelled mid-flight: the globe redraws them.
+      // Match on the text, since production builds minify the error's class name.
+      const err = event.error as { name?: string; message?: string; url?: string } | undefined;
+      const text = `${err?.name ?? ""} ${err?.message ?? ""} ${err?.url ?? ""}`;
+      const tile = /arcgisonline|earthdata/.test(text);
+      if (!tile) console.error(event.error);
+    });
     map.on("load", () => {
       applyCelestialPaint(map, isDayRef.current);
       setStyleReady(true);
@@ -653,10 +697,19 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
     viewerLegs,
     cityNodes,
     selectedArcId,
+    highlightArcId,
     persistingHosts,
+    persistingArcIds,
+    rejectNote,
     ambientFlows,
     traceKey,
   };
+
+  /** Narrow screens show less of the globe at the same zoom: step back to keep the same view. */
+  function screenZoomOffset(): number {
+    const width = containerRef.current?.clientWidth ?? 1000;
+    return Math.log2(Math.min(1, Math.max(320, width) / 900));
+  }
 
   function traceSeconds(now = performance.now()): number {
     return (now - traceRef.current.epoch) / 1000;
@@ -696,7 +749,9 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
       target = alongGreatCircle(center, far, lean);
       span = reach * (1 - lean);
     }
-    const zoom = Math.min(maxZoom, Math.max(1.7, 3.3 - Math.log2(Math.max(span, 8) / 12)));
+    const zoom =
+      Math.min(maxZoom, Math.max(1.7, 3.3 - Math.log2(Math.max(span, 8) / 12))) +
+      screenZoomOffset();
     map.flyTo({
       center: target,
       zoom,
@@ -749,7 +804,8 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
     const tr = traceRef.current;
     const now = performance.now();
 
-    if (traceKey !== tr.trace) {
+    if (traceKey !== tr.trace || replayToken !== tr.replay) {
+      tr.replay = replayToken;
       clearFit();
       startsRef.current.clear();
       Object.assign(tr, {
@@ -779,11 +835,11 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
       const reduced = reducedMotionRef.current;
       Object.assign(tr, { flown: true, epoch: now, minStart: reduced ? 0 : FLIGHT_SECONDS });
       if (reduced) {
-        map.jumpTo({ center, zoom: 2.6 });
+        map.jumpTo({ center, zoom: 2.6 + screenZoomOffset() });
       } else {
         map.flyTo({
           center,
-          zoom: 2.9,
+          zoom: 2.9 + screenZoomOffset(),
           pitch: 28,
           bearing: 0,
           duration: FLIGHT_SECONDS * 1000 + 150,
@@ -812,28 +868,60 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
         }
       }, wait);
     }
-  }, [arcs, traceKey, revealKey, originCoords, styleReady, persistingHosts]);
+  }, [arcs, traceKey, revealKey, originCoords, styleReady, persistingHosts, replayToken]);
 
-  // A selected connection: frame its server and its owner's headquarters, then draw that leg.
+  // A selected connection: the camera travels to its server while light runs along the arc from
+  // the site, a pulse marks the arrival, then the owner's headquarters leg draws and is framed.
   // biome-ignore lint/correctness/useExhaustiveDependencies: helpers only read refs
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !styleReady || !selectedArcId) return;
+    if (!map || !styleReady) return;
+    if (!selectedArcId) {
+      travelRef.current.id = null;
+      return;
+    }
     const arc = sceneRef.current?.arcs.find((a) => a.id === selectedArcId);
     if (!arc) return;
     clearFit();
     traceRef.current.fitted = true;
     const ownerId = `owner:${arc.id}`;
-    startsRef.current.set(ownerId, reducedMotionRef.current ? -10 : traceSeconds() + 0.8);
+    const zoomOffset = screenZoomOffset();
+
+    if (reducedMotionRef.current) {
+      travelRef.current = { id: null, start: 0, duration: 0 };
+      startsRef.current.set(ownerId, -10);
+      traceRef.current.version += 1;
+      map.jumpTo({ center: arc.targetCoords, zoom: Math.max(map.getZoom(), 3.2 + zoomOffset) });
+      return;
+    }
+
+    const distance = arcDegrees(arc.sourceCoords, arc.targetCoords);
+    const duration = Math.min(2.4, Math.max(1.1, 0.9 + distance / 55));
+    const start = traceSeconds() + 0.05;
+    travelRef.current = { id: arc.id, start, duration };
+    startsRef.current.set(ownerId, start + duration + 0.5);
     traceRef.current.version += 1;
+    map.flyTo({
+      center: arc.targetCoords,
+      zoom: Math.max(3.4 + zoomOffset, Math.min(map.getZoom(), 4.2 + zoomOffset)),
+      pitch: 24,
+      bearing: 0,
+      duration: duration * 1000,
+      curve: 1.5,
+      essential: true,
+    });
     if (hasOwnerLeg(arc)) {
-      const mid: [number, number] = [
-        (arc.targetCoords[0] + arc.ownerCoords[0]) / 2,
-        (arc.targetCoords[1] + arc.ownerCoords[1]) / 2,
-      ];
-      frameAround(mid, [arc.targetCoords, arc.ownerCoords], 3.6, 1300);
-    } else {
-      map.flyTo({ center: arc.targetCoords, zoom: Math.max(map.getZoom(), 3.2), duration: 1000 });
+      fitTimerRef.current = window.setTimeout(
+        () => {
+          fitTimerRef.current = null;
+          const mid: [number, number] = [
+            (arc.targetCoords[0] + arc.ownerCoords[0]) / 2,
+            (arc.targetCoords[1] + arc.ownerCoords[1]) / 2,
+          ];
+          frameAround(mid, [arc.targetCoords, arc.ownerCoords], 3.6, 1400);
+        },
+        (duration + 0.45) * 1000,
+      );
     }
   }, [selectedArcId, styleReady]);
 
@@ -871,6 +959,22 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
     const drawing = !reduced && tr.flown && reveal < tr.end + 0.6;
     const startOf = (id: string) => starts.get(id) ?? HIDDEN;
 
+    // The Reject all beat: once the trace is drawn and framed, what stops after Reject all dims
+    // for a few seconds so what keeps receiving data stands out, then everything returns.
+    let beat = 0;
+    if (tk && tr.flown && !reduced && scene.rejectNote && !scene.selectedArcId && tr.end > 0) {
+      const t = traceSeconds(now) - (tr.end + 2.6);
+      beat = t < 0 ? 0 : t < 0.6 ? t / 0.6 : t < 4.2 ? 1 : t < 5 ? 1 - (t - 4.2) / 0.8 : 0;
+    }
+    const beatStep = Math.round(beat * 20);
+    const keep = (id: string) => (scene.persistingArcIds.has(id) ? 1 : 1 - 0.82 * (beatStep / 20));
+    const note = rejectNoteRef.current;
+    if (note) {
+      const display = beatStep > 0 ? "block" : "none";
+      if (note.style.display !== display) note.style.display = display;
+      note.style.opacity = String(beatStep / 20);
+    }
+
     const nodeScale = (n: CityNode): number => {
       if (n.kind === "viewer") return tr.flown ? 1 : 0;
       if (!tr.flown) return 0;
@@ -882,10 +986,43 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
       return Math.min(1, Math.max(0, (reveal - first - DRAW_SECONDS * 0.8) / 0.3));
     };
 
+    // A server's dot picks its busiest connection, so a click does not have to land on a line.
+    const arcOfNode = (n: CityNode | undefined): DrawableArc | undefined => {
+      if (n?.kind !== "target") return undefined;
+      let best: DrawableArc | undefined;
+      for (const id of n.arcIds) {
+        const a = scene.arcs.find((x) => x.id === id);
+        if (a && a.sourceDomain === tk && (!best || a.requests > best.requests)) best = a;
+      }
+      return best;
+    };
+    const pointer = (on: boolean) => {
+      const canvas = mapRef.current?.getCanvas();
+      if (canvas) canvas.style.cursor = on ? "pointer" : "";
+    };
+
     const nodesLayer = new ScatterplotLayer<CityNode>({
       id: "egressmap-orbital-nodes",
       data: scene.cityNodes,
-      pickable: false,
+      pickable: true,
+      onHover: (info) => {
+        const arc = arcOfNode(info.object as CityNode | undefined);
+        pointer(Boolean(arc));
+        if (arc) {
+          isInteractingRef.current = true;
+          setHoverInfo({ kind: "egress", arc, x: info.x, y: info.y });
+        } else {
+          setHoverInfo(null);
+          isInteractingRef.current = false;
+        }
+      },
+      onClick: (info) => {
+        const arc = arcOfNode(info.object as CityNode | undefined);
+        if (arc && onSelectArcRef.current) {
+          setHoverInfo(null);
+          onSelectArcRef.current(arc);
+        }
+      },
       filled: true,
       stroked: true,
       lineWidthMinPixels: 1,
@@ -893,10 +1030,14 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
       radiusMaxPixels: 9,
       getPosition: (d) => lift(d.coords, NODE_LIFT_M),
       getRadius: (d) => d.radius * nodeScale(d),
-      getFillColor: (d) => [...d.color, 235],
+      getFillColor: (d) => [
+        ...d.color,
+        d.kind === "target" ? Math.round(235 * Math.max(...d.arcIds.map(keep))) : 235,
+      ],
       getLineColor: [255, 255, 255, 160],
       updateTriggers: {
         getRadius: [scene.selectedArcId, tr.version, drawing ? Math.floor(reveal * 30) : "rest"],
+        getFillColor: [beatStep, scene.persistingArcIds],
       },
     });
 
@@ -915,31 +1056,34 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
       getFlowSpeed: (d) => flowSpeed(d.requests),
       getSourcePosition: (d) => lift(d.sourceCoords, ARC_LIFT_M),
       getTargetPosition: (d) => lift(d.targetCoords, ARC_LIFT_M),
-      getSourceColor: (d) => [
-        ...arcColor(d, scene.persistingHosts),
-        d.precision === "country" ? 85 : 180,
-      ],
-      getTargetColor: (d) => [
-        ...arcColor(d, scene.persistingHosts),
-        d.precision === "country" ? 120 : 225,
-      ],
-      getWidth: (d) => (scene.selectedArcId && d.id === scene.selectedArcId ? 2.8 : 1.45),
-      getHeight: (d) =>
-        d.phase === "post_reject" || scene.persistingHosts?.has(d.targetDomain)
-          ? 0.42
-          : d.category === "NON_EU_DIRECT"
-            ? 0.36
-            : 0.25,
-      widthMinPixels: 1.1,
+      getSourceColor: (d) =>
+        d.id === scene.highlightArcId
+          ? [255, 255, 255, 235]
+          : [
+              ...arcColor(d, scene.persistingHosts),
+              Math.round((d.precision === "country" ? 85 : 180) * keep(d.id)),
+            ],
+      getTargetColor: (d) =>
+        d.id === scene.highlightArcId
+          ? [255, 255, 255, 255]
+          : [
+              ...arcColor(d, scene.persistingHosts),
+              Math.round((d.precision === "country" ? 120 : 225) * keep(d.id)),
+            ],
+      getWidth: (d) =>
+        d.id === scene.selectedArcId ? 2.8 : d.id === scene.highlightArcId ? 2.6 : 1.45,
+      getHeight: (d) => arcHeight(d, scene.persistingHosts),
+      widthMinPixels: 1.3,
       widthMaxPixels: 3.5,
       updateTriggers: {
-        getWidth: [scene.selectedArcId],
+        getWidth: [scene.selectedArcId, scene.highlightArcId],
         getStartTime: [tr.version, tk],
-        getSourceColor: [scene.arcs, scene.persistingHosts],
-        getTargetColor: [scene.arcs, scene.persistingHosts],
+        getSourceColor: [scene.arcs, scene.persistingHosts, scene.highlightArcId, beatStep],
+        getTargetColor: [scene.arcs, scene.persistingHosts, scene.highlightArcId, beatStep],
         getHeight: [scene.arcs, scene.persistingHosts],
       },
       onHover: (info) => {
+        pointer(Boolean(info.object));
         if (info.object) {
           isInteractingRef.current = true;
           setHoverInfo({ kind: "egress", arc: info.object as EgressArc, x: info.x, y: info.y });
@@ -950,6 +1094,7 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
       },
       onClick: (info) => {
         if (info.object && onSelectArcRef.current) {
+          setHoverInfo(null);
           onSelectArcRef.current(info.object as EgressArc);
         }
       },
@@ -1080,38 +1225,131 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
       },
     });
 
-    overlay.setProps({
-      layers: [ambientLayer, pingLayer, nodesLayer, ownerLayer, viewerLayer, arcLayer],
+    // The selected connection being travelled, and the pulse when the light reaches its server.
+    const travel = travelRef.current;
+    const travelArc =
+      travel.id && !reduced ? scene.arcs.find((a) => a.id === travel.id) : undefined;
+    const traceNow = traceSeconds(now);
+    const arrived = traceNow - (travel.start + travel.duration);
+    const travelLayer = new FlowArcLayer<DrawableArc>({
+      id: "egressmap-travel",
+      data: travelArc && arrived < 1 ? [travelArc] : [],
+      opacity: arrived < 0 ? 1 : Math.max(0, 1 - arrived),
+      greatCircle: true,
+      pickable: false,
+      clock,
+      reveal: traceNow,
+      drawSeconds: Math.max(0.1, travel.duration),
+      pulse: 0,
+      getStartTime: travel.start,
+      getFlowSpeed: 0.2,
+      getSourcePosition: (d) => lift(d.sourceCoords, ARC_LIFT_M),
+      getTargetPosition: (d) => lift(d.targetCoords, ARC_LIFT_M),
+      getSourceColor: (d) => [...arcColor(d, scene.persistingHosts), 200],
+      getTargetColor: [255, 255, 255, 255],
+      getWidth: 3.2,
+      getHeight: (d) => arcHeight(d, scene.persistingHosts),
+      widthMinPixels: 2,
+      widthMaxPixels: 4,
+      updateTriggers: { getStartTime: [travel.start], getHeight: [scene.persistingHosts] },
+    });
+    const arrivalLayer = new ScatterplotLayer<DrawableArc>({
+      id: "egressmap-arrival",
+      data: travelArc && arrived >= 0 && arrived < 1.4 ? [travelArc] : [],
+      pickable: false,
+      filled: false,
+      stroked: true,
+      radiusUnits: "meters",
+      lineWidthUnits: "pixels",
+      getLineWidth: 1.4,
+      getPosition: (d) => lift(d.targetCoords, NODE_LIFT_M),
+      getRadius: 30000 + (arrived / 1.4) * 420000,
+      getLineColor: [255, 255, 255, Math.round(220 * (1 - Math.max(0, arrived) / 1.4) ** 1.5)],
+      updateTriggers: {
+        getRadius: [Math.round(arrived * 60)],
+        getLineColor: [Math.round(arrived * 60)],
+      },
     });
 
-    // The site's name next to its own server, kept in place by writing straight to the DOM.
-    const tag = originTagRef.current;
+    overlay.setProps({
+      layers: [
+        ambientLayer,
+        pingLayer,
+        arrivalLayer,
+        nodesLayer,
+        ownerLayer,
+        viewerLayer,
+        arcLayer,
+        travelLayer,
+      ],
+    });
+
+    // The site's name next to its own server and the visitor's next to theirs, written straight
+    // to the DOM. Each tag sits on the outer side of its point and, if the two still meet, they
+    // move apart vertically, so they never cover each other.
     const map = mapRef.current;
-    if (tag && map) {
-      const origin = tk ? scene.cityNodes.find((n) => n.kind === "origin" && n.label === tk) : null;
-      const shown = origin ? nodeScale(origin) : 0;
+    if (map) {
       const centre = map.getCenter();
-      const facing = origin ? arcDegrees([centre.lng, centre.lat], origin.coords) < 72 : false;
-      if (origin && shown > 0 && facing) {
-        const p = map.project(origin.coords);
-        tag.style.opacity = String(shown);
-        tag.style.transform = `translate3d(${Math.round(p.x + 12)}px, ${Math.round(p.y - 11)}px, 0)`;
-      } else if (tag.style.opacity !== "0") {
-        tag.style.opacity = "0";
-      }
-      // Where the visitor is, to the left of their point so it never covers the site's tag.
-      const you = viewerTagRef.current;
+      const facing = (c: [number, number]) => arcDegrees([centre.lng, centre.lat], c) < 72;
+      const origin = tk ? scene.cityNodes.find((n) => n.kind === "origin" && n.label === tk) : null;
       const viewerNode = scene.cityNodes.find((n) => n.kind === "viewer");
-      if (you) {
-        const seen =
-          viewerNode && tr.flown && arcDegrees([centre.lng, centre.lat], viewerNode.coords) < 72;
-        if (viewerNode && seen) {
-          const p = map.project(viewerNode.coords);
-          you.style.opacity = String(Math.min(1, Math.max(0, traceSeconds(now) / 0.6)));
-          you.style.transform = `translate3d(${Math.round(p.x - 12)}px, ${Math.round(p.y - 11)}px, 0) translateX(-100%)`;
-        } else if (you.style.opacity !== "0") {
-          you.style.opacity = "0";
+      const tags = [
+        {
+          el: originTagRef.current,
+          node: origin,
+          opacity: origin && facing(origin.coords) ? nodeScale(origin) : 0,
+          side: 1,
+        },
+        {
+          el: viewerTagRef.current,
+          node: viewerNode,
+          opacity:
+            viewerNode && tr.flown && facing(viewerNode.coords)
+              ? Math.min(1, Math.max(0, traceSeconds(now) / 0.6))
+              : 0,
+          side: -1,
+        },
+      ];
+      const placed: { el: HTMLDivElement; x: number; y: number; w: number; h: number }[] = [];
+      const points = tags.map((t) => (t.node && t.opacity > 0 ? map.project(t.node.coords) : null));
+      const [po, pv] = points;
+      const [siteTag, youTag] = tags;
+      if (po && pv && siteTag && youTag) {
+        siteTag.side = po.x >= pv.x ? 1 : -1;
+        youTag.side = -siteTag.side;
+      }
+      tags.forEach((t, k) => {
+        const p = points[k];
+        if (!t.el) return;
+        if (!p) {
+          if (t.el.style.opacity !== "0") t.el.style.opacity = "0";
+          return;
         }
+        const w = t.el.offsetWidth;
+        const h = t.el.offsetHeight;
+        placed.push({ el: t.el, x: t.side > 0 ? p.x + 12 : p.x - 12 - w, y: p.y - h / 2, w, h });
+        const align = t.side > 0 ? "left" : "right";
+        if (t.el.style.textAlign !== align) t.el.style.textAlign = align;
+        t.el.style.opacity = String(t.opacity);
+      });
+      const [a, b] = placed;
+      if (a && b) {
+        const overlapX = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+        const overlapY = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+        if (overlapX > -4 && overlapY > -4) {
+          const push = (overlapY + 6) / 2;
+          const [upper, lower] = a.y <= b.y ? [a, b] : [b, a];
+          upper.y -= push;
+          lower.y += push;
+        }
+      }
+      const box = containerRef.current;
+      const maxX = (box?.clientWidth ?? 0) - 4;
+      const maxY = (box?.clientHeight ?? 0) - 4;
+      for (const t of placed) {
+        if (maxX > 0) t.x = Math.min(Math.max(4, t.x), maxX - t.w);
+        if (maxY > 0) t.y = Math.min(Math.max(4, t.y), maxY - t.h);
+        t.el.style.transform = `translate3d(${Math.round(t.x)}px, ${Math.round(t.y)}px, 0)`;
       }
     }
 
@@ -1242,7 +1480,7 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
             aria-hidden="true"
             style={{ opacity: 0 }}
             className={cn(
-              "pointer-events-none absolute top-0 left-0 rounded-[5px] px-1.5 py-1 text-right leading-tight whitespace-nowrap",
+              "pointer-events-none absolute top-0 left-0 rounded-[5px] px-1.5 py-1 leading-tight whitespace-nowrap",
               isDay ? "bg-white/85 text-[#1f2328]" : "bg-[#0d1117]/80 text-white/90",
             )}
           >
@@ -1273,6 +1511,18 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
             {originPlace ? (
               <span className={cn("block text-[10px]", isDay ? "text-[#57606a]" : "text-white/55")}>
                 {originPlace}
+              </span>
+            ) : null}
+            {rejectNote ? (
+              <span
+                ref={rejectNoteRef}
+                style={{ display: "none", opacity: 0 }}
+                className={cn(
+                  "mt-0.5 block text-[10.5px] font-medium",
+                  isDay ? "text-[#b45309]" : "text-[#f59e0b]",
+                )}
+              >
+                {rejectNote}
               </span>
             ) : null}
           </div>
@@ -1349,17 +1599,12 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
                   </div>
 
                   <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                    <span
-                      className={cn(
-                        "rounded-[4px] border px-1.5 py-0.5 font-mono text-[10px] font-medium",
-                        verdict.toneClass,
-                      )}
-                    >
+                    <span className={cn("text-[10.5px] font-medium", verdict.toneClass)}>
                       {verdict.label}
                     </span>
                     <span className="font-mono text-[10px] text-white/65 tabular-nums">
                       {hoverInfo.arc.requests} req
-                      {hoverInfo.arc.cookiesSet > 0 ? ` · ${hoverInfo.arc.cookiesSet} cookies` : ""}
+                      {hoverInfo.arc.cookiesSet > 0 ? `, ${hoverInfo.arc.cookiesSet} cookies` : ""}
                     </span>
                   </div>
 
@@ -1376,8 +1621,21 @@ export const OrbitalGlobe = memo(function OrbitalGlobe({
                         {hoverInfo.arc.precision === "country" ? " (approx.)" : ""}
                       </span>
                     </p>
+                    {receiverOf(hoverInfo.arc).own ? (
+                      <p>
+                        Receiver:{" "}
+                        <span
+                          className={
+                            hoverInfo.arc.firstPartyTracking ? "text-[#f59e0b]" : "text-white/90"
+                          }
+                        >
+                          {hoverInfo.arc.sourceDomain}, its own{" "}
+                          {hoverInfo.arc.firstPartyTracking ? "tracking" : "server"}
+                        </span>
+                      </p>
+                    ) : null}
                     <p>
-                      Owner:{" "}
+                      {receiverOf(hoverInfo.arc).own ? "Host" : "Owner"}:{" "}
                       <span className="text-white/90">
                         {hoverInfo.arc.legalParent
                           ? `${hoverInfo.arc.legalParent} (${hoverInfo.arc.ownerCity ? `${hoverInfo.arc.ownerCity}, ` : ""}${hoverInfo.arc.legalJurisdiction})`
