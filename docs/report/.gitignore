@@ -1,0 +1,10 @@
+# LaTeX build output: the compiled report is committed as docs/EgressMap-report.pdf
+*.aux
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.toc
+*.lot
+*.lof
+main.pdf

@@ -1,0 +1,21 @@
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[font=\sffamily\scriptsize]
+\draw[-{Stealth[length=2mm]}, semithick, slate] (0,0) -- (15.6,0) node[right] {time};
+\fill[rose!15] (2.4,-0.18) rectangle (11.8,0.18);
+\foreach \x/\t/\b/\c in {
+  0.3/{normal}/{\texttt{/health}: healthy}/emerald,
+  2.4/{\texttt{docker compose}\\\texttt{stop ingestion}}/{fault injected}/rose,
+  4.85/{\texttt{GET}\\\texttt{/analytics/summary}}/{200, stored data}/emerald,
+  7.15/{\texttt{GET /health}}/{degraded, ingestion down}/amber,
+  9.45/{\texttt{POST}\\\texttt{/etl/ripestat/run}}/{503 INGESTION\_UNAVAILABLE}/amber,
+  11.8/{\texttt{docker compose}\\\texttt{start ingestion}}/{restore}/sky,
+  14.3/{\texttt{/health}: healthy}/{after 4.95 s, no restarts}/emerald}{
+  \fill[\c] (\x,0) circle (2.6pt);
+  \node[above=6pt, align=center, font=\sffamily\tiny] at (\x,0) {\t};
+  \node[below=6pt, align=center, font=\sffamily\tiny, text=\c!70!black, text width=2.05cm] at (\x,0) {\b};
+}
+\end{tikzpicture}
+\caption{N1 failure scenario: the ingestion container is stopped under live traffic. Reads keep working from the database, health turns degraded, writes fail cleanly with 503 inside the gRPC deadline, and the platform heals by itself.}
+\label{fig:n1}
+\end{figure}

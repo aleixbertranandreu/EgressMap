@@ -8,7 +8,7 @@ from typing import Annotated, Literal, cast
 from egressmap_db.models import QuantumJob
 from fastapi import APIRouter, Query, Request, status
 
-from app.deps import CurrentUser, DbSession
+from app.deps import AdminUser, DbSession
 from app.domain.analysis import is_first_party
 from app.errors import ApiError
 from app.logging import get_logger
@@ -123,10 +123,14 @@ async def _run_job_background(
 async def submit_quantum_job(
     body: QuantumJobCreate,
     request: Request,
-    _user: CurrentUser,
+    _admin: AdminUser,
     db: DbSession,
 ) -> QuantumJobAccepted:
-    """Queue an asynchronous QAOA Max-Cut infrastructure diversification job (4..10 domains)."""
+    """Queue an asynchronous QAOA Max-Cut infrastructure diversification job (4..10 domains).
+
+    Admins only: a job holds a worker for seconds and, with hardware enabled, spends a quota
+    shared by the whole project. Finished jobs stay readable by everyone.
+    """
     job = await quantum_repo.create_job(db, body.model_dump())
     job_id = job.id
     await db.commit()

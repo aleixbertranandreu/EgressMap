@@ -1,0 +1,44 @@
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  font=\sffamily\scriptsize,
+  box/.style={draw=slate, rounded corners=2pt, align=center, minimum height=1.05cm, inner sep=4pt, fill=white},
+  db/.style={cylinder, shape border rotate=90, aspect=0.22, draw=slate, align=center, minimum width=1.55cm, minimum height=1.0cm, fill=white},
+  ext/.style={draw=slate!60, dashed, rounded corners=2pt, align=center, minimum height=0.8cm, inner sep=3pt, fill=slate!3},
+  arr/.style={-{Stealth[length=2mm]}, semithick, draw=slate},
+  lab/.style={font=\sffamily\tiny, fill=white, inner sep=1pt, text=slate!80}
+]
+\node[box, minimum width=2.2cm] (browser) at (-0.4,0) {\textbf{Browser}\\visitor, user, admin};
+\node[box, minimum width=2.6cm, draw=sky, thick] (web) at (3.6,1.5) {\textbf{web}\\Next.js 16.5\\MapLibre + deck.gl};
+\node[box, minimum width=2.7cm, draw=udl, thick] (api) at (3.6,-1.2) {\textbf{api}\\FastAPI 0.165\\JWT, RBAC, SSE, QAOA};
+\node[box, minimum width=2.9cm, draw=violet, thick] (ing) at (9.0,-1.2) {\textbf{ingestion}\\gRPC server\\Playwright, ETLs, scheduler};
+\node[db, draw=emerald, thick] (c1) at (7.2,-3.9) {crdb-1};
+\node[db, draw=emerald, thick] (c2) at (9.0,-3.9) {crdb-2};
+\node[db, draw=emerald, thick] (c3) at (10.8,-3.9) {crdb-3};
+\node[db, draw=amber, thick] (vk) at (3.6,-3.9) {Valkey\\9.2};
+\node[ext] (ripe) at (13.6,0.3) {RIPEstat\\Data API};
+\node[ext] (gleif) at (13.6,-1.2) {GLEIF\\LEI API};
+\node[ext] (sites) at (13.6,-2.7) {scanned\\websites};
+
+\draw[arr] (browser) -- node[lab, above, sloped] {HTTPS} (web);
+\draw[arr] (browser) -- node[lab, below, sloped] {REST + SSE} (api);
+\draw[arr] (web) -- node[lab, right] {SSR fetches} (api);
+\draw[arr] (api) -- node[lab, above] {gRPC + secret} node[lab, below] {deadline 5 s} (ing);
+\draw[arr] (api) -- (vk);
+\draw[arr] (api.south east) -- (c1.north);
+\draw[arr] (ing.south) -- (c2.north);
+\draw[arr] (ing.south west) -- ([xshift=-6pt]vk.north east);
+\draw[{Stealth[length=1.6mm]}-{Stealth[length=1.6mm]}, emerald, semithick] (c1) -- node[lab, below] {Raft} (c2);
+\draw[{Stealth[length=1.6mm]}-{Stealth[length=1.6mm]}, emerald, semithick] (c2) -- node[lab, below] {Raft} (c3);
+\draw[{Stealth[length=1.6mm]}-{Stealth[length=1.6mm]}, emerald, semithick] (c1.south) to[bend right=22] (c3.south);
+\draw[arr] (ing) -- node[lab, above, sloped] {$<$6 concurrent} (ripe);
+\draw[arr] (ing) -- node[lab, above] {$\le$50/min} (gleif);
+\draw[arr] (ing) -- node[lab, below, sloped] {Chromium} (sites);
+
+\begin{scope}[on background layer]
+\node[draw=violet!50, dashed, rounded corners=4pt, fill=violet!3, fit=(ing)(c1)(c3)(vk), inner sep=14pt, label={[font=\sffamily\tiny, text=violet]below:internal Docker network: no published ports}] {};
+\end{scope}
+\end{tikzpicture}
+\caption{System architecture. Only \texttt{web} and \texttt{api} are reachable from outside. The ingestion service, the three CockroachDB nodes and Valkey live on an internal network; ingestion is the only service that talks to the public APIs and to the websites it scans.}
+\label{fig:architecture}
+\end{figure}

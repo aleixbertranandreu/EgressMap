@@ -352,7 +352,7 @@ Scan one site without the UI: `cd services/ingestion && uv run python -m app.cli
 
 ## Evidence
 
-Everything below was measured on the running stack; the details and raw files are in [`docs/benchmarks-n1-n2-e3.md`](./docs/benchmarks-n1-n2-e3.md).
+The full project report is [`docs/EgressMap-report.pdf`](./docs/EgressMap-report.pdf). Everything below was measured on the running stack; the details and raw files are in [`docs/benchmarks-n1-n2-e3.md`](./docs/benchmarks-n1-n2-e3.md).
 
 | | Result |
 | :-- | :-- |
@@ -376,6 +376,7 @@ Everything below was measured on the running stack; the details and raw files ar
 | **E** · Internal gRPC service | [`proto/ingestion.proto`](./proto/ingestion.proto), [`services/ingestion/app/server.py`](./services/ingestion/app/server.py) |
 | **F** · Quantum QAOA job service | [`services/api/app/quantum/`](./services/api/app/quantum/), `/quantum` |
 | **N1 · N2 · N3** | [`docs/benchmarks-n1-n2-e3.md`](./docs/benchmarks-n1-n2-e3.md), [`loadtests/`](./loadtests/), [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) |
+| **Report** | [`docs/EgressMap-report.pdf`](./docs/EgressMap-report.pdf), LaTeX source in [`docs/report/`](./docs/report/) |
 | **Demo** | [`docs/demo-runbook.md`](./docs/demo-runbook.md), the 10-minute script |
 
 </details>
@@ -393,7 +394,7 @@ libs/verified-core/    Rattle + AnTT verified core (anti-SSRF, scoring, RTT guar
 proto/                 ingestion.proto, the internal contract
 deploy/                live tunnel script, one-command VM deployment (Caddy + HTTPS)
 loadtests/             k6 scenarios and their raw results (local stack only)
-docs/                  architecture, benchmarks, demo script, deployment, AI log
+docs/                  report (PDF + LaTeX), architecture, benchmarks, demo script, deployment, AI log
 ```
 
 ## Built with AI, in the open

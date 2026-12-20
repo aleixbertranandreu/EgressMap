@@ -1,0 +1,22 @@
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  font=\sffamily\scriptsize,
+  box/.style={draw=slate, rounded corners=2pt, align=center, fill=white, inner sep=4pt},
+  arr/.style={-{Stealth[length=2mm]}, semithick, draw=slate},
+  lab/.style={font=\sffamily\tiny, fill=white, inner sep=1pt, text=slate!80}
+]
+\node[box, text width=3.2cm, align=left] (py) at (0,0) {\textbf{Python services}\\\texttt{net/ssrf.py}\\\texttt{domain/scoring.py}, \texttt{regions.py}\\\texttt{probe/geo\_hints.py}};
+\node[box, draw=sky, thick, text width=3.1cm] (cl) at (4.6,0) {\textbf{VerifiedCoreClient}\\warm subprocess, line protocol, \texttt{batch()}, thread lock};
+\node[box, draw=emerald, thick, text width=3.3cm] (bin) at (9.3,0) {\textbf{egressmap\_verified}\\204 KB static x86-64, O3\\\texttt{core/}: \texttt{\#[total]} functions};
+\node[box, draw=violet, thick, text width=3.3cm] (pf) at (9.3,-2.3) {\textbf{AnTT}\\\texttt{requires}/\texttt{ensures} contracts\\24 theorems (\texttt{refl}, \texttt{grind})};
+\node[box, draw=amber, thick, text width=3.1cm] (fb) at (4.6,-2.3) {\textbf{Pure-Python path}\\identical results; used on non-x86, in Docker, or with \texttt{EGRESSMAP\_USE\_RATTLE=0}};
+\draw[arr] (py) -- node[lab, above] {call} (cl);
+\draw[arr] (cl) -- node[lab, above] {stdin / stdout} (bin);
+\draw[arr] (pf) -- node[lab, right] {proved, then compiled} (bin);
+\draw[arr] (cl) -- node[lab, right] {binary absent} (fb);
+\draw[arr, dashed] (fb.west) -| (py.south);
+\end{tikzpicture}
+\caption{The formally verified core. Security- and grade-critical pure functions are written in Rattle, proved with AnTT and compiled to a small binary; the services call it through a persistent worker and fall back to the reference Python when it is not available.}
+\label{fig:rattle}
+\end{figure}
