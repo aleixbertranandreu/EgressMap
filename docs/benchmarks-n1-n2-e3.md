@@ -7,15 +7,15 @@
 
 ## 1. Load Testing & Before/After Valkey 9.2 Cache Optimization (Rubric N2)
 
-Executed with `grafana/k6` (`loadtests/k6_suite.js`, `loadtests/run.sh`) across **2 concurrency levels** (`10 VUs` and `50 VUs`, `60 s` sustained constant-VU runs each) exercising the three heaviest cross-source read endpoints (`GET /analytics/summary`, `GET /analytics/correlation/anycast-gap`, and `GET /analytics/domains/{domain}/map` across 5 measured sites), comparing `CACHE_ENABLED=false` (direct 3-node CockroachDB reads) vs. `CACHE_ENABLED=true` (Valkey 9.2 read-through cache, 60 s TTL, prefix-invalidated on ETL writes).
+Executed with `grafana/k6` (`loadtests/k6_suite.js`, `loadtests/run.sh`) across **2 concurrency levels** (`10 VUs` and `50 VUs`, `60 s` sustained constant-VU runs each) exercising the three heaviest cross-source read endpoints (`GET /analytics/summary`, `GET /analytics/correlation/anycast-gap`, and `GET /analytics/domains/{domain}/map` across 5 measured sites), comparing `CACHE_ENABLED=false` (every request re-scores all sites from CockroachDB) vs. `CACHE_ENABLED=true` (Valkey 9.2 read-through cache, 60 s TTL, invalidated when a run followed from the UI finishes).
 
 ### Overall Throughput & Latency
 
 | Scenario | VUs | Duration | Total Requests | Throughput (req/s) | Error Rate | Avg (ms) | p50 (ms) | p90 (ms) | p95 (ms) | Max (ms) |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **Cache OFF** (Direct CockroachDB) | 10 | 60 s | 1,449 | 23.9 | 0.00% | 350.37 | 387.28 | 524.78 | 562.91 | 769.96 |
+| **Cache OFF** (recomputed per request) | 10 | 60 s | 1,449 | 23.9 | 0.00% | 350.37 | 387.28 | 524.78 | 562.91 | 769.96 |
 | **Cache ON** (Valkey 9.2) | 10 | 60 s | 8,556 | **140.8** (`5.9×`) | 0.00% | **3.96** | **2.54** (`152×`) | **4.83** | **5.99** (`94×`) | 588.91 |
-| **Cache OFF** (Direct CockroachDB) | 50 | 60 s | 1,542 | 24.1 | 0.00% | 1,967.91 | 2,028.67 | 2,965.11 | 3,353.31 | 5,861.76 |
+| **Cache OFF** (recomputed per request) | 50 | 60 s | 1,542 | 24.1 | 0.00% | 1,967.91 | 2,028.67 | 2,965.11 | 3,353.31 | 5,861.76 |
 | **Cache ON** (Valkey 9.2) | 50 | 60 s | 30,909 | **483.7** (`20.1×`) | 0.00% | **35.44** | **26.49** (`76.6×`) | **47.55** | **56.05** (`59.8×`) | 3,259.89 |
 
 ### Per-Endpoint Breakdown at 50 VUs (60 s)
