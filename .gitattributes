@@ -1,0 +1,7 @@
+# GitHub Linguist does not yet support Rattle (.rt) or AnTT (.antt) natively.
+# Provide accurate syntax highlighting without misreporting them in the language bar.
+*.rt linguist-language=Rust linguist-detectable=false
+*.antt linguist-language=Lean linguist-detectable=false
+
+# Ensure the gRPC service contract appears in the repository language breakdown.
+proto/*.proto linguist-language="Protocol Buffer" linguist-detectable=true

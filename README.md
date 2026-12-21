@@ -10,7 +10,9 @@
   <img alt="CockroachDB 3 nodes" src="https://img.shields.io/badge/CockroachDB-3_nodes-1f2937?style=flat-square" />
   <img alt="Valkey" src="https://img.shields.io/badge/Valkey-9.2-1f2937?style=flat-square" />
   <img alt="gRPC" src="https://img.shields.io/badge/gRPC-internal-244C5A?style=flat-square" />
-  <img alt="24 machine-checked theorems" src="https://img.shields.io/badge/AnTT-24_theorems-10b981?style=flat-square" />
+  <a href="#a-formally-verified-core"><img alt="Rattle verified core" src="https://img.shields.io/badge/Rattle-verified_core-1f2937?style=flat-square" /></a>
+  <a href="#a-formally-verified-core"><img alt="24 machine-checked theorems" src="https://img.shields.io/badge/AnTT-24_theorems-10b981?style=flat-square" /></a>
+  <a href="#quantum-splitting-sites-by-shared-infrastructure"><img alt="Qiskit 2.6 QAOA" src="https://img.shields.io/badge/Qiskit-2.6_QAOA-6929C4?style=flat-square" /></a>
   <a href="https://egressmap.aleixbertran.work"><img alt="Live" src="https://img.shields.io/badge/live-egressmap.aleixbertran.work-10b981?style=flat-square" /></a>
 </p>
 
@@ -18,7 +20,8 @@
   <b>Type a website. Watch where your data goes.</b><br/>
   EgressMap opens the site in a real browser, records every server it talks to,<br/>
   and tells you <b>where each one physically is</b>, <b>which company legally owns it</b>,<br/>
-  and <b>what keeps flowing after you click “Reject all”</b>.
+  and <b>what keeps flowing after you click “Reject all”</b>.<br/>
+  <sub>Security-critical anti-SSRF and scoring logic is also verified in <a href="#a-formally-verified-core">Rattle + AnTT</a> (24 theorems, 13,921/13,921 parity).</sub>
 </p>
 
 <p align="center">
