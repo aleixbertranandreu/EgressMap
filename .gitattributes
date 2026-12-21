@@ -4,4 +4,4 @@
 *.antt linguist-language=Lean linguist-detectable=false
 
 # Ensure the gRPC service contract appears in the repository language breakdown.
-proto/*.proto linguist-language="Protocol Buffer" linguist-detectable=true
+proto/*.proto linguist-language=Protocol-Buffer linguist-detectable=true
