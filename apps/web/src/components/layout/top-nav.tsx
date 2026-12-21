@@ -88,12 +88,12 @@ export function TopNav() {
               >
                 {theme === "dark" ? (
                   <>
-                    <Sun className="size-3.5 text-amber-ink" aria-hidden="true" />
+                    <Sun className="size-3.5" aria-hidden="true" />
                     <span>Day</span>
                   </>
                 ) : (
                   <>
-                    <Moon className="size-3.5 text-cobalt-ink" aria-hidden="true" />
+                    <Moon className="size-3.5" aria-hidden="true" />
                     <span>Night</span>
                   </>
                 )}
@@ -180,9 +180,9 @@ function AccountMenu({ email, role }: { email: string; role: "user" | "admin" })
                   >
                     <span className="inline-flex items-center gap-2">
                       {value === "light" ? (
-                        <Sun className="size-3.5 text-amber-ink" aria-hidden="true" />
+                        <Sun className="size-3.5" aria-hidden="true" />
                       ) : (
-                        <Moon className="size-3.5 text-cobalt-ink" aria-hidden="true" />
+                        <Moon className="size-3.5" aria-hidden="true" />
                       )}
                       {label}
                     </span>
