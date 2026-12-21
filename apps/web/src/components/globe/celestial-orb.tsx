@@ -90,11 +90,6 @@ export function CelestialOrb({ mode, onToggle, interactive = true, className }: 
             transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
             className="relative size-full"
           >
-            {/* Whisper-subtle directional moonlight sheen only on the sunlit upper-left side */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute -inset-6 rounded-full bg-[radial-gradient(circle_at_30%_34%,rgba(214,228,255,0.16)_0%,rgba(164,192,240,0.05)_38%,transparent_66%)] transition-transform duration-500 ease-out group-hover:scale-105"
-            />
             {/* Photorealistic 3D phase-lit lunar sphere floating cleanly in space */}
             <div className="relative size-full overflow-hidden rounded-full drop-shadow-[-4px_-2px_14px_rgba(205,222,250,0.18)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.06] group-active:scale-[0.97]">
               <Image
