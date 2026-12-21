@@ -421,7 +421,7 @@ export function OrbitWorkspace({
       <section
         aria-label="Trace a site"
         className={cn(
-          "pointer-events-none fixed inset-x-0 bottom-0 z-20 mx-auto flex max-w-[660px] flex-col items-center px-6 pb-12 text-center transition-[transform,opacity] duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)] sm:pb-14",
+          "pointer-events-none fixed inset-x-0 bottom-0 z-20 mx-auto flex max-w-[820px] flex-col items-center px-6 pb-12 text-center transition-[transform,opacity] duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)] sm:pb-14",
           panelMode === "collapsed" ? "translate-y-0 opacity-100" : "translate-y-8 opacity-0",
         )}
       >
@@ -434,7 +434,7 @@ export function OrbitWorkspace({
           >
             <h1
               className={cn(
-                "font-sans text-[clamp(1.85rem,3.8vw,2.75rem)] leading-[1.08] font-medium tracking-[-0.035em]",
+                "text-balance font-sans text-[clamp(1.85rem,3.8vw,2.75rem)] leading-[1.08] font-medium tracking-[-0.035em] md:whitespace-nowrap",
                 isDay ? "text-[#141413]" : "text-white",
               )}
             >
