@@ -120,33 +120,25 @@ sequenceDiagram
 
 ## The score
 
-Three pillars, all measured, all shown on screen with their own number:
+Every site gets a score from **0 to 100**. Roughly, it works like this:
 
-```mermaid
-%%{init: {"themeVariables": {"pie1": "#10b981", "pie2": "#38bdf8", "pie3": "#f59e0b", "pieStrokeColor": "#0d1117", "pieOuterStrokeColor": "#30363d", "pieSectionTextColor": "#0d1117", "pieTitleTextSize": "18px"}}}%%
-pie showData
-    title Weight of each pillar in the 0 to 100 score
-    "Own infrastructure" : 35
-    "Third parties" : 40
-    "Consent and cookies" : 25
-```
+| Step | The question | How it scores | Counts for |
+| :-: | :-- | :-- | :-: |
+| **1** | Where are the site’s **own servers**, and who owns them? | In Europe with a European owner is best. A US or other non-European server or owner scores lower. | **35%** |
+| **2** | Which **other companies** get your data? | Same idea, for each company. An ad tracker hurts more than a CDN that only delivers files. | **40%** |
+| **3** | Does the site respect your **consent**? | Starts at 100. Points come off for tracking before you accept, and more if it continues after “Reject all”. | **25%** |
 
-| Pillar | What it measures |
-| :-- | :-- |
-| **Own infrastructure** (35%) | Where the site’s own servers are and who owns them: EU/EEA, a country with a GDPR adequacy decision, the US, or elsewhere. |
-| **Third parties** (40%) | Every other company that receives data, counted once per legal owner and weighted by role: a cookieless CDN costs less than an ad tracker. |
-| **Consent** (25%) | Third parties setting cookies, and the site’s own tracking hosts, before any consent (−0.12 each), and what still receives data after “Reject all” (−0.28 per tracker, −0.18 per other service, −0.05 per cookieless CDN). |
+**Score = 35% × own servers + 40% × other companies + 25% × consent**
 
-**Worked example** (illustrative site, not a measurement):
+For example, a site with European servers (100), US companies receiving data (43) and a tracker that ignores “Reject all” (55):
 
-| Pillar | What was seen | Pillar score | Weight | Points |
-| :-- | :-- | :-: | :-: | :-: |
-| Own infrastructure | EU server, EU owner (1.00) | 100 | 35% | 35.0 |
-| Third parties | EU-located US CDN (0.62, role weight 0.7) and US tracker (0.35, role weight 1.6) | 43 | 40% | 17.3 |
-| Consent | Tracker sets a cookie first (−0.12) and survives “Reject all” (−0.28); CDN survives too (−0.05) | 55 | 25% | 13.8 |
-| **Total** | | | | **66 → C** |
+**0.35 × 100 + 0.40 × 43 + 0.25 × 55 ≈ 66 → grade C**
 
-Each third-party owner counts once, weighted by role: tracker 1.6, other third party 1.0, CDN or academic 0.7.
+| Grade | S | A | B | C | D | F |
+| :-- | :-: | :-: | :-: | :-: | :-: | :-: |
+| **Score** | 95–100 | 85–94 | 70–84 | 55–69 | 35–54 | 0–34 |
+
+Nothing is guessed: a server that cannot be located is left out of the score.
 
 <details>
 <summary><b>How one connection is scored</b></summary>
