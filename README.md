@@ -137,6 +137,17 @@ pie showData
 | **Third parties** (40%) | Every other company that receives data, counted once per legal owner and weighted by role: a cookieless CDN costs less than an ad tracker. |
 | **Consent** (25%) | Third parties setting cookies, and the site’s own tracking hosts, before any consent (−0.12 each), and what still receives data after “Reject all” (−0.28 per tracker, −0.18 per other service, −0.05 per cookieless CDN). |
 
+**Worked example** (illustrative site, not a measurement):
+
+| Pillar | What was seen | Pillar score | Weight | Points |
+| :-- | :-- | :-: | :-: | :-: |
+| Own infrastructure | EU server, EU owner (1.00) | 100 | 35% | 35.0 |
+| Third parties | EU-located US CDN (0.62, role weight 0.7) and US tracker (0.35, role weight 1.6) | 43 | 40% | 17.3 |
+| Consent | Tracker sets a cookie first (−0.12) and survives “Reject all” (−0.28); CDN survives too (−0.05) | 55 | 25% | 13.8 |
+| **Total** | | | | **66 → C** |
+
+Each third-party owner counts once, weighted by role: tracker 1.6, other third party 1.0, CDN or academic 0.7.
+
 <details>
 <summary><b>How one connection is scored</b></summary>
 
