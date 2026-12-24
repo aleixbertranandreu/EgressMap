@@ -4,6 +4,7 @@ import { Menu } from "@base-ui/react/menu";
 import { Moon, Sun } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { DemoNotice } from "@/components/layout/demo-notice";
 import { type ThemeMode, useTheme } from "@/components/providers/theme-provider";
 import { BrandMark } from "@/components/ui/brand-logo";
 import { logoutSession } from "@/lib/api/client";
@@ -113,6 +114,7 @@ export function TopNav() {
           )}
         </div>
       </div>
+      <DemoNotice />
     </header>
   );
 }

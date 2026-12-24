@@ -295,7 +295,7 @@ export function OrbitWorkspace({
       <div
         style={{ right: panelMode === "sidebar" ? 444 : 24 }}
         className={cn(
-          "pointer-events-none fixed top-16 left-6 z-20 hidden transition-opacity duration-300 sm:block",
+          "pointer-events-none fixed top-[92px] left-6 z-20 hidden transition-opacity duration-300 sm:block",
           panelMode === "expanded" ? "opacity-0" : "opacity-100",
         )}
       >
@@ -642,8 +642,8 @@ export function OrbitWorkspace({
           panelMode === "expanded"
             ? "top-0 z-50 h-dvh w-screen translate-x-0 border-l-0 opacity-100"
             : panelMode === "sidebar"
-              ? "top-[46dvh] z-30 h-[54dvh] w-full translate-x-0 max-sm:overflow-hidden rounded-t-[12px] border-t border-border opacity-100 sm:top-12 sm:h-[calc(100dvh-48px)] sm:w-[420px] sm:rounded-none sm:border-t-0 sm:border-l"
-              : "pointer-events-none top-12 z-30 h-[calc(100dvh-48px)] w-[420px] translate-x-full border-l border-border opacity-0",
+              ? "top-[46dvh] z-30 h-[54dvh] w-full translate-x-0 max-sm:overflow-hidden rounded-t-[12px] border-t border-border opacity-100 sm:top-[76px] sm:h-[calc(100dvh-76px)] sm:w-[420px] sm:rounded-none sm:border-t-0 sm:border-l"
+              : "pointer-events-none top-[76px] z-30 h-[calc(100dvh-76px)] w-[420px] translate-x-full border-l border-border opacity-0",
         )}
       >
         {/* Side-edge arrow controls mounted on the left border separator with the globe (desktop) */}

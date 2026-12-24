@@ -9,7 +9,7 @@ interface ErrorBoundaryProps {
 
 export default function GlobalErrorPage({ error, reset }: ErrorBoundaryProps) {
   return (
-    <main className="min-h-[calc(100dvh-48px)] bg-canvas">
+    <main className="min-h-[calc(100dvh-76px)] bg-canvas">
       <div className="mx-auto max-w-[560px] px-6 pt-24 pb-24">
         <section className="space-y-4 border-y border-border py-12">
           <p className="text-xs font-medium text-crimson-ink">Application error</p>
